@@ -8,15 +8,17 @@ archived and explicitly says that it is no longer maintained. Historical images
 may still be available from Quay, but they are frozen and will not receive
 security fixes.
 
-This affects the current local stack directly because
-`chat-app-backend/docker-compose.yml` uses `minio/minio:latest`. A cached image
-can hide the problem, while a fresh developer machine or CI runner fails to pull
-it.
+The original local stack used `minio/minio:latest` in
+`chat-app-backend/docker-compose.yml`. A cached image could hide the problem,
+while a fresh developer machine or CI runner could fail to pull it. The local
+Compose default has since moved to RustFS (Phase 3 below).
 
 Changing only the image name is not enough for a durable solution:
 
-- `chat-app-backend` uses the MinIO Java SDK for bucket creation, presigned
-  `PUT`/`GET`, `HEAD`, delete, and the complete multipart lifecycle.
+- The original `chat-app-backend` storage implementation used the MinIO Java
+  SDK for bucket creation, presigned `PUT`/`GET`, `HEAD`, delete, and the
+  complete multipart lifecycle. The backend now also implements these
+  operations using the AWS SDK v2 S3 provider.
 - `media-processing` uses the MinIO Java SDK to download originals and upload
   video derivatives.
 - Browser uploads need CORS and SigV4 presigned URLs.
@@ -26,9 +28,9 @@ Changing only the image name is not enough for a durable solution:
 - The replacement must preserve object keys and database references during
   migration.
 
-This document evaluates replacements and tracks the staged implementation. The
-local-development storage path is now being moved to RustFS, while production
-cutover remains pending.
+This document evaluates replacements and tracks the staged implementation.
+RustFS is the local-development default, while production cutover remains
+pending.
 
 ## Recommendation
 
@@ -88,8 +90,8 @@ RustFS-specific APIs outside the storage adapter layer.
 Practical implication:
 
 - We can start with RustFS locally **before** choosing production storage.
-- We should still finish the standard S3 implementation early, so production is
-  a configuration and validation choice rather than another storage rewrite.
+- The backend S3 implementation is in place; the worker migration and
+  production validation remain, so the production choice still needs testing.
 
 ### How much code change would a later production choice require?
 
@@ -104,11 +106,10 @@ There are two different answers:
 
 Current code reality:
 
-- The backend already has a useful abstraction in `ObjectStorageProvider`, but
-  the concrete `S3ObjectStorageProvider` is still mostly a placeholder and does
-  not yet implement real presigning, multipart lifecycle, existence checks, or
-  deletion.
-- The active MinIO implementation uses the MinIO Java SDK directly for the
+- The backend `ObjectStorageProvider` abstraction includes an implemented
+  AWS SDK v2 `S3ObjectStorageProvider` for presigning, multipart lifecycle,
+  existence checks, and deletion. Compose uses it with RustFS.
+- The retained MinIO implementation uses the MinIO Java SDK directly for the
   multipart and presign flow.
 - The media-processing worker is also still wired to MinIO-specific uploader and
   downloader implementations.
@@ -600,11 +601,11 @@ Garage, Ceph, and managed providers substantially safer.
 - Record the image digest and verify a cold pull in CI.
 - Do not expose the frozen service publicly.
 
-Current Phase 0 bridge:
+Historical Phase 0 bridge (superseded by the Phase 3 RustFS default):
 
 - Quay historical MinIO images are no longer usable here; registry requests now
   return `401 UNAUTHORIZED`, so the original Quay fallback is not reliable.
-- `chat-app-backend/docker-compose.yml` now uses the pullable bridge image
+- `chat-app-backend/docker-compose.yml` used the pullable bridge image
   `cgr.dev/chainguard/minio@sha256:e7ca559d9f7c0b5f24f5f669bb92f40f3ca88d56273b808bf3a7c116c17d2ffa`.
 - This digest was verified locally by:
   - pulling the image successfully,
@@ -612,8 +613,8 @@ Current Phase 0 bridge:
     `RELEASE.2026-09-22T19-25-18Z`,
   - starting the container with `server /data --console-address ":9001"`,
   - and checking `GET /minio/health/live`.
-- This remains a short-lived local-development bridge only, until Phase 3 moves
-  local development to RustFS.
+- This was a short-lived local-development bridge; Phase 3 moved the default
+  to RustFS and retained the image in the rollback profile.
 - The remaining Phase 0 task is to repeat the same validation in CI or another
   clean bootstrap environment.
 
@@ -653,7 +654,8 @@ Still remaining in Phase 1:
 ### Phase 2 - Remove MinIO SDK coupling
 
 - Implement standard S3 operations with AWS SDK v2 in both Java services.
-- Complete the currently placeholder `S3ObjectStorageProvider`.
+- Complete the previously placeholder `S3ObjectStorageProvider` (backend done;
+  see progress below).
 - Introduce provider-neutral `S3_COMPATIBLE` configuration.
 - Keep object keys, bucket name, database schema, and external API unchanged.
 - Run existing media tests plus the new contract suite against current MinIO
@@ -831,8 +833,9 @@ Current local pilot result:
 
 ## Confirmed Decisions
 
-- The replacement covers **both local development and production**; MinIO is
-  currently used in both environments.
+- The replacement covers **both local development and production**; MinIO was
+  the original baseline in both environments, while local Compose now uses
+  RustFS.
 - The chosen direction is **RustFS for local development/CI** and a
   **managed S3-compatible provider for production**.
 - The final production provider is still open between **AWS S3** and
