@@ -714,7 +714,8 @@ Current Phase 3 progress:
 - Added a one-shot local `rustfs-bootstrap` Compose service that:
   - creates the `chat-media` bucket if missing
   - applies the local RustFS CORS policy for browser uploads from
-    `http://localhost:3000` and `http://127.0.0.1:3000`
+    `http://localhost:3000`, `http://127.0.0.1:3000`,
+    `http://localhost:9010`, and `http://127.0.0.1:9010`
   - verifies the applied bucket CORS policy before app instances start
 - The previous bridge image remains available as an explicit local
   `minio-rollback` Compose profile for short-term rollback comparison.
