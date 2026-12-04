@@ -703,6 +703,7 @@ Current Phase 3 progress:
   - non-default local credentials
   - persistent data in `chat-app-backend/docker/data/rustfs`
   - health checks on `GET /health`
+  - S3 port 9000 published on host loopback for host-side backend and browser access
 - Local backend instances now default to the standard S3 provider against
   `http://rustfs:9000` with path-style access enabled.
 - Added a one-shot local `rustfs-bootstrap` Compose service that:
