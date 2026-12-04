@@ -330,7 +330,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Builds an S3 presigner with the same endpoint and signing settings as the synchronous client.
+     * Builds an S3 presigner using the public endpoint when configured.
      *
      * @return configured S3 presigner
      */
@@ -339,7 +339,10 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .region(resolveRegion())
                 .credentialsProvider(resolveCredentialsProvider())
                 .serviceConfiguration(resolveS3Configuration());
-        URI endpoint = resolveEndpointOverride();
+        String publicEndpoint = mediaStorageProperties.getS3().getPublicEndpoint();
+        URI endpoint = publicEndpoint == null || publicEndpoint.isBlank()
+                ? resolveEndpointOverride()
+                : URI.create(publicEndpoint);
         if (endpoint != null) {
             builder.endpointOverride(endpoint);
         }

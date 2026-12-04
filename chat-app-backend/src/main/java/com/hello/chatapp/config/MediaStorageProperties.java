@@ -94,6 +94,9 @@ public class MediaStorageProperties {
         private boolean pathStyleAccess = true;
     }
 
+    /**
+     * Credentials and endpoints for S3-compatible storage.
+     */
     @Getter
     @Setter
     public static class S3 {
@@ -111,6 +114,8 @@ public class MediaStorageProperties {
         private String region = "ap-southeast-1";
 
         private String endpoint = "";
+
+        private String publicEndpoint = "";
 
         private boolean pathStyleAccess = false;
     }

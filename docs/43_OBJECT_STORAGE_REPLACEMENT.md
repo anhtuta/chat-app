@@ -706,6 +706,11 @@ Current Phase 3 progress:
   - S3 port 9000 published on host loopback for host-side backend and browser access
 - Local backend instances now default to the standard S3 provider against
   `http://rustfs:9000` with path-style access enabled.
+- Compose presigns browser URLs with `CHAT_MEDIA_S3_PUBLIC_ENDPOINT` (default
+  `http://localhost:9000`), while backend operations use
+  `CHAT_MEDIA_S3_ENDPOINT`. When the public endpoint is unset, presigning
+  falls back to the backend endpoint. For remote browsers, configure a
+  reachable storage endpoint and TLS; the default loopback port is local-only.
 - Added a one-shot local `rustfs-bootstrap` Compose service that:
   - creates the `chat-media` bucket if missing
   - applies the local RustFS CORS policy for browser uploads from
