@@ -376,7 +376,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .credentialsProvider(resolveCredentialsProvider())
                 .serviceConfiguration(resolveS3Configuration());
         String publicEndpoint = s3.getPublicEndpoint();
-        URI endpoint = publicEndpoint == null || publicEndpoint.isBlank()
+        URI endpoint = publicEndpoint == null || publicEndpoint.isEmpty()
                 ? resolveEndpointOverride()
                 : parseEndpoint(publicEndpoint);
         if (endpoint != null) {
@@ -421,7 +421,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     private URI resolveEndpointOverride() {
         String endpoint = s3.getEndpoint();
-        if (endpoint == null || endpoint.isBlank()) {
+        if (endpoint == null || endpoint.isEmpty()) {
             return null;
         }
         return parseEndpoint(endpoint);
@@ -457,17 +457,23 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Parses one configured S3 endpoint and reports the original value when it is malformed.
+     * Parses one configured S3 endpoint and requires an absolute URL with a scheme and host.
      *
      * @param endpoint configured endpoint
      * @return parsed endpoint URI
      */
     private URI parseEndpoint(String endpoint) {
+        URI uri;
         try {
-            return URI.create(endpoint);
+            uri = URI.create(endpoint);
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException("Invalid S3 endpoint: " + endpoint, e);
         }
+        if (endpoint.isBlank() || uri.getScheme() == null || uri.getScheme().isBlank()
+                || uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new IllegalStateException("Invalid S3 endpoint: " + endpoint);
+        }
+        return uri;
     }
 
     /**

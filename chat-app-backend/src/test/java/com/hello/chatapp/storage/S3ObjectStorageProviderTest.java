@@ -2,6 +2,8 @@ package com.hello.chatapp.storage;
 
 import com.hello.chatapp.config.MediaStorageProperties;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 
@@ -45,23 +47,26 @@ class S3ObjectStorageProviderTest {
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
         assertThat(URI.create(provider.buildUploadUrl("file.txt")).getHost()).isEqualTo("rustfs");
-        properties.getS3().setPublicEndpoint(" ");
+        properties.getS3().setPublicEndpoint("");
         assertThat(URI.create(provider.buildReadUrl("file.txt")).getHost()).isEqualTo("rustfs");
     }
 
     /**
-     * Verifies a malformed public endpoint fails with the configured value.
+     * Verifies blank, relative, and scheme-only public endpoints fail with the configured value.
+     *
+     * @param publicEndpoint endpoint value that should be rejected
      */
-    @Test
-    void presignedUrls_rejectMalformedPublicEndpoint() {
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "http:", "http://", "not-a-url", "http://["})
+    void presignedUrls_rejectMalformedPublicEndpoint(String publicEndpoint) {
         MediaStorageProperties properties = configuredProperties();
         properties.getS3().setEndpoint("http://rustfs:9000");
-        properties.getS3().setPublicEndpoint("http://[");
+        properties.getS3().setPublicEndpoint(publicEndpoint);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
         assertThatThrownBy(() -> provider.buildUploadUrl("file.txt"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Invalid S3 endpoint: http://[");
+                .hasMessageContaining("Invalid S3 endpoint: " + publicEndpoint);
     }
 
     /**
