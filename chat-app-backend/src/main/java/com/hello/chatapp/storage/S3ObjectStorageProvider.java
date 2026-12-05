@@ -49,6 +49,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
 
     private final MediaStorageProperties mediaStorageProperties;
     private volatile S3Client s3Client;
+    private volatile S3Presigner s3Presigner;
 
     public S3ObjectStorageProvider(MediaStorageProperties mediaStorageProperties) {
         this.mediaStorageProperties = mediaStorageProperties;
@@ -80,13 +81,17 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Closes the cached S3 client when the provider shuts down.
+     * Closes the cached S3 client and presigner when the provider shuts down.
      */
     @PreDestroy
     public void close() {
         S3Client client = s3Client;
         if (client != null) {
             client.close();
+        }
+        S3Presigner presigner = s3Presigner;
+        if (presigner != null) {
+            presigner.close();
         }
     }
 
@@ -130,14 +135,12 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .bucket(s3.getBucket())
                 .key(objectKey)
                 .build();
-        try (S3Presigner presigner = buildPresigner()) {
-            return presigner.presignPutObject(PutObjectPresignRequest.builder()
-                            .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
-                            .putObjectRequest(request)
-                            .build())
-                    .url()
-                    .toString();
-        }
+        return presigner().presignPutObject(PutObjectPresignRequest.builder()
+                        .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
+                        .putObjectRequest(request)
+                        .build())
+                .url()
+                .toString();
     }
 
     /**
@@ -173,14 +176,12 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .uploadId(multipartUploadId)
                 .partNumber(partNumber)
                 .build();
-        try (S3Presigner presigner = buildPresigner()) {
-            return presigner.presignUploadPart(UploadPartPresignRequest.builder()
-                            .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
-                            .uploadPartRequest(request)
-                            .build())
-                    .url()
-                    .toString();
-        }
+        return presigner().presignUploadPart(UploadPartPresignRequest.builder()
+                        .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
+                        .uploadPartRequest(request)
+                        .build())
+                .url()
+                .toString();
     }
 
     /**
@@ -243,14 +244,12 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .bucket(s3.getBucket())
                 .key(objectKey)
                 .build();
-        try (S3Presigner presigner = buildPresigner()) {
-            return presigner.presignGetObject(GetObjectPresignRequest.builder()
-                            .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getReadUrlTtlMinutes()))
-                            .getObjectRequest(request)
-                            .build())
-                    .url()
-                    .toString();
-        }
+        return presigner().presignGetObject(GetObjectPresignRequest.builder()
+                        .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getReadUrlTtlMinutes()))
+                        .getObjectRequest(request)
+                        .build())
+                .url()
+                .toString();
     }
 
     /**
@@ -350,6 +349,24 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             builder.endpointOverride(endpoint);
         }
         return builder.build();
+    }
+
+    /**
+     * Returns the shared S3 presigner, creating it on the first presign call.
+     *
+     * @return cached S3 presigner
+     */
+    private S3Presigner presigner() {
+        S3Presigner existing = s3Presigner;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (s3Presigner == null) {
+                s3Presigner = buildPresigner();
+            }
+            return s3Presigner;
+        }
     }
 
     /**
