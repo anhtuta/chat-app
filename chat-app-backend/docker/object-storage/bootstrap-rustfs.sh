@@ -35,6 +35,23 @@ aws_s3api put-bucket-cors \
   --cors-configuration "file://${cors_file}" >/dev/null
 
 echo "Verifying applied CORS policy..."
-aws_s3api get-bucket-cors --bucket "${bucket}" >/dev/null
+cors_policy="$(aws_s3api get-bucket-cors --bucket "${bucket}")"
+for origin in \
+  "http://localhost:3000" \
+  "http://127.0.0.1:3000" \
+  "http://localhost:9010" \
+  "http://127.0.0.1:9010"
+do
+  if ! printf '%s\n' "${cors_policy}" | grep -q "${origin}"; then
+    echo "CORS policy for ${bucket} is missing origin ${origin}." >&2
+    exit 1
+  fi
+done
+for method in GET PUT HEAD; do
+  if ! printf '%s\n' "${cors_policy}" | grep -q "\"${method}\""; then
+    echo "CORS policy for ${bucket} is missing method ${method}." >&2
+    exit 1
+  fi
+done
 
 echo "RustFS bucket bootstrap completed."
