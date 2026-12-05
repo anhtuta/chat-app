@@ -52,16 +52,19 @@ public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
     }
 
     /**
-     * Fails fast when the configured endpoint rejects the worker credentials.
+     * Checks read access using the same object metadata operation as a job download.
+     *
+     * @param bucket bucket containing the provisioned startup probe object
+     * @param objectKey key of the provisioned startup probe object
      */
-    public void verifyConnection() {
+    public void verifyConnection(String bucket, String objectKey) {
         try {
-            minioClient.listBuckets();
+            minioClient.statObject(StatObjectArgs.builder().bucket(bucket).object(objectKey).build());
         } catch (Exception e) {
             throw new IllegalStateException(
-                    "Object storage at " + endpoint + " did not accept the worker credentials. "
-                            + "Align MEDIA_PROCESSING_MINIO_ENDPOINT and the access keys with the local RustFS "
-                            + "settings in docs/43_OBJECT_STORAGE_REPLACEMENT.md.",
+                    "Cannot read startup probe " + bucket + "/" + objectKey + " at " + endpoint
+                            + ". Check the storage endpoint, credentials, and probe object in "
+                            + "docs/43_OBJECT_STORAGE_REPLACEMENT.md.",
                     e);
         }
     }

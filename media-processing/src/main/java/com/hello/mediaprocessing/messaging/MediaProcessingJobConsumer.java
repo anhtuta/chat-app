@@ -2,6 +2,7 @@ package com.hello.mediaprocessing.messaging;
 
 import com.hello.mediaprocessing.model.MediaProcessingJobMessage;
 import com.hello.mediaprocessing.service.MediaProcessingJobHandler;
+import com.hello.mediaprocessing.storage.ObjectStorageConnectionCheck;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.rabbitmq.annotation.Queue;
 import io.micronaut.rabbitmq.annotation.RabbitListener;
@@ -17,7 +18,13 @@ public class MediaProcessingJobConsumer {
 
     private final MediaProcessingJobHandler jobHandler;
 
-    public MediaProcessingJobConsumer(MediaProcessingJobHandler jobHandler) {
+    /**
+     * Requires successful storage verification before RabbitMQ registers this consumer.
+     *
+     * @param jobHandler handler for incoming jobs
+     * @param storageCheck initialized startup check
+     */
+    public MediaProcessingJobConsumer(MediaProcessingJobHandler jobHandler, ObjectStorageConnectionCheck storageCheck) {
         this.jobHandler = jobHandler;
     }
 

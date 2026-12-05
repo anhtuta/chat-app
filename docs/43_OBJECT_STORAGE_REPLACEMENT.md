@@ -137,8 +137,16 @@ Current code reality:
 - The retained MinIO implementation uses the MinIO Java SDK directly for the
   multipart and presign flow.
 - The media-processing worker defaults to provider `S3` and uses its MinIO SDK
-  client against the local RustFS endpoint. When the worker is enabled, startup
-  checks that those credentials are accepted before jobs are consumed.
+  client against the local RustFS endpoint. An enabled worker checks read
+  access with `HEAD` on a known object before registering its RabbitMQ consumer.
+  Local RustFS bootstrap creates `chat-media/_health/media-processing`, the
+  default probe. For an existing local stack whose bootstrap already ran,
+  rerun `docker compose run --rm rustfs-bootstrap` from `chat-app-backend`.
+  For other deployments, provision a readable object and set
+  `MEDIA_PROCESSING_STORAGE_STARTUP_CHECK_BUCKET` and
+  `MEDIA_PROCESSING_STORAGE_STARTUP_CHECK_OBJECT_KEY` as needed. Grant
+  `s3:GetObject` on that object; the check does not need `s3:ListBucket` or
+  `s3:ListAllMyBuckets`.
 
 Recommended engineering path:
 
@@ -748,6 +756,7 @@ Current Phase 3 progress:
   Startup logs a warning when the presigned endpoint uses HTTP.
 - Added a one-shot local `rustfs-bootstrap` Compose service that:
   - creates the `chat-media` bucket if missing
+  - creates the media-processing startup probe if missing
   - applies the local RustFS CORS policy for browser uploads from
     `http://localhost:3000`, `http://127.0.0.1:3000`,
     `http://localhost:9010`, and `http://127.0.0.1:9010`
@@ -822,7 +831,8 @@ Recommended local migration rehearsal:
 3. Copy the current local MinIO bucket into RustFS with
    `make storage.migrate.local`.
 4. Validate object count, total bytes, sample downloads, and video playback
-   against RustFS.
+   against RustFS. Exclude `_health/media-processing` from inventory comparisons;
+   it is an operational probe, not migrated media.
 5. Keep the MinIO source data available until the RustFS validation passes.
 
 Important local caveat:

@@ -29,6 +29,12 @@ else
   aws_s3api create-bucket --bucket "${bucket}" >/dev/null
 fi
 
+probe_key="_health/media-processing"
+if ! aws_s3api head-object --bucket "${bucket}" --key "${probe_key}" >/dev/null 2>&1; then
+  echo "Creating worker startup probe ${probe_key} in ${bucket}..."
+  aws_s3api put-object --bucket "${bucket}" --key "${probe_key}" >/dev/null
+fi
+
 echo "Applying CORS policy from ${cors_file}..."
 aws_s3api put-bucket-cors \
   --bucket "${bucket}" \
