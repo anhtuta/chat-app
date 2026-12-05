@@ -18,8 +18,11 @@ import lombok.Setter;
 @Setter
 public class MediaProcessingStorageProperties {
 
+    /**
+     * Provider stamped on jobs this worker accepts. Local RustFS uses {@code S3}.
+     */
     @NotNull
-    private ObjectStorageProviderType provider = ObjectStorageProviderType.MINIO;
+    private ObjectStorageProviderType provider = ObjectStorageProviderType.S3;
 
     /**
      * When true, HTTP MinIO endpoints are allowed. Production must leave this false and use HTTPS.

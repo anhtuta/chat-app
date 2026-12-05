@@ -28,7 +28,7 @@ class LocalMediaProcessingJobFactoryTest {
         assertThat(job.bucket()).isEqualTo("chat-media");
         assertThat(job.requestedMimeType()).isEqualTo("video/mp4");
         assertThat(job.messageType()).isEqualTo(MediaProcessingMessageType.VIDEO);
-        assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.MINIO);
+        assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.S3);
         assertThat(job.processingTargets()).containsExactly(
                 ProcessingTarget.METADATA,
                 ProcessingTarget.THUMBNAIL,
@@ -61,7 +61,7 @@ class LocalMediaProcessingJobFactoryTest {
     }
 
     /**
-     * Creates a factory with the default MinIO and local-trigger settings.
+     * Creates a factory with the default S3 and local-trigger settings.
      *
      * @return factory under test
      */

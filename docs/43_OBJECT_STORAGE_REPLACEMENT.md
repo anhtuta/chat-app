@@ -111,8 +111,9 @@ Current code reality:
   existence checks, and deletion. Compose uses it with RustFS.
 - The retained MinIO implementation uses the MinIO Java SDK directly for the
   multipart and presign flow.
-- The media-processing worker is also still wired to MinIO-specific uploader and
-  downloader implementations.
+- The media-processing worker defaults to provider `S3` and uses its MinIO SDK
+  client against the local RustFS endpoint. When the worker is enabled, startup
+  checks that those credentials are accepted before jobs are consumed.
 
 Recommended engineering path:
 

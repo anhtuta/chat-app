@@ -4,7 +4,6 @@ import com.hello.mediaprocessing.config.MediaProcessingStorageProperties;
 import com.hello.mediaprocessing.constant.MediaProcessingFailureReason;
 import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import com.hello.mediaprocessing.model.ObjectStorageUploadResult;
-import io.micronaut.context.annotation.Requires;
 import io.minio.MinioClient;
 import io.minio.ObjectWriteResponse;
 import io.minio.PutObjectArgs;
@@ -15,15 +14,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Uploads derived objects to MinIO using service credentials.
+ * Uploads derived objects with the MinIO SDK, which also speaks to S3-compatible stores such as RustFS.
  */
 @Singleton
-@Requires(property = "media-processing.storage.provider", value = "MINIO", defaultValue = "MINIO")
 public class MinioObjectStorageUploader implements ObjectStorageUploader {
 
+    private final ObjectStorageProviderType providerType;
     private final MinioClient minioClient;
 
     public MinioObjectStorageUploader(MediaProcessingStorageProperties storageProperties) {
+        this.providerType = storageProperties.getProvider();
         MediaProcessingStorageProperties.Minio minio = storageProperties.getMinio();
         requireHttpsEndpointUnlessLocalDevelopment(minio.getEndpoint(), storageProperties.isLocalDevelopment());
         MinioClient minioClient = MinioClient.builder()
@@ -38,13 +38,13 @@ public class MinioObjectStorageUploader implements ObjectStorageUploader {
     }
 
     /**
-     * Returns the MinIO provider type for registry routing.
+     * Returns the configured provider so S3 jobs route to this S3-compatible client.
      *
-     * @return {@link ObjectStorageProviderType#MINIO}
+     * @return provider selected by {@code media-processing.storage.provider}
      */
     @Override
     public ObjectStorageProviderType getType() {
-        return ObjectStorageProviderType.MINIO;
+        return providerType;
     }
 
     /**
