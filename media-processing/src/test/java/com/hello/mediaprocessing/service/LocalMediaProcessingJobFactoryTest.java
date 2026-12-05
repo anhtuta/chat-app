@@ -7,7 +7,9 @@ import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import com.hello.mediaprocessing.constant.ProcessingTarget;
 import com.hello.mediaprocessing.dto.LocalMediaProcessingTriggerRequest;
 import com.hello.mediaprocessing.model.MediaProcessingJobMessage;
+import io.micronaut.context.ApplicationContext;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +30,7 @@ class LocalMediaProcessingJobFactoryTest {
         assertThat(job.bucket()).isEqualTo("chat-media");
         assertThat(job.requestedMimeType()).isEqualTo("video/mp4");
         assertThat(job.messageType()).isEqualTo(MediaProcessingMessageType.VIDEO);
-        assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.S3);
+        assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.MINIO);
         assertThat(job.processingTargets()).containsExactly(
                 ProcessingTarget.METADATA,
                 ProcessingTarget.THUMBNAIL,
@@ -61,7 +63,25 @@ class LocalMediaProcessingJobFactoryTest {
     }
 
     /**
-     * Creates a factory with the default S3 and local-trigger settings.
+     * Verifies that an explicitly configured S3 worker also stamps its local jobs as S3.
+     */
+    @Test
+    void toJob_usesExplicitS3Provider() {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+                "media-processing.worker.enabled", false,
+                "media-processing.storage.provider", "S3"))) {
+            LocalMediaProcessingJobFactory factory = new LocalMediaProcessingJobFactory(
+                    new MediaProcessingLocalTriggerProperties(),
+                    context.getBean(MediaProcessingStorageProperties.class));
+            MediaProcessingJobMessage job = factory.toJob(new LocalMediaProcessingTriggerRequest(
+                    "media/7/video/demo.mov", null, null, null, null, null, null));
+
+            assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.S3);
+        }
+    }
+
+    /**
+     * Creates a factory with the default MinIO and local-trigger settings.
      *
      * @return factory under test
      */

@@ -136,8 +136,10 @@ Current code reality:
   existence checks, and deletion. Compose uses it with RustFS.
 - The retained MinIO implementation uses the MinIO Java SDK directly for the
   multipart and presign flow.
-- The media-processing worker defaults to provider `S3` and uses its MinIO SDK
-  client against the local RustFS endpoint. An enabled worker checks read
+- The media-processing worker uses the MinIO SDK and keeps provider `MINIO`
+  unless configured otherwise. The local RustFS `.env.example` explicitly
+  selects `S3`; for an existing queue, follow the worker cutover below.
+  An enabled worker checks read
   access with `HEAD` on a known object before registering its RabbitMQ consumer.
   Local RustFS bootstrap creates `chat-media/_health/media-processing`, the
   default probe. For an existing local stack whose bootstrap already ran,
@@ -766,7 +768,7 @@ Current Phase 3 progress:
 - The chat-app MinIO provider initializes its bucket only when MinIO is the
   active provider, so an S3/RustFS configuration can start without a MinIO
   service. The media-processing worker still uses its MinIO SDK against the
-  S3 API, and its local defaults now use the RustFS credentials.
+  S3 API, and its local `.env.example` sets the RustFS credentials and provider.
 - Both executable backend suites now run against a disposable RustFS-backed
   container:
   - `./mvnw -Dtest=ObjectStorageContractIntegrationTest,S3ObjectStorageProviderIntegrationTest test`
@@ -864,6 +866,25 @@ Current local pilot result:
   dual-write creates partial-failure and reconciliation problems.
 - Keep the old store read-only through the rollback window.
 - Test rollback before deleting the source data.
+
+#### Cut over an existing media-processing queue
+
+1. Pause new media submissions and wait for in-flight publishers to finish.
+   Keep the existing worker on `MINIO`, using the old endpoint, credentials,
+   and queue. Check that RabbitMQ has zero **ready** and **unacknowledged**
+   media-processing jobs before stopping that worker.
+2. Complete the storage copy and validation. Switch the backend and worker to
+   the S3-compatible store together. Set `MEDIA_PROCESSING_STORAGE_PROVIDER=S3`
+   on the worker, configure its endpoint and credentials, and verify its
+   startup probe before resuming uploads.
+3. If a `MINIO` job reaches an `S3` worker, the handler reports
+   `PROCESSING_FAILED` with `STORAGE_PROVIDER_MISMATCH` in its logs and returns
+   normally. RabbitMQ acknowledges that delivery; it is not retried or
+   dead-lettered automatically. Recover affected media by submitting a new job
+   against the store that actually contains the source object.
+
+The drain is needed for an existing queue, including when moving a local
+MinIO installation to RustFS. New local stacks can use `.env.example` as is.
 
 ## Operational Concerns
 

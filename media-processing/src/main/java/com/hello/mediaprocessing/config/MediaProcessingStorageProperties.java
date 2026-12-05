@@ -19,10 +19,10 @@ import lombok.Setter;
 public class MediaProcessingStorageProperties {
 
     /**
-     * Provider stamped on jobs this worker accepts. Local RustFS uses {@code S3}.
+     * Provider stamped on jobs this worker accepts. Keep MinIO until existing jobs drain before opting into S3.
      */
     @NotNull
-    private ObjectStorageProviderType provider = ObjectStorageProviderType.S3;
+    private ObjectStorageProviderType provider = ObjectStorageProviderType.MINIO;
 
     @NotBlank
     private String startupCheckBucket = "chat-media";
@@ -51,10 +51,10 @@ public class MediaProcessingStorageProperties {
         private String endpoint = "http://localhost:9000";
 
         @NotBlank
-        private String accessKey = "rustfslocal";
+        private String accessKey = "minioadmin";
 
         @NotBlank
-        private String secretKey = "rustfslocalsecret";
+        private String secretKey = "minioadmin";
 
         @NotBlank
         private String region = "us-east-1";
