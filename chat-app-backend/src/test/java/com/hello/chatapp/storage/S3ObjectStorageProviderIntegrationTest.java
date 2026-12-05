@@ -2,6 +2,7 @@ package com.hello.chatapp.storage;
 
 import com.hello.chatapp.config.MediaStorageProperties;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -23,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Verifies the AWS SDK v2 S3 provider implementation against a disposable S3-compatible container.
+ * The suite skips when Docker is not available.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class S3ObjectStorageProviderIntegrationTest {
@@ -45,6 +47,7 @@ class S3ObjectStorageProviderIntegrationTest {
      */
     @BeforeAll
     void setUp() throws Exception {
+        Assumptions.assumeTrue(DockerAvailability.isAvailable(), "Docker is required for the S3 provider suite");
         stopContainerIfPresent();
         runCommand(List.of(
                 "docker", "run", "-d", "--rm",
