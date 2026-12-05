@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.regions.Region;
@@ -399,15 +401,24 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Returns the configured static access-key credential provider.
+     * Returns static credentials when both keys are set, otherwise the AWS default chain.
      *
-     * @return static credential provider
+     * @return credential provider for the S3 client and presigner
      */
-    private StaticCredentialsProvider resolveCredentialsProvider() {
+    private AwsCredentialsProvider resolveCredentialsProvider() {
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        return StaticCredentialsProvider.create(AwsBasicCredentials.create(
-                s3.getAccessKey(),
-                s3.getSecretKey()));
+        String accessKey = s3.getAccessKey();
+        String secretKey = s3.getSecretKey();
+        boolean hasAccessKey = accessKey != null && !accessKey.isBlank();
+        boolean hasSecretKey = secretKey != null && !secretKey.isBlank();
+        if (hasAccessKey && hasSecretKey) {
+            return StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey));
+        }
+        if (hasAccessKey || hasSecretKey) {
+            throw new IllegalStateException(
+                    "S3 access key and secret key must both be set, or both be omitted to use the AWS default credential chain");
+        }
+        return DefaultCredentialsProvider.create();
     }
 
     /**
