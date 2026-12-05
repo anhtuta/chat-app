@@ -20,10 +20,10 @@ import org.springframework.validation.annotation.Validated;
 public class MediaStorageProperties {
 
     /**
-     * Default storage provider is MinIO. But it can be overridden in application.yaml.
+     * Default storage provider is S3-compatible storage. It can be overridden in application.yaml.
      */
     @NotNull
-    private ObjectStorageProviderType provider = ObjectStorageProviderType.MINIO;
+    private ObjectStorageProviderType provider = ObjectStorageProviderType.S3;
 
     @Min(1)
     private int maxImageCount = 50;
@@ -94,18 +94,27 @@ public class MediaStorageProperties {
         private boolean pathStyleAccess = true;
     }
 
+    /**
+     * Credentials and endpoints for S3-compatible storage.
+     */
     @Getter
     @Setter
     public static class S3 {
+
+        private String accessKey = "";
+
+        private String secretKey = "";
 
         @NotBlank
         private String bucket = "chat-media";
 
         @NotBlank
-        private String region = "ap-southeast-1";
+        private String region = "us-east-1";
 
         private String endpoint = "";
 
-        private boolean pathStyleAccess = false;
+        private String publicEndpoint = "";
+
+        private boolean pathStyleAccess = true;
     }
 }

@@ -9,15 +9,18 @@ import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.MessageMedia;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.model.SystemEventPayload;
+import com.hello.chatapp.storage.ObjectStorageProvider;
 import com.hello.chatapp.storage.ObjectStorageProviderRegistry;
 import com.hello.chatapp.storage.ObjectStorageProviderType;
-import com.hello.chatapp.storage.S3ObjectStorageProvider;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Maps {@link Message} rows to API responses, including structured system-event fields.
@@ -32,10 +35,7 @@ class MessageResponseMapperTest {
         MediaStorageProperties properties = new MediaStorageProperties();
         properties.setProvider(ObjectStorageProviderType.S3);
 
-        MessageResponseMapper mapper = new MessageResponseMapper(
-                new ObjectStorageProviderRegistry(
-                        List.of(new S3ObjectStorageProvider(properties)),
-                        properties));
+        MessageResponseMapper mapper = mapperWithStorage(properties);
 
         User user = new User("alice", "secret", "Alice");
         user.setId(1L);
@@ -75,10 +75,7 @@ class MessageResponseMapperTest {
         MediaStorageProperties properties = new MediaStorageProperties();
         properties.setProvider(ObjectStorageProviderType.S3);
 
-        MessageResponseMapper mapper = new MessageResponseMapper(
-                new ObjectStorageProviderRegistry(
-                        List.of(new S3ObjectStorageProvider(properties)),
-                        properties));
+        MessageResponseMapper mapper = mapperWithStorage(properties);
 
         User user = new User("alice", "secret", "Alice");
         user.setId(1L);
@@ -135,10 +132,7 @@ class MessageResponseMapperTest {
         MediaStorageProperties properties = new MediaStorageProperties();
         properties.setProvider(ObjectStorageProviderType.S3);
 
-        MessageResponseMapper mapper = new MessageResponseMapper(
-                new ObjectStorageProviderRegistry(
-                        List.of(new S3ObjectStorageProvider(properties)),
-                        properties));
+        MessageResponseMapper mapper = mapperWithStorage(properties);
 
         User actor = new User("alice", "secret", "Alice");
         actor.setId(1L);
@@ -171,10 +165,7 @@ class MessageResponseMapperTest {
         MediaStorageProperties properties = new MediaStorageProperties();
         properties.setProvider(ObjectStorageProviderType.S3);
 
-        MessageResponseMapper mapper = new MessageResponseMapper(
-                new ObjectStorageProviderRegistry(
-                        List.of(new S3ObjectStorageProvider(properties)),
-                        properties));
+        MessageResponseMapper mapper = mapperWithStorage(properties);
 
         User actor = new User("alice", "secret", "Alice");
         User subject = new User("bob", "secret", "Bob");
@@ -200,10 +191,7 @@ class MessageResponseMapperTest {
         MediaStorageProperties properties = new MediaStorageProperties();
         properties.setProvider(ObjectStorageProviderType.S3);
 
-        MessageResponseMapper mapper = new MessageResponseMapper(
-                new ObjectStorageProviderRegistry(
-                        List.of(new S3ObjectStorageProvider(properties)),
-                        properties));
+        MessageResponseMapper mapper = mapperWithStorage(properties);
 
         Instant messageTimestamp = Instant.parse("2026-09-24T11:00:00Z");
         Instant attachmentUpdatedAt = messageTimestamp.plusSeconds(2 * 60L);
@@ -234,5 +222,20 @@ class MessageResponseMapperTest {
         MessageResponse response = mapper.toResponse(message);
 
         assertThat(response.getFreshnessKey()).isEqualTo(attachmentUpdatedAt.toString());
+    }
+
+    /**
+     * Creates a mapper backed by a mock S3 provider so these tests remain pure mapping checks.
+     *
+     * @param properties active media storage properties
+     * @return mapper configured with a deterministic storage provider
+     */
+    private MessageResponseMapper mapperWithStorage(MediaStorageProperties properties) {
+        ObjectStorageProvider provider = mock(ObjectStorageProvider.class);
+        when(provider.getType()).thenReturn(ObjectStorageProviderType.S3);
+        when(provider.buildReadUrl(anyString())).thenAnswer(invocation ->
+                "https://storage.example.test/chat-media/" + invocation.getArgument(0) + "?read=1");
+        when(provider.objectExists(anyString())).thenReturn(true);
+        return new MessageResponseMapper(new ObjectStorageProviderRegistry(List.of(provider), properties));
     }
 }

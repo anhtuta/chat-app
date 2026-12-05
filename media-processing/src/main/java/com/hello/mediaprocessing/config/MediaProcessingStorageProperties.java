@@ -18,8 +18,17 @@ import lombok.Setter;
 @Setter
 public class MediaProcessingStorageProperties {
 
+    /**
+     * Provider stamped on jobs this worker accepts. Keep MinIO until existing jobs drain before opting into S3.
+     */
     @NotNull
     private ObjectStorageProviderType provider = ObjectStorageProviderType.MINIO;
+
+    @NotBlank
+    private String startupCheckBucket = "chat-media";
+
+    @NotBlank
+    private String startupCheckObjectKey = "_health/media-processing";
 
     /**
      * When true, HTTP MinIO endpoints are allowed. Production must leave this false and use HTTPS.
@@ -33,6 +42,7 @@ public class MediaProcessingStorageProperties {
     /**
      * Holds the service credentials and connection details for direct MinIO access.
      */
+    @ConfigurationProperties("minio")
     @Introspected
     @Getter
     @Setter

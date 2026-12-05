@@ -4,7 +4,6 @@ import com.hello.mediaprocessing.config.MediaProcessingStorageProperties;
 import com.hello.mediaprocessing.constant.MediaProcessingFailureReason;
 import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import com.hello.mediaprocessing.model.ObjectStorageDownloadResult;
-import io.micronaut.context.annotation.Requires;
 import io.minio.GetObjectArgs;
 import io.minio.MinioClient;
 import io.minio.StatObjectArgs;
@@ -18,16 +17,19 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Downloads source objects directly from MinIO using service credentials.
+ * Downloads source objects with the MinIO SDK, which also speaks to S3-compatible stores such as RustFS.
  */
 @Singleton
-@Requires(property = "media-processing.storage.provider", value = "MINIO", defaultValue = "MINIO")
 public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
 
+    private final ObjectStorageProviderType providerType;
+    private final String endpoint;
     private final MinioClient minioClient;
 
     public MinioObjectStorageDownloader(MediaProcessingStorageProperties storageProperties) {
+        this.providerType = storageProperties.getProvider();
         MediaProcessingStorageProperties.Minio minio = storageProperties.getMinio();
+        this.endpoint = minio.getEndpoint();
         MinioClient minioClient = MinioClient.builder()
                 .endpoint(minio.getEndpoint())
                 .credentials(minio.getAccessKey(), minio.getSecretKey())
@@ -40,13 +42,31 @@ public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
     }
 
     /**
-     * Returns the MinIO provider type for registry routing.
+     * Returns the configured provider so S3 jobs route to this S3-compatible client.
      *
-     * @return {@link ObjectStorageProviderType#MINIO}
+     * @return provider selected by {@code media-processing.storage.provider}
      */
     @Override
     public ObjectStorageProviderType getType() {
-        return ObjectStorageProviderType.MINIO;
+        return providerType;
+    }
+
+    /**
+     * Checks read access using the same object metadata operation as a job download.
+     *
+     * @param bucket bucket containing the provisioned startup probe object
+     * @param objectKey key of the provisioned startup probe object
+     */
+    public void verifyConnection(String bucket, String objectKey) {
+        try {
+            minioClient.statObject(StatObjectArgs.builder().bucket(bucket).object(objectKey).build());
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                    "Cannot read startup probe " + bucket + "/" + objectKey + " at " + endpoint
+                            + ". Check the storage endpoint, credentials, and probe object in "
+                            + "docs/43_OBJECT_STORAGE_REPLACEMENT.md.",
+                    e);
+        }
     }
 
     /**

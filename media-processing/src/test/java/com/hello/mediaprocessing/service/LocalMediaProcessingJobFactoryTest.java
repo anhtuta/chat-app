@@ -7,7 +7,9 @@ import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import com.hello.mediaprocessing.constant.ProcessingTarget;
 import com.hello.mediaprocessing.dto.LocalMediaProcessingTriggerRequest;
 import com.hello.mediaprocessing.model.MediaProcessingJobMessage;
+import io.micronaut.context.ApplicationContext;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -58,6 +60,24 @@ class LocalMediaProcessingJobFactoryTest {
         assertThat(job.jobId()).isEqualTo("job-9");
         assertThat(job.messageId()).isEqualTo(11L);
         assertThat(job.mediaId()).isEqualTo(22L);
+    }
+
+    /**
+     * Verifies that an explicitly configured S3 worker also stamps its local jobs as S3.
+     */
+    @Test
+    void toJob_usesExplicitS3Provider() {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+                "media-processing.worker.enabled", false,
+                "media-processing.storage.provider", "S3"))) {
+            LocalMediaProcessingJobFactory factory = new LocalMediaProcessingJobFactory(
+                    new MediaProcessingLocalTriggerProperties(),
+                    context.getBean(MediaProcessingStorageProperties.class));
+            MediaProcessingJobMessage job = factory.toJob(new LocalMediaProcessingTriggerRequest(
+                    "media/7/video/demo.mov", null, null, null, null, null, null));
+
+            assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.S3);
+        }
     }
 
     /**
