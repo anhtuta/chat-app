@@ -41,6 +41,7 @@ class S3ObjectStorageProviderIntegrationTest {
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private int s3Port;
     private S3ObjectStorageProvider provider;
+    private boolean dockerAvailable;
 
     /**
      * Starts the disposable S3-compatible container and initializes the provider under test.
@@ -48,6 +49,7 @@ class S3ObjectStorageProviderIntegrationTest {
     @BeforeAll
     void setUp() throws Exception {
         Assumptions.assumeTrue(DockerAvailability.isAvailable(), "Docker is required for the S3 provider suite");
+        dockerAvailable = true;
         stopContainerIfPresent();
         runCommand(List.of(
                 "docker", "run", "-d", "--rm",
@@ -76,11 +78,13 @@ class S3ObjectStorageProviderIntegrationTest {
     }
 
     /**
-     * Removes the disposable provider test container after the integration test suite finishes.
+     * Removes the disposable provider test container if setup passed the Docker check.
      */
     @AfterAll
     void tearDown() throws Exception {
-        stopContainerIfPresent();
+        if (dockerAvailable) {
+            stopContainerIfPresent();
+        }
     }
 
     /**
