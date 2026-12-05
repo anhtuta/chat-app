@@ -32,6 +32,31 @@ This document evaluates replacements and tracks the staged implementation.
 RustFS is the local-development default, while production cutover remains
 pending.
 
+## Status
+
+This file is the migration reference for the current pull request.
+
+Closed here:
+
+- Phase 1 contract suite for health, presigned upload and read, range reads,
+  CORS, delete, and multipart create/complete/abort. Restart and content-hash
+  inventory checks are still open.
+- Phase 2 backend `S3ObjectStorageProvider` on AWS SDK v2, including presign,
+  multipart, existence, delete, and bucket bootstrap. The worker still uses the
+  MinIO SDK against that S3 API.
+- Phase 3 local RustFS default: pinned image, CORS bootstrap, non-default
+  credentials, persistent volume, and the MinIO rollback profile.
+
+Still open:
+
+- Phase 0 CI confirmation of the pinned image on a clean runner.
+- Phase 2 worker move off the MinIO SDK, and the production contract run.
+- Phase 3 refresh of already-copied developer env files, and a browser upload
+  check against Compose.
+- Phase 4 production choice between AWS S3 and Cloudflare R2.
+- Phase 5B production copy and cutover. Phase 5A only adds the local MinIO to
+  RustFS rehearsal helper.
+
 ## Recommendation
 
 Use this plan:
