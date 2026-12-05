@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class S3ObjectStorageProviderTest {
 
     /**
-     * Verifies every presigned URL uses the configured browser endpoint.
+     * Verifies presigned URLs use the browser endpoint, path-style key, and SigV4 query.
      */
     @Test
     void presignedUrls_usePublicEndpoint() {
@@ -24,7 +24,11 @@ class S3ObjectStorageProviderTest {
         properties.getS3().setPathStyleAccess(true);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
-        assertThat(URI.create(provider.buildUploadUrl("file.txt")).getHost()).isEqualTo("localhost");
+        URI uploadUrl = URI.create(provider.buildUploadUrl("file.txt"));
+        assertThat(uploadUrl.getHost()).isEqualTo("localhost");
+        assertThat(uploadUrl.getPath()).startsWith("/chat-media/");
+        assertThat(uploadUrl.getQuery()).contains("X-Amz-Signature=");
+        assertThat(uploadUrl.getQuery()).contains("X-Amz-Algorithm=AWS4-HMAC-SHA256");
         assertThat(URI.create(provider.buildReadUrl("file.txt")).getHost()).isEqualTo("localhost");
         assertThat(URI.create(provider.buildMultipartUploadPartUrl("file.txt", "upload-id", 1)).getHost())
                 .isEqualTo("localhost");
