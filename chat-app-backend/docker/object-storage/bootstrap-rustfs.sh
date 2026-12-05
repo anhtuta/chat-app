@@ -11,7 +11,14 @@ aws_s3api() {
 }
 
 echo "Waiting for RustFS API at ${endpoint}..."
+attempts=0
+max_attempts="${RUSTFS_BOOTSTRAP_MAX_ATTEMPTS:-60}"
 until aws_s3api list-buckets >/dev/null 2>&1; do
+  attempts=$((attempts + 1))
+  if [ "${attempts}" -ge "${max_attempts}" ]; then
+    echo "RustFS API at ${endpoint} was not ready after ${max_attempts} attempts." >&2
+    exit 1
+  fi
   sleep 2
 done
 
