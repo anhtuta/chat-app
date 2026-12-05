@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Verifies S3 presigned URL endpoint selection without a storage server.
@@ -42,5 +43,20 @@ class S3ObjectStorageProviderTest {
         assertThat(URI.create(provider.buildUploadUrl("file.txt")).getHost()).isEqualTo("rustfs");
         properties.getS3().setPublicEndpoint(" ");
         assertThat(URI.create(provider.buildReadUrl("file.txt")).getHost()).isEqualTo("rustfs");
+    }
+
+    /**
+     * Verifies a malformed public endpoint fails with the configured value.
+     */
+    @Test
+    void presignedUrls_rejectMalformedPublicEndpoint() {
+        MediaStorageProperties properties = new MediaStorageProperties();
+        properties.getS3().setEndpoint("http://rustfs:9000");
+        properties.getS3().setPublicEndpoint("http://[");
+        S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
+
+        assertThatThrownBy(() -> provider.buildUploadUrl("file.txt"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Invalid S3 endpoint: http://[");
     }
 }

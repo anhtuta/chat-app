@@ -384,7 +384,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         String publicEndpoint = mediaStorageProperties.getS3().getPublicEndpoint();
         URI endpoint = publicEndpoint == null || publicEndpoint.isBlank()
                 ? resolveEndpointOverride()
-                : URI.create(publicEndpoint);
+                : parseEndpoint(publicEndpoint);
         if (endpoint != null) {
             builder.endpointOverride(endpoint);
         }
@@ -431,7 +431,21 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         if (endpoint == null || endpoint.isBlank()) {
             return null;
         }
-        return URI.create(endpoint);
+        return parseEndpoint(endpoint);
+    }
+
+    /**
+     * Parses one configured S3 endpoint and reports the original value when it is malformed.
+     *
+     * @param endpoint configured endpoint
+     * @return parsed endpoint URI
+     */
+    private URI parseEndpoint(String endpoint) {
+        try {
+            return URI.create(endpoint);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Invalid S3 endpoint: " + endpoint, e);
+        }
     }
 
     /**
