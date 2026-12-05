@@ -114,7 +114,7 @@ chat:
       access-key: ${CHAT_MEDIA_S3_ACCESS_KEY:}
       secret-key: ${CHAT_MEDIA_S3_SECRET_KEY:}
       bucket: ${CHAT_MEDIA_S3_BUCKET:chat-media}
-      region: ${CHAT_MEDIA_S3_REGION:ap-southeast-1}
+      region: ${CHAT_MEDIA_S3_REGION:us-east-1}
       endpoint: ${CHAT_MEDIA_S3_ENDPOINT:}
       public-endpoint: ${CHAT_MEDIA_S3_PUBLIC_ENDPOINT:}
-      path-style-access: ${CHAT_MEDIA_S3_PATH_STYLE_ACCESS:false}
+      path-style-access: ${CHAT_MEDIA_S3_PATH_STYLE_ACCESS:true}

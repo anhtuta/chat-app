@@ -109,12 +109,12 @@ public class MediaStorageProperties {
         private String bucket = "chat-media";
 
         @NotBlank
-        private String region = "ap-southeast-1";
+        private String region = "us-east-1";
 
         private String endpoint = "";
 
         private String publicEndpoint = "";
 
-        private boolean pathStyleAccess = false;
+        private boolean pathStyleAccess = true;
     }
 }
