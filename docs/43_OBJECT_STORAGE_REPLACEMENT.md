@@ -672,7 +672,9 @@ Current Phase 2 start:
   - delete
   - create-if-missing bucket check when S3 is the active provider
 - Static access keys are used when both are configured. When both are omitted,
-  the provider uses the AWS default credential chain.
+  the provider uses the AWS default credential chain. Checked-in defaults are
+  blank, and the old `test-access-key` / `test-secret-key` placeholders are
+  rejected at startup.
 - Added backend S3 credentials config entries in:
   - `chat-app-backend/src/main/resources/application.yaml`
   - `chat-app-backend/.env.example`

@@ -18,7 +18,7 @@ class S3ObjectStorageProviderTest {
      */
     @Test
     void presignedUrls_usePublicEndpoint() {
-        MediaStorageProperties properties = new MediaStorageProperties();
+        MediaStorageProperties properties = configuredProperties();
         properties.getS3().setEndpoint("http://rustfs:9000");
         properties.getS3().setPublicEndpoint("http://localhost:9000");
         properties.getS3().setPathStyleAccess(true);
@@ -39,7 +39,7 @@ class S3ObjectStorageProviderTest {
      */
     @Test
     void presignedUrls_fallBackToInternalEndpoint() {
-        MediaStorageProperties properties = new MediaStorageProperties();
+        MediaStorageProperties properties = configuredProperties();
         properties.getS3().setEndpoint("http://rustfs:9000");
         properties.getS3().setPathStyleAccess(true);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
@@ -54,7 +54,7 @@ class S3ObjectStorageProviderTest {
      */
     @Test
     void presignedUrls_rejectMalformedPublicEndpoint() {
-        MediaStorageProperties properties = new MediaStorageProperties();
+        MediaStorageProperties properties = configuredProperties();
         properties.getS3().setEndpoint("http://rustfs:9000");
         properties.getS3().setPublicEndpoint("http://[");
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
@@ -62,5 +62,33 @@ class S3ObjectStorageProviderTest {
         assertThatThrownBy(() -> provider.buildUploadUrl("file.txt"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Invalid S3 endpoint: http://[");
+    }
+
+    /**
+     * Verifies placeholder credentials fail before the provider contacts storage.
+     */
+    @Test
+    void ensureBucketExistsWhenActive_rejectsPlaceholderCredentials() {
+        MediaStorageProperties properties = configuredProperties();
+        properties.setProvider(ObjectStorageProviderType.S3);
+        properties.getS3().setAccessKey("test-access-key");
+        properties.getS3().setSecretKey("test-secret-key");
+        S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
+
+        assertThatThrownBy(provider::ensureBucketExistsWhenActive)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("placeholder");
+    }
+
+    /**
+     * Returns S3 settings with explicit non-placeholder credentials.
+     *
+     * @return properties ready for presign checks
+     */
+    private static MediaStorageProperties configuredProperties() {
+        MediaStorageProperties properties = new MediaStorageProperties();
+        properties.getS3().setAccessKey("example-access-key");
+        properties.getS3().setSecretKey("example-secret-key");
+        return properties;
     }
 }

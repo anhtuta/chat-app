@@ -68,6 +68,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             return;
         }
         warnIfPresignedEndpointIsInsecure();
+        rejectPlaceholderCredentials();
 
         try {
             s3Client().headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
@@ -424,6 +425,17 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             return null;
         }
         return parseEndpoint(endpoint);
+    }
+
+    /**
+     * Rejects the built-in placeholder keys so an unset production config fails before calling S3.
+     */
+    private void rejectPlaceholderCredentials() {
+        if ("test-access-key".equals(s3.getAccessKey()) || "test-secret-key".equals(s3.getSecretKey())) {
+            throw new IllegalStateException(
+                    "S3 credentials still use placeholder defaults. Set CHAT_MEDIA_S3_ACCESS_KEY and "
+                            + "CHAT_MEDIA_S3_SECRET_KEY, or leave both blank to use the AWS default credential chain.");
+        }
     }
 
     /**

@@ -101,11 +101,9 @@ public class MediaStorageProperties {
     @Setter
     public static class S3 {
 
-        @NotBlank
-        private String accessKey = "test-access-key";
+        private String accessKey = "";
 
-        @NotBlank
-        private String secretKey = "test-secret-key";
+        private String secretKey = "";
 
         @NotBlank
         private String bucket = "chat-media";
