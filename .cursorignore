@@ -11,7 +11,7 @@ chat-app.code-workspace
 # REPO/INFRA METADATA (Hides workflow logs)
 # ----------------------------------------------------
 .git/
-.github/
+# .github/
 
 # ----------------------------------------------------
 # SENSITIVE DATA & LOCAL CREDENTIALS
