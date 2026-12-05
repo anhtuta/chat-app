@@ -34,20 +34,11 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
     private static final Logger logger = LoggerFactory.getLogger(MinioObjectStorageProvider.class);
 
     private final MediaStorageProperties mediaStorageProperties;
-    private final MinioClient minioClient;
-    private final MinioAsyncClient minioAsyncClient;
+    private volatile MinioClient minioClient;
+    private volatile MinioAsyncClient minioAsyncClient;
 
     public MinioObjectStorageProvider(MediaStorageProperties mediaStorageProperties) {
         this.mediaStorageProperties = mediaStorageProperties;
-        MediaStorageProperties.Minio minio = mediaStorageProperties.getMinio();
-        this.minioClient = MinioClient.builder()
-                .endpoint(minio.getEndpoint())
-                .credentials(minio.getAccessKey(), minio.getSecretKey())
-                .build();
-        this.minioAsyncClient = MinioAsyncClient.builder()
-                .endpoint(minio.getEndpoint())
-                .credentials(minio.getAccessKey(), minio.getSecretKey())
-                .build();
     }
 
     /**
@@ -60,9 +51,9 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
         }
         try {
             MediaStorageProperties.Minio minio = mediaStorageProperties.getMinio();
-            boolean exists = minioClient.bucketExists(BucketExistsArgs.builder().bucket(minio.getBucket()).build());
+            boolean exists = minioClient().bucketExists(BucketExistsArgs.builder().bucket(minio.getBucket()).build());
             if (!exists) {
-                minioClient.makeBucket(MakeBucketArgs.builder()
+                minioClient().makeBucket(MakeBucketArgs.builder()
                         .bucket(minio.getBucket())
                         .region(minio.getRegion())
                         .build());
@@ -98,7 +89,7 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public String createMultipartUpload(String objectKey) {
         try {
-            return minioAsyncClient.createMultipartUpload(CreateMultipartUploadArgs.builder()
+            return minioAsyncClient().createMultipartUpload(CreateMultipartUploadArgs.builder()
                     .bucket(mediaStorageProperties.getMinio().getBucket())
                     .object(objectKey)
                     .build())
@@ -131,7 +122,7 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
             Part[] minioParts = parts.stream()
                     .map(part -> new Part(part.partNumber(), part.etag()))
                     .toArray(Part[]::new);
-            minioAsyncClient.completeMultipartUpload(CompleteMultipartUploadArgs.builder()
+            minioAsyncClient().completeMultipartUpload(CompleteMultipartUploadArgs.builder()
                     .bucket(mediaStorageProperties.getMinio().getBucket())
                     .object(objectKey)
                     .uploadId(multipartUploadId)
@@ -148,7 +139,7 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public void abortMultipartUpload(String objectKey, String multipartUploadId) {
         try {
-            minioAsyncClient.abortMultipartUpload(AbortMultipartUploadArgs.builder()
+            minioAsyncClient().abortMultipartUpload(AbortMultipartUploadArgs.builder()
                     .bucket(mediaStorageProperties.getMinio().getBucket())
                     .object(objectKey)
                     .uploadId(multipartUploadId)
@@ -169,7 +160,7 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public boolean objectExists(String objectKey) {
         try {
-            minioClient.statObject(StatObjectArgs.builder()
+            minioClient().statObject(StatObjectArgs.builder()
                     .bucket(mediaStorageProperties.getMinio().getBucket())
                     .object(objectKey)
                     .build());
@@ -193,7 +184,7 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public void deleteObject(String objectKey) {
         try {
-            minioClient.removeObject(RemoveObjectArgs.builder()
+            minioClient().removeObject(RemoveObjectArgs.builder()
                     .bucket(mediaStorageProperties.getMinio().getBucket())
                     .object(objectKey)
                     .build());
@@ -202,9 +193,53 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
         }
     }
 
+    /**
+     * Returns the shared MinIO client, creating it on the first MinIO operation.
+     *
+     * @return cached MinIO client
+     */
+    private MinioClient minioClient() {
+        MinioClient existing = minioClient;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (minioClient == null) {
+                MediaStorageProperties.Minio minio = mediaStorageProperties.getMinio();
+                minioClient = MinioClient.builder()
+                        .endpoint(minio.getEndpoint())
+                        .credentials(minio.getAccessKey(), minio.getSecretKey())
+                        .build();
+            }
+            return minioClient;
+        }
+    }
+
+    /**
+     * Returns the shared async MinIO client, creating it on the first multipart operation.
+     *
+     * @return cached async MinIO client
+     */
+    private MinioAsyncClient minioAsyncClient() {
+        MinioAsyncClient existing = minioAsyncClient;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (minioAsyncClient == null) {
+                MediaStorageProperties.Minio minio = mediaStorageProperties.getMinio();
+                minioAsyncClient = MinioAsyncClient.builder()
+                        .endpoint(minio.getEndpoint())
+                        .credentials(minio.getAccessKey(), minio.getSecretKey())
+                        .build();
+            }
+            return minioAsyncClient;
+        }
+    }
+
     private String getPresignedObjectUrl(Http.Method method, String objectKey, Map<String, String> extraQueryParams) {
         try {
-            return minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+            return minioClient().getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                     .method(method)
                     .bucket(mediaStorageProperties.getMinio().getBucket())
                     .object(objectKey)
