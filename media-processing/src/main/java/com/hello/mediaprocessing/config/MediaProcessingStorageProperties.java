@@ -41,10 +41,10 @@ public class MediaProcessingStorageProperties {
         private String endpoint = "http://localhost:9000";
 
         @NotBlank
-        private String accessKey = "minioadmin";
+        private String accessKey = "rustfslocal";
 
         @NotBlank
-        private String secretKey = "minioadmin";
+        private String secretKey = "rustfslocalsecret";
 
         @NotBlank
         private String region = "us-east-1";

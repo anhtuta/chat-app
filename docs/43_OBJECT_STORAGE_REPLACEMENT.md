@@ -721,6 +721,10 @@ Current Phase 3 progress:
   - verifies the applied bucket CORS policy before app instances start
 - The previous bridge image remains available as an explicit local
   `minio-rollback` Compose profile for short-term rollback comparison.
+- The chat-app MinIO provider initializes its bucket only when MinIO is the
+  active provider, so an S3/RustFS configuration can start without a MinIO
+  service. The media-processing worker still uses its MinIO SDK against the
+  S3 API, and its local defaults now use the RustFS credentials.
 - Both executable backend suites now run against a disposable RustFS-backed
   container:
   - `./mvnw -Dtest=ObjectStorageContractIntegrationTest,S3ObjectStorageProviderIntegrationTest test`

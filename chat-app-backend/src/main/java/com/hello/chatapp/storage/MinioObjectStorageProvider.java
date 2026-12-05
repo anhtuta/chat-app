@@ -50,8 +50,14 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
                 .build();
     }
 
+    /**
+     * Creates the configured bucket when MinIO is the active provider.
+     */
     @PostConstruct
     public void ensureBucketExists() {
+        if (mediaStorageProperties.getProvider() != ObjectStorageProviderType.MINIO) {
+            return;
+        }
         try {
             MediaStorageProperties.Minio minio = mediaStorageProperties.getMinio();
             boolean exists = minioClient.bucketExists(BucketExistsArgs.builder().bucket(minio.getBucket()).build());
