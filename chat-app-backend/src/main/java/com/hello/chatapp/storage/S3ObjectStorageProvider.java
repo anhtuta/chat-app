@@ -50,11 +50,13 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     private static final Logger logger = LoggerFactory.getLogger(S3ObjectStorageProvider.class);
 
     private final MediaStorageProperties mediaStorageProperties;
+    private final MediaStorageProperties.S3 s3;
     private volatile S3Client s3Client;
     private volatile S3Presigner s3Presigner;
 
     public S3ObjectStorageProvider(MediaStorageProperties mediaStorageProperties) {
         this.mediaStorageProperties = mediaStorageProperties;
+        this.s3 = mediaStorageProperties.getS3();
     }
 
     /**
@@ -67,7 +69,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         }
         warnIfPresignedEndpointIsInsecure();
 
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         try {
             s3Client().headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
         } catch (NoSuchBucketException e) {
@@ -105,7 +106,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public ObjectStorageProviderDescriptor describe() {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         return new ObjectStorageProviderDescriptor(
                 getType(),
                 s3.getBucket(),
@@ -133,7 +133,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String buildUploadUrl(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
@@ -154,7 +153,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String createMultipartUpload(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         return s3Client().createMultipartUpload(CreateMultipartUploadRequest.builder()
                         .bucket(s3.getBucket())
                         .key(objectKey)
@@ -172,7 +170,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String buildMultipartUploadPartUrl(String objectKey, String multipartUploadId, int partNumber) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         UploadPartRequest request = UploadPartRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
@@ -199,7 +196,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             String objectKey,
             String multipartUploadId,
             List<ObjectStorageCompletedPart> parts) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         List<CompletedPart> completedParts = parts.stream()
                 .sorted(Comparator.comparingInt(ObjectStorageCompletedPart::partNumber))
                 .map(part -> CompletedPart.builder()
@@ -226,7 +222,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public void abortMultipartUpload(String objectKey, String multipartUploadId) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         s3Client().abortMultipartUpload(AbortMultipartUploadRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
@@ -242,7 +237,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String buildReadUrl(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         GetObjectRequest request = GetObjectRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
@@ -263,7 +257,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public boolean objectExists(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         try {
             s3Client().headObject(HeadObjectRequest.builder()
                     .bucket(s3.getBucket())
@@ -287,7 +280,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public void deleteObject(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         s3Client().deleteObject(DeleteObjectRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
@@ -382,7 +374,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .region(resolveRegion())
                 .credentialsProvider(resolveCredentialsProvider())
                 .serviceConfiguration(resolveS3Configuration());
-        String publicEndpoint = mediaStorageProperties.getS3().getPublicEndpoint();
+        String publicEndpoint = s3.getPublicEndpoint();
         URI endpoint = publicEndpoint == null || publicEndpoint.isBlank()
                 ? resolveEndpointOverride()
                 : parseEndpoint(publicEndpoint);
@@ -398,7 +390,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @return AWS SDK region object
      */
     private Region resolveRegion() {
-        return Region.of(mediaStorageProperties.getS3().getRegion());
+        return Region.of(s3.getRegion());
     }
 
     /**
@@ -407,7 +399,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @return credential provider for the S3 client and presigner
      */
     private AwsCredentialsProvider resolveCredentialsProvider() {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         String accessKey = s3.getAccessKey();
         String secretKey = s3.getSecretKey();
         boolean hasAccessKey = accessKey != null && !accessKey.isBlank();
@@ -428,7 +419,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @return custom endpoint URI or {@code null} for the AWS default endpoint resolution
      */
     private URI resolveEndpointOverride() {
-        String endpoint = mediaStorageProperties.getS3().getEndpoint();
+        String endpoint = s3.getEndpoint();
         if (endpoint == null || endpoint.isBlank()) {
             return null;
         }
@@ -439,7 +430,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * Warns when browser presigned URLs would be served over HTTP.
      */
     private void warnIfPresignedEndpointIsInsecure() {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         String publicEndpoint = s3.getPublicEndpoint();
         String presignEndpoint = publicEndpoint == null || publicEndpoint.isBlank()
                 ? s3.getEndpoint()
@@ -475,7 +465,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     private S3Configuration resolveS3Configuration() {
         return S3Configuration.builder()
-                .pathStyleAccessEnabled(mediaStorageProperties.getS3().isPathStyleAccess())
+                .pathStyleAccessEnabled(s3.isPathStyleAccess())
                 .build();
     }
 
