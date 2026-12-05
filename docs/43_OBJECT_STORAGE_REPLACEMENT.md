@@ -715,6 +715,7 @@ Current Phase 3 progress:
   `CHAT_MEDIA_S3_ENDPOINT`. When the public endpoint is unset, presigning
   falls back to the backend endpoint. For remote browsers, configure a
   reachable storage endpoint and TLS; the default loopback port is local-only.
+  Startup logs a warning when the presigned endpoint uses HTTP.
 - Added a one-shot local `rustfs-bootstrap` Compose service that:
   - creates the `chat-media` bucket if missing
   - applies the local RustFS CORS policy for browser uploads from

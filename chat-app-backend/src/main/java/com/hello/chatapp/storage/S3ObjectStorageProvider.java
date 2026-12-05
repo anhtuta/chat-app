@@ -65,6 +65,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         if (mediaStorageProperties.getProvider() != ObjectStorageProviderType.S3) {
             return;
         }
+        warnIfPresignedEndpointIsInsecure();
 
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         try {
@@ -432,6 +433,25 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             return null;
         }
         return parseEndpoint(endpoint);
+    }
+
+    /**
+     * Warns when browser presigned URLs would be served over HTTP.
+     */
+    private void warnIfPresignedEndpointIsInsecure() {
+        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
+        String publicEndpoint = s3.getPublicEndpoint();
+        String presignEndpoint = publicEndpoint == null || publicEndpoint.isBlank()
+                ? s3.getEndpoint()
+                : publicEndpoint;
+        if (presignEndpoint == null || presignEndpoint.isBlank()) {
+            return;
+        }
+        if ("http".equalsIgnoreCase(parseEndpoint(presignEndpoint).getScheme())) {
+            logger.warn(
+                    "S3 presigned URLs use HTTP ({}). Use an HTTPS public endpoint outside local development.",
+                    presignEndpoint);
+        }
     }
 
     /**
