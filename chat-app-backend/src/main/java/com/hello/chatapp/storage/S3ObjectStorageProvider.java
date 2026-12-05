@@ -2,6 +2,7 @@ package com.hello.chatapp.storage;
 
 import com.hello.chatapp.config.MediaStorageProperties;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     private static final Logger logger = LoggerFactory.getLogger(S3ObjectStorageProvider.class);
 
     private final MediaStorageProperties mediaStorageProperties;
+    private volatile S3Client s3Client;
 
     public S3ObjectStorageProvider(MediaStorageProperties mediaStorageProperties) {
         this.mediaStorageProperties = mediaStorageProperties;
@@ -62,8 +64,8 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         }
 
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
+        try {
+            s3Client().headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
         } catch (NoSuchBucketException e) {
             createBucket(s3);
         } catch (S3Exception e) {
@@ -74,6 +76,17 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             throw new IllegalStateException("Failed to verify S3 bucket existence", e);
         } catch (SdkException e) {
             throw new IllegalStateException("Failed to verify S3 bucket existence", e);
+        }
+    }
+
+    /**
+     * Closes the cached S3 client when the provider shuts down.
+     */
+    @PreDestroy
+    public void close() {
+        S3Client client = s3Client;
+        if (client != null) {
+            client.close();
         }
     }
 
@@ -136,13 +149,11 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public String createMultipartUpload(String objectKey) {
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            return s3Client.createMultipartUpload(CreateMultipartUploadRequest.builder()
-                            .bucket(s3.getBucket())
-                            .key(objectKey)
-                            .build())
-                    .uploadId();
-        }
+        return s3Client().createMultipartUpload(CreateMultipartUploadRequest.builder()
+                        .bucket(s3.getBucket())
+                        .key(objectKey)
+                        .build())
+                .uploadId();
     }
 
     /**
@@ -195,14 +206,12 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         CompletedMultipartUpload completedUpload = CompletedMultipartUpload.builder()
                 .parts(completedParts)
                 .build();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.completeMultipartUpload(CompleteMultipartUploadRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .uploadId(multipartUploadId)
-                    .multipartUpload(completedUpload)
-                    .build());
-        }
+        s3Client().completeMultipartUpload(CompleteMultipartUploadRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .uploadId(multipartUploadId)
+                .multipartUpload(completedUpload)
+                .build());
     }
 
     /**
@@ -214,13 +223,11 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public void abortMultipartUpload(String objectKey, String multipartUploadId) {
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.abortMultipartUpload(AbortMultipartUploadRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .uploadId(multipartUploadId)
-                    .build());
-        }
+        s3Client().abortMultipartUpload(AbortMultipartUploadRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .uploadId(multipartUploadId)
+                .build());
     }
 
     /**
@@ -255,8 +262,8 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public boolean objectExists(String objectKey) {
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.headObject(HeadObjectRequest.builder()
+        try {
+            s3Client().headObject(HeadObjectRequest.builder()
                     .bucket(s3.getBucket())
                     .key(objectKey)
                     .build());
@@ -279,12 +286,10 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     @Override
     public void deleteObject(String objectKey) {
         MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.deleteObject(DeleteObjectRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .build());
-        }
+        s3Client().deleteObject(DeleteObjectRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .build());
     }
 
     /**
@@ -293,7 +298,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @param s3 resolved S3 configuration
      */
     private void createBucket(MediaStorageProperties.S3 s3) {
-        try (S3Client s3Client = buildS3Client()) {
+        try {
             CreateBucketRequest.Builder request = CreateBucketRequest.builder()
                     .bucket(s3.getBucket());
             if ((s3.getEndpoint() == null || s3.getEndpoint().isBlank()) && !"us-east-1".equals(s3.getRegion())) {
@@ -301,7 +306,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                         .locationConstraint(BucketLocationConstraint.fromValue(s3.getRegion()))
                         .build());
             }
-            s3Client.createBucket(request.build());
+            s3Client().createBucket(request.build());
             logger.info("Created S3 bucket {}", s3.getBucket());
         } catch (S3Exception e) {
             String errorCode = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
@@ -309,6 +314,24 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 return;
             }
             throw new IllegalStateException("Failed to create S3 bucket", e);
+        }
+    }
+
+    /**
+     * Returns the shared S3 client, creating it on the first S3 operation.
+     *
+     * @return cached S3 client
+     */
+    private S3Client s3Client() {
+        S3Client existing = s3Client;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (s3Client == null) {
+                s3Client = buildS3Client();
+            }
+            return s3Client;
         }
     }
 
