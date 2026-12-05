@@ -66,7 +66,7 @@ class S3ObjectStorageProviderIntegrationTest {
         properties.getS3().setBucket(BUCKET);
         properties.getS3().setRegion("us-east-1");
         properties.getS3().setEndpoint(endpoint());
-        properties.getS3().setPublicEndpoint("http://localhost:" + s3Port);
+        properties.getS3().setPublicEndpoint("http://127.0.0.1:" + s3Port);
         properties.getS3().setPathStyleAccess(true);
         provider = new S3ObjectStorageProvider(properties);
         provider.ensureBucketExistsWhenActive();
