@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -euo pipefail
 
 source_endpoint="${MINIO_SOURCE_ENDPOINT:-http://minio-migration-source:9000}"
 source_bucket="${MINIO_SOURCE_BUCKET:-chat-media}"
