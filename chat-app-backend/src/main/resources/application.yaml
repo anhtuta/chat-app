@@ -84,7 +84,7 @@ logging:
 
 chat:
   media:
-    provider: ${CHAT_MEDIA_PROVIDER:MINIO}
+    provider: ${CHAT_MEDIA_PROVIDER:S3}
     max-image-count: ${CHAT_MEDIA_MAX_IMAGE_COUNT:50}
     retention-days: ${CHAT_MEDIA_RETENTION_DAYS:60}
     multipart-threshold-bytes: ${CHAT_MEDIA_MULTIPART_THRESHOLD_BYTES:10485760}

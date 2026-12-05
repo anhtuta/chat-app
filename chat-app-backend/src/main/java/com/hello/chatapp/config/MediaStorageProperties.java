@@ -20,10 +20,10 @@ import org.springframework.validation.annotation.Validated;
 public class MediaStorageProperties {
 
     /**
-     * Default storage provider is MinIO. But it can be overridden in application.yaml.
+     * Default storage provider is S3-compatible storage. It can be overridden in application.yaml.
      */
     @NotNull
-    private ObjectStorageProviderType provider = ObjectStorageProviderType.MINIO;
+    private ObjectStorageProviderType provider = ObjectStorageProviderType.S3;
 
     @Min(1)
     private int maxImageCount = 50;

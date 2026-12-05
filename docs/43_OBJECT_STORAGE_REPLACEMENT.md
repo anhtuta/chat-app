@@ -709,7 +709,9 @@ Current Phase 3 progress:
   - health checks on `GET /health`
   - S3 port 9000 published on host loopback for host-side backend and browser access
 - Local backend instances now default to the standard S3 provider against
-  `http://rustfs:9000` with path-style access enabled.
+  `http://rustfs:9000` with path-style access enabled. `application.yaml`
+  defaults `chat.media.provider` to `S3` as well, so a host-side run matches
+  the Compose stack unless `CHAT_MEDIA_PROVIDER` overrides it.
 - Compose presigns browser URLs with `CHAT_MEDIA_S3_PUBLIC_ENDPOINT` (default
   `http://localhost:9000`), while backend operations use
   `CHAT_MEDIA_S3_ENDPOINT`. When the public endpoint is unset, presigning
