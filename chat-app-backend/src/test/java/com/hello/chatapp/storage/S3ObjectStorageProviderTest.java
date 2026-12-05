@@ -76,8 +76,8 @@ class S3ObjectStorageProviderTest {
     void ensureBucketExistsWhenActive_rejectsPlaceholderCredentials() {
         MediaStorageProperties properties = configuredProperties();
         properties.setProvider(ObjectStorageProviderType.S3);
-        properties.getS3().setAccessKey("test-access-key");
-        properties.getS3().setSecretKey("test-secret-key");
+        properties.getS3().setAccessKey(S3ObjectStorageProvider.PLACEHOLDER_ACCESS_KEY);
+        properties.getS3().setSecretKey(S3ObjectStorageProvider.PLACEHOLDER_SECRET_KEY);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
         assertThatThrownBy(provider::ensureBucketExistsWhenActive)

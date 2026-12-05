@@ -49,6 +49,16 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
 
     private static final Logger logger = LoggerFactory.getLogger(S3ObjectStorageProvider.class);
 
+    /**
+     * Historical application default that must not be used against a real bucket.
+     */
+    static final String PLACEHOLDER_ACCESS_KEY = "test-access-key";
+
+    /**
+     * Historical application default that must not be used against a real bucket.
+     */
+    static final String PLACEHOLDER_SECRET_KEY = "test-secret-key";
+
     private final MediaStorageProperties mediaStorageProperties;
     private final MediaStorageProperties.S3 s3;
     private volatile S3Client s3Client;
@@ -74,6 +84,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             s3Client().headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
         } catch (NoSuchBucketException e) {
             createBucket(s3);
+            return;
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
                 createBucket(s3);
@@ -431,7 +442,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * Rejects the built-in placeholder keys so an unset production config fails before calling S3.
      */
     private void rejectPlaceholderCredentials() {
-        if ("test-access-key".equals(s3.getAccessKey()) || "test-secret-key".equals(s3.getSecretKey())) {
+        if (PLACEHOLDER_ACCESS_KEY.equals(s3.getAccessKey()) || PLACEHOLDER_SECRET_KEY.equals(s3.getSecretKey())) {
             throw new IllegalStateException(
                     "S3 credentials still use placeholder defaults. Set CHAT_MEDIA_S3_ACCESS_KEY and "
                             + "CHAT_MEDIA_S3_SECRET_KEY, or leave both blank to use the AWS default credential chain.");
