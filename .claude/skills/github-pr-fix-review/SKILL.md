@@ -24,7 +24,7 @@ Use **after** [github-pr-list-unresolved](../github-pr-list-unresolved/SKILL.md)
 
 ## Commit messages (required)
 
-Follow project rule [agent-commit-model-suffix](../../rules/agent-commit-model-suffix.md): every commit this skill creates — including `--allow-empty` — ends with the session model display name after the `fix(scope): …` / `style:` subject (and optional body).
+Follow project rule [commits](../../rules/commits.md): every commit this skill creates — including `--allow-empty` — ends with the session model display name after the `fix(scope): …` / `style:` subject (and optional body).
 
 ## Per-fix loop (required)
 
