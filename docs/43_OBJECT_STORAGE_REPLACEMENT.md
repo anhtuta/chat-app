@@ -745,13 +745,14 @@ Current Phase 3 progress:
   - non-default local credentials
   - persistent data in `chat-app-backend/docker/data/rustfs`
   - health checks on `GET /health`
-  - S3 port 9000 published on host loopback for host-side backend and browser access
+  - S3 port 9000 published on host loopback port 9100 (console on 9101) for
+    host-side backend and browser access
 - Local backend instances now default to the standard S3 provider against
   `http://rustfs:9000` with path-style access enabled. `application.yaml`
   defaults `chat.media.provider` to `S3` as well, so a host-side run matches
   the Compose stack unless `CHAT_MEDIA_PROVIDER` overrides it.
 - Compose presigns browser URLs with `CHAT_MEDIA_S3_PUBLIC_ENDPOINT` (default
-  `http://localhost:9000`), while backend operations use
+  `http://localhost:9100`), while backend operations use
   `CHAT_MEDIA_S3_ENDPOINT`. When the public endpoint is unset, presigning
   falls back to the backend endpoint. For remote browsers, configure a
   reachable storage endpoint and TLS; the default loopback port is local-only.
@@ -854,6 +855,18 @@ Current local pilot result:
 - Post-copy bucket inventory matched between local MinIO and RustFS:
   - object count: `88`
   - total bytes: `607538430`
+
+Stored provider metadata:
+
+- `message_media` and `media_uploads` record `storage_provider` per row, and
+  the backend picks the provider from the row, not from `CHAT_MEDIA_PROVIDER`.
+  Copying objects alone leaves old rows on `MINIO`.
+- Migration `V18__move_media_storage_provider_to_s3.sql` changes those rows to
+  `S3`. Copy the objects first, then run `make db.migrate`.
+- Do not apply `V18` to an environment whose objects are still only in MinIO,
+  including production before its cutover. Plain `make db.migrate` applies it.
+- Rollback `down/U18__restore_media_storage_provider_to_minio.sql` moves every
+  `S3` row to `MINIO`, including rows created after `V18`.
 
 ### Phase 5B - Execute migration after Phase 4 is decided
 

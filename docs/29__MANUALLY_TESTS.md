@@ -39,12 +39,12 @@ Out of scope (do not expect these to work yet):
    - `CHAT_APP_BACKEND_URL=http://localhost:9010`
    - `RABBITMQ_URI=amqp://guest:guest@localhost:5672`
    - `MEDIA_PROCESSING_LOCAL_TRIGGER_ENABLED=false` for chat-path tests
-   - `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true` so `http://localhost:9000` is allowed
+   - `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true` so `http://localhost:9100` is allowed
 5. Start backend (`make run.be` or equivalent) and worker (`cd media-processing && make run`).
 6. Open two browsers (or two users) in the same group. Watch websocket / network for `MessageResponse`.
 7. MinIO console: bucket `chat-media`.
 
-Ports: backend `9010`, worker `9020`, MinIO `9000`.
+Ports: backend `9010`, worker `9020`, object storage `9100`.
 
 ### Worker-only path (local trigger)
 
@@ -369,7 +369,7 @@ Applies when constructing the worker MinIO **uploader**. Local HTTP is allowed o
 
 ### H1. Local HTTP allowed
 
-- **Setup:** `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true`, endpoint `http://localhost:9000`.
+- **Setup:** `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true`, endpoint `http://localhost:9100`.
 - **Expect:** Worker starts; uploads (poster/transcode) succeed.
 
 ### H2. Production HTTP rejected at startup
