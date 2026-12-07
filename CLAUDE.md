@@ -38,7 +38,7 @@ Frontend (from `chat-app-frontend/`): `npm start` (:3000), `make test` (all, onc
 
 Media processing (from `media-processing/`): `make run` (`./mvnw mn:run`), `make test`.
 
-Tests: unit tests use H2 (`src/test/resources/application.yaml`, `ddl-auto: create-drop`). Test naming drives Surefire/Failsafe split — see conventions below.
+Tests: unit tests use H2 (`src/test/resources/application.yaml`, `ddl-auto: create-drop`). Test naming drives Surefire/Failsafe split — see `.claude/rules/java-tests.md`.
 
 ## Architecture
 
@@ -56,24 +56,8 @@ Tests: unit tests use H2 (`src/test/resources/application.yaml`, `ddl-auto: crea
 
 **Concurrency is a recurring theme.** Many docs (`19`, `21`, `23`, `24`, `31`–`35`, `41`) record race fixes: optimistic locking on messages (`@Version`), conditional `UPDATE ... WHERE` for group latest-message, lock ordering for membership mutations, after-commit side effects via `util/AfterCommit`. Follow the same patterns.
 
-## Conventions (from `.cursor/rules/` — apply them here too)
+## Rules and skills
 
-General:
-- Ask clarifying questions before planning/implementing when scope or acceptance criteria are unclear.
-- When a requirement is uncertain, mark the assumption with a specific `TODO` comment instead of silently inventing behavior.
-- Keep changes surgical: no speculative abstractions, don't refactor/reformat adjacent code, don't remove pre-existing dead code (mention it instead).
-- Never remove or change existing `sleep`/delay calls — they are intentional demo/simulation timing.
-- When asked (or when the relevant doc is already in context), create/update the feature doc in `docs/` named `NN_FEATURE_NAME.md`, following the templates in `.cursor/rules/feature-docs-sync.instructions.mdc` (separate templates for new features vs. optimizations; mark implementation phases `**Done**` as they complete).
-- Commits made by the agent must end with a final line containing the model's display name (e.g. `Claude Opus 5.5`), after a blank line.
+Coding conventions live in `.claude/rules/`; Java, test and React rules are scoped by `paths:` and load when matching files are touched. Skills in `.claude/skills/`: `feature-docs`, `github-pr-list-unresolved`, `github-pr-fix-review`.
 
-Java (backend and media-processing):
-- Race conditions: never publish to WebSocket/RabbitMQ or trigger `@Async` work inside an uncommitted transaction — use `AfterCommit.run(...)`. Avoid read-modify-write without `@Version`, row locks, or atomic SQL; use atomic Redis ops (`INCR`, `SET NX`) instead of get-then-set. Beware `@Transactional` self-invocation. Full checklist: `.cursor/rules/avoid-race-conditions.instructions.mdc`.
-- Package placement: `entity` (JPA), `dto` (controller request/response), `model` (service-layer data, no enums), `constant` (all enums + shared constants), `util` (static-only stateless helpers). No `domain` package.
-- Javadocs on every type and non-boilerplate method you create or modify, including test classes and test methods.
-- Member order: by visibility (public → protected → package → private), and within each tier `static` → `@Override` → other annotations → unannotated; nested types last. Don't reorder existing members unless asked.
-- Tests: use AssertJ (`assertThat`, `assertThatThrownBy`), not JUnit `Assertions`. Name integration tests `*IntegrationTest` so Failsafe picks them up; an IT without that suffix must be added to both Surefire `<excludes>` and Failsafe `<includes>` in `chat-app-backend/pom.xml`.
-
-React (`chat-app-frontend`):
-- Every component's JSX has a single root `<div className="{kebab-case-component-name}-wrapper">` (e.g. `ChatArea` → `chat-area-wrapper`), even if nearby files omit it.
-- Colocate state in the lowest owning component (e.g. composer draft text lives in the composer, not `ChatArea`); reset via `key` rather than lifting state.
-- Icon-only and ambiguous controls need `title` (and `aria-label`) describing the action.
+Files Claude should not read (secrets, dependencies, generated output) are listed as `permissions.deny` rules in `.claude/settings.json`.

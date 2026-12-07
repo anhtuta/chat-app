@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.jks)",
+      "Read(**/src/main/resources/application-local.*)",
+      "Read(**/src/main/resources/application-prod.*)",
+      "Read(**/.specstory/**)",
+      "Read(/chat-app.code-workspace)",
+      "Read(**/node_modules/**)",
+      "Read(**/.pnpm-store/**)",
+      "Read(**/node/**)",
+      "Read(**/npm/**)",
+      "Read(**/out/**)",
+      "Read(/chat-app-backend/cursor.md)",
+      "Read(/chat-app-backend/README.md)"
+    ]
+  }
+}
