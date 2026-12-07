@@ -1,9 +1,0 @@
----
-description: "Use when modifying any code in this project. Preserve existing sleep/delay calls used for demo timing or network/work simulation unless the user explicitly asks to change them."
-alwaysApply: true
----
-
-# Preserve Demo Sleeps
-
-- Treat existing sleep/delay calls as intentional demo behavior.
-- It is allowed to mention sleep/delay calls as observations or risks, but keep code unchanged unless explicitly requested.
