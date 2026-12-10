@@ -39,8 +39,8 @@ This file is the migration reference for the current pull request.
 Closed here:
 
 - Phase 1 contract suite for health, presigned upload and read, range reads,
-  CORS, delete, and multipart create/complete/abort. Restart and content-hash
-  inventory checks are still open.
+  CORS, delete, and multipart create/complete/abort, plus restart and
+  content-hash inventory checks against RustFS.
 - Phase 2 backend `S3ObjectStorageProvider` on AWS SDK v2, including presign,
   multipart, existence, delete, and bucket bootstrap.
 - Phase 2 worker download, upload, and startup check on AWS SDK v2.
@@ -686,10 +686,17 @@ Current Phase 1 coverage:
 - Verified locally with:
   - `./mvnw -Dtest=ObjectStorageContractIntegrationTest test`
 
-Still remaining in Phase 1:
+Restart coverage (2026-12-10), in `ObjectStorageRestartIntegrationTest`, each
+case run after both `docker stop` and `docker kill`:
 
-- restart/interruption scenarios during multipart flows
-- object count and content-hash inventory assertions
+- a multipart upload resumes between parts and completes with the expected
+  content hash
+- object keys, sizes, content types, and SHA-256 hashes are unchanged for a
+  small object, a larger single-part object, and a completed multipart object
+- result: all four cases pass on the pinned image (RustFS 1.0.1)
+
+These cases do not simulate power loss: writes still in the host page cache
+survive a killed process. A restart while a request is in flight is not covered.
 
 ### Phase 2 - Remove MinIO SDK coupling
 
