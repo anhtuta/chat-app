@@ -112,6 +112,28 @@ See `05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md`.
 Rollout: no migration. Previews already stale stay that way until the group gets
 a new message.
 
+### Phase 3 - Refresh after the moderation returns **Done**
+
+Moderation no longer refreshes from an after-commit callback.
+`MessageModerationService` commits through a `TransactionTemplate`, then calls
+the refresh, so a request never holds one connection while waiting for a second.
+
+The refresh also changed:
+
+- It locks the group row (`findByIdForUpdate`) before reading, so overlapping
+  refreshes of one group run one at a time. An edit can no longer write its text
+  over a later delete.
+- It reloads the latest message. With open-in-view, which is on by default here,
+  the refresh shares the request's persistence context and could otherwise read
+  a copy loaded before the lock.
+
+The lock briefly blocks new messages in the same group, because inserting one
+needs a shared lock on the group row.
+
+Tests: `MessageModerationIntegrationTest` covers the single free connection and
+the stale copy. `MessageServiceTest` checks that the lock comes before the read.
+Overlapping requests have not been reproduced against Postgres.
+
 ## 5. Other after-commit actions
 
 Checked on 2026-12-10. The rest publish to WebSocket/RabbitMQ or only read:
@@ -120,27 +142,23 @@ republish, and media-processing enqueue.
 
 ## 6. Side effects of `REQUIRES_NEW`
 
-**A second database connection.** The first one is normally still held while the
-callback runs, so such a request can need two at once. If many run together, they
-can each hold one and wait for another until the connection timeout. The pool is
-not configured here, so Hikari's default of 10 applies. Not load tested.
+**A second database connection.** The first one is normally still held while an
+after-commit callback runs, so such a request can need two at once. If many run
+together, they can each hold one and wait for another until the connection
+timeout. The pool is not configured here, so Hikari's default of 10 applies.
+Replaced-original cleanup still has this shape. Moderation no longer does
+(Phase 3).
 
 **Independent commit.** Called from inside an active transaction, the method
 would commit even if the caller rolls back, would not see the caller's
 uncommitted changes, and could block on rows the caller has locked. Today
-`refreshGroupLatestMessage` is only called after commit, and
+`refreshGroupLatestMessage` is only called with no active transaction, and
 `clearReplacedOriginalObjectKey` after commit or from the sweep with no
 transaction. Check this before adding a caller.
 
 **Not atomic with the original change.** If the second transaction fails, the
 first stays committed. The cleanup is retried by the sweep. The preview refresh
 has no retry.
-
-**Concurrent moderation (pre-existing design, not reproduced).** The refresh reads
-the latest message, then writes the preview. `updateLatestMessageIfNotStale`
-rejects older messages but accepts the same one. If an edit and a delete of the
-latest message overlap, the edit's refresh could write after the delete's refresh
-and bring the deleted text back into the preview.
 
 ## 7. Lesson (look back here)
 

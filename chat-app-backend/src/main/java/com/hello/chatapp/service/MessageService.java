@@ -10,6 +10,7 @@ import com.hello.chatapp.exception.NotFoundException;
 import com.hello.chatapp.model.SystemEventPayload;
 import com.hello.chatapp.repository.GroupRepository;
 import com.hello.chatapp.repository.MessageRepository;
+import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -32,12 +33,15 @@ public class MessageService {
 
     private final MessageRepository messageRepository;
     private final GroupRepository groupRepository;
+    private final EntityManager entityManager;
 
     public MessageService(
             MessageRepository messageRepository,
-            GroupRepository groupRepository) {
+            GroupRepository groupRepository,
+            EntityManager entityManager) {
         this.messageRepository = messageRepository;
         this.groupRepository = groupRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -235,7 +239,10 @@ public class MessageService {
      * Does not publish WebSocket {@code GroupSummaryUpdate} events (Feature 15 Task 12.4).
      * See {@code docs/05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md}.
      * <p>
-     * Needs {@code REQUIRES_NEW}: moderation calls this after commit, where the finished transaction is
+     * Locks the group row before reading, so overlapping refreshes run one at a time and an earlier edit cannot
+     * write its text over a later delete.
+     * <p>
+     * Needs {@code REQUIRES_NEW}: when called from an after-commit callback, the finished transaction is
      * still bound to the thread and a joined update has no transaction to run in.
      *
      * @param groupId group whose denormalized latest-message fields may need a rewrite
@@ -247,7 +254,8 @@ public class MessageService {
         Long safeModeratedMessageId = Objects.requireNonNull(moderatedMessageId, "moderatedMessageId must not be null");
 
         // Guard: group must still exist (e.g. not removed between moderation save and refresh).
-        if (!groupRepository.existsById(safeGroupId)) {
+        // The row lock also serializes concurrent refreshes of this group.
+        if (groupRepository.findByIdForUpdate(safeGroupId).isEmpty()) {
             throw new NotFoundException("Group with id " + safeGroupId + " not found");
         }
 
@@ -277,6 +285,10 @@ public class MessageService {
                     safeGroupId, safeModeratedMessageId, latestId);
             return;
         }
+
+        // Open-in-view keeps one persistence context per request, so the query above can return a copy
+        // that was loaded before the lock. Reload it from the database.
+        entityManager.refresh(latest);
 
         // Build the preview/sender for the (still) latest row — edited text or "Message deleted".
         String preview = buildLatestMessagePreview(latest);

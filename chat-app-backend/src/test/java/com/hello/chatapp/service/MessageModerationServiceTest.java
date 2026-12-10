@@ -17,12 +17,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -55,6 +58,9 @@ class MessageModerationServiceTest {
     @Mock
     private MessageService messageService;
 
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
     @InjectMocks
     private MessageModerationService messageModerationService;
 
@@ -77,6 +83,9 @@ class MessageModerationServiceTest {
         message.setGroup(group);
         message.setContent("hello");
         message.setTimestamp(Instant.now().minusSeconds(60));
+
+        lenient().when(transactionTemplate.execute(any()))
+                .thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
 
         lenient().when(groupMembershipService.lockActorParticipantForModeration(100L, 1L))
                 .thenReturn(new GroupParticipant());
