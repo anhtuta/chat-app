@@ -32,6 +32,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Verifies message history queries and the media they return.
+ */
 @DataJpaTest
 @Import({
         MessageHistoryService.class,
@@ -44,6 +47,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class MessageHistoryServiceIntegrationTest {
 
+    /**
+     * Gives the context its own database and a storage stub.
+     */
     @DynamicPropertySource
     static void registerIsolatedDataSource(DynamicPropertyRegistry registry) {
         IsolatedH2DataSourceSupport.register(registry, MessageHistoryServiceIntegrationTest.class);

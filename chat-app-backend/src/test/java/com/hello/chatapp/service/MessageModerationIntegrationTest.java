@@ -42,6 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MessageModerationIntegrationTest {
 
+    /**
+     * Isolates the database and limits the pool, so that running out of connections shows up.
+     */
     @DynamicPropertySource
     static void registerSmallConnectionPool(DynamicPropertyRegistry registry) {
         IsolatedH2DataSourceSupport.register(registry, MessageModerationIntegrationTest.class);
@@ -119,15 +122,24 @@ class MessageModerationIntegrationTest {
         assertThat(preview(message)).isEqualTo("changed by another request");
     }
 
+    /**
+     * Saves a user with a unique name.
+     */
     private User saveUser() {
         return userRepository.saveAndFlush(new User("user-" + UUID.randomUUID(), "secret", "Author"));
     }
 
+    /**
+     * Saves a new group whose latest message has the given content.
+     */
     private Message saveLatestMessage(User author, String content) {
         Group group = groupRepository.saveAndFlush(new Group("Moderation", author));
         return messageService.saveGroupMessage(group, author, content);
     }
 
+    /**
+     * Reads the stored preview of the message's group.
+     */
     private String preview(Message message) {
         Long groupId = Objects.requireNonNull(message.getGroup().getId());
         return groupRepository.findById(groupId).orElseThrow().getLatestMessage();

@@ -56,6 +56,9 @@ class GroupArchiveHistoryIntegrationTest {
 
     private static final String LAST_MEMBER_LEFT = "LAST_MEMBER_LEFT";
 
+    /**
+     * Gives the context its own database and a storage stub.
+     */
     @DynamicPropertySource
     static void registerIsolatedDataSource(DynamicPropertyRegistry registry) {
         IsolatedH2DataSourceSupport.register(registry, GroupArchiveHistoryIntegrationTest.class);

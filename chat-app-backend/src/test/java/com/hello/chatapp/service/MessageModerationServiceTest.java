@@ -68,6 +68,9 @@ class MessageModerationServiceTest {
     private Group group;
     private Message message;
 
+    /**
+     * Builds a group message and makes the transaction template run its callback directly.
+     */
     @BeforeEach
     void setUp() {
         actor = new User();

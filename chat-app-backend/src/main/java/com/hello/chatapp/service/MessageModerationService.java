@@ -52,10 +52,16 @@ public class MessageModerationService {
         this.transactionTemplate = transactionTemplate;
     }
 
+    /**
+     * Replaces the content of a message, records the previous content and refreshes the group preview.
+     */
     public MessageResponse editMessage(User actor, Long messageId, String content) {
         return moderateThenRefreshSummary(() -> applyEdit(actor, messageId, content));
     }
 
+    /**
+     * Soft-deletes a message and refreshes the group preview.
+     */
     public MessageResponse deleteMessage(User actor, Long messageId) {
         return moderateThenRefreshSummary(() -> applyDelete(actor, messageId));
     }

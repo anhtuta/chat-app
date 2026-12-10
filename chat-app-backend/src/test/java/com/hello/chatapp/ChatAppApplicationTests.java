@@ -7,9 +7,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+/**
+ * Smoke test for the full application context.
+ */
 @SpringBootTest
 class ChatAppApplicationTests {
 
+	/**
+	 * Gives the context its own database and a storage stub.
+	 */
 	@DynamicPropertySource
 	static void registerTestInfrastructure(DynamicPropertyRegistry registry) {
 		IsolatedH2DataSourceSupport.register(registry, ChatAppApplicationTests.class);

@@ -29,6 +29,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Unit tests for {@link MessageService}.
+ */
 @SuppressWarnings("null")
 @ExtendWith(MockitoExtension.class)
 class MessageServiceTest {
@@ -48,6 +51,9 @@ class MessageServiceTest {
     private Group group;
     private User user;
 
+    /**
+     * Builds the group and user shared by the tests.
+     */
     @BeforeEach
     void setUp() {
         group = new Group();
@@ -92,6 +98,9 @@ class MessageServiceTest {
         assertThat(result.getGroup()).isNull();
     }
 
+    /**
+     * A deleted latest message gets the deleted preview, built after the group lock and a reload.
+     */
     @Test
     void refreshGroupLatestMessage_usesDeletedPreviewForDeletedLatestMessage() {
         Message deletedMessage = buildMessage(300L, user, group, "secret", Instant.now());
@@ -122,6 +131,9 @@ class MessageServiceTest {
                 eq(300L));
     }
 
+    /**
+     * Moderating an older message leaves the preview alone.
+     */
     @Test
     void refreshGroupLatestMessage_skipsWhenModeratedMessageIsNotLatest() {
         Message latest = buildMessage(400L, user, group, "newest", Instant.now());
@@ -137,6 +149,9 @@ class MessageServiceTest {
         verify(groupRepository, never()).clearLatestMessageIfEmpty(anyLong());
     }
 
+    /**
+     * A rejected conditional update is accepted quietly.
+     */
     @Test
     void refreshGroupLatestMessage_skipsWhenConcurrentNewerSummaryExists() {
         Message latest = buildMessage(300L, user, group, "old", Instant.now());
@@ -157,6 +172,9 @@ class MessageServiceTest {
                 eq(300L));
     }
 
+    /**
+     * A group with no messages has its preview cleared.
+     */
     @Test
     void refreshGroupLatestMessage_clearsSummaryOnlyWhenGroupHasNoMessages() {
         Long groupId = Objects.requireNonNull(group.getId());
