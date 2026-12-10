@@ -44,10 +44,11 @@ if [ "${1:-}" = "verify" ]; then
   # The bootstrap probe is operational data, not migrated media.
   exclude="_health/**"
 
-  # Writes one "key -> content type" line per object.
+  # Writes one "key -> content type" line per object. Both values stay JSON-encoded, so a
+  # content type with quoted parameters (codecs="...") is compared in full.
   list_content_types() {
     rclone lsjson --config "${config_file}" --recursive --files-only --exclude "${exclude}" "$1" >/tmp/listing.json
-    sed -n 's/^{"Path":"\(.*\)","Name":.*"MimeType":"\([^"]*\)".*/\1 -> \2/p' /tmp/listing.json >"$2"
+    sed -n 's/^{"Path":"\(.*\)","Name":.*"MimeType":"\(\([^"\\]\|\\.\)*\)".*/\1 -> \2/p' /tmp/listing.json >"$2"
   }
 
   list_content_types "source:${source_bucket}" /tmp/source.types
