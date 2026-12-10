@@ -17,6 +17,7 @@ import com.hello.chatapp.storage.ObjectStorageProviderRegistry;
 import com.hello.chatapp.storage.ObjectStorageProviderType;
 import com.hello.chatapp.storage.S3ObjectStorageProvider;
 import com.hello.chatapp.support.IsolatedH2DataSourceSupport;
+import com.hello.chatapp.support.S3StubSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -46,6 +47,7 @@ class MessageHistoryServiceIntegrationTest {
     @DynamicPropertySource
     static void registerIsolatedDataSource(DynamicPropertyRegistry registry) {
         IsolatedH2DataSourceSupport.register(registry, MessageHistoryServiceIntegrationTest.class);
+        S3StubSupport.register(registry);
     }
 
     @Autowired
