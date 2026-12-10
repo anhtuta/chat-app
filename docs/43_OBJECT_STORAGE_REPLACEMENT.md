@@ -19,8 +19,8 @@ Changing only the image name is not enough for a durable solution:
   SDK for bucket creation, presigned `PUT`/`GET`, `HEAD`, delete, and the
   complete multipart lifecycle. The backend now also implements these
   operations using the AWS SDK v2 S3 provider.
-- `media-processing` uses the MinIO Java SDK to download originals and upload
-  video derivatives.
+- `media-processing` originally used the MinIO Java SDK to download originals
+  and upload video derivatives. It now uses AWS SDK v2.
 - Browser uploads need CORS and SigV4 presigned URLs.
 - Videos need reliable range reads for seeking and playback.
 - Large videos, currently allowed up to 200 MB, need multipart
@@ -42,18 +42,23 @@ Closed here:
   CORS, delete, and multipart create/complete/abort. Restart and content-hash
   inventory checks are still open.
 - Phase 2 backend `S3ObjectStorageProvider` on AWS SDK v2, including presign,
-  multipart, existence, delete, and bucket bootstrap. The worker still uses the
-  MinIO SDK against that S3 API.
+  multipart, existence, delete, and bucket bootstrap.
+- Phase 2 worker download, upload, and startup check on AWS SDK v2.
 - Phase 3 local RustFS default: pinned image, CORS bootstrap, non-default
   credentials, persistent volume, and the MinIO rollback profile.
+- Phase 3 manual browser check on 2026-12-08: old media, new single-part image
+  upload, multipart video upload with playback and seeking, and no CORS errors.
+- Phase 4 production choice: **Cloudflare R2**.
+
+Postponed:
+
+- Phase 0 CI confirmation of the pinned image on a clean runner. The repository
+  has no CI configuration yet.
 
 Still open:
 
-- Phase 0 CI confirmation of the pinned image on a clean runner.
-- Phase 2 worker move off the MinIO SDK, and the production contract run.
-- Phase 3 refresh of already-copied developer env files, and a browser upload
-  check against Compose.
-- Phase 4 production choice between AWS S3 and Cloudflare R2.
+- Phase 2 production contract run.
+- Phase 4 contract suite run and cost estimate for Cloudflare R2.
 - Phase 5B production copy and cutover. Phase 5A only adds the local MinIO to
   RustFS rehearsal helper.
 
@@ -66,9 +71,8 @@ Use this plan:
    MinIO setup, is Apache-2.0 licensed, supports the required presigned and
    multipart operations, and documents compatibility with MinIO clients.
 2. **Production: use a managed S3-compatible provider.**
-   The final production choice is still open between **AWS S3** and
-   **Cloudflare R2**. AWS S3 has the lowest API-compatibility risk; R2 is
-   attractive if media egress cost is materially better after validation.
+   The chosen provider is **Cloudflare R2**. AWS S3 has the lower
+   API-compatibility risk, so R2 must pass the contract suite before cutover.
 3. **Self-hosted production is now a fallback path, not the primary plan.**
    If managed production storage is rejected later, evaluate SeaweedFS first
    and Garage second. SeaweedFS has the longer project history and broad S3
@@ -106,7 +110,7 @@ pass the same provider-neutral S3 contract tests.
 Yes. This is the preferred path for the current project:
 
 - **Local development and CI:** RustFS
-- **Production:** AWS S3 or Cloudflare R2
+- **Production:** Cloudflare R2
 
 This split is safe **if the application code talks only to a provider-neutral
 S3 contract**. The application should not rely on MinIO-specific or
@@ -115,8 +119,8 @@ RustFS-specific APIs outside the storage adapter layer.
 Practical implication:
 
 - We can start with RustFS locally **before** choosing production storage.
-- The backend S3 implementation is in place; the worker migration and
-  production validation remain, so the production choice still needs testing.
+- The backend and worker S3 implementations are in place. Production
+  validation remains, so the production choice still needs testing.
 
 ### How much code change would a later production choice require?
 
@@ -136,7 +140,7 @@ Current code reality:
   existence checks, and deletion. Compose uses it with RustFS.
 - The retained MinIO implementation uses the MinIO Java SDK directly for the
   multipart and presign flow.
-- The media-processing worker uses the MinIO SDK and keeps provider `MINIO`
+- The media-processing worker uses AWS SDK v2 and keeps provider `MINIO`
   unless configured otherwise. The local RustFS `.env.example` explicitly
   selects `S3`; for an existing queue, follow the worker cutover below.
   An enabled worker checks read
@@ -651,8 +655,8 @@ Historical Phase 0 bridge (superseded by the Phase 3 RustFS default):
   - and checking `GET /minio/health/live`.
 - This was a short-lived local-development bridge; Phase 3 moved the default
   to RustFS and retained the image in the rollback profile.
-- The remaining Phase 0 task is to repeat the same validation in CI or another
-  clean bootstrap environment.
+- Repeating this validation in CI or another clean environment is postponed.
+  It now applies to the pinned RustFS image.
 
 ### Phase 1 - Add an executable storage contract suite
 
@@ -721,13 +725,30 @@ Current Phase 2 start:
 - Verified locally with:
   - `./mvnw -Dtest=S3ObjectStorageProviderIntegrationTest,MessageResponseMapperTest,ObjectStorageProviderRegistryTest test`
 
+Worker move to AWS SDK v2 **Done** (2026-12-10):
+
+- `S3ObjectStorageDownloader` and `S3ObjectStorageUploader` replace the MinIO
+  classes and share one `S3Client` from `ObjectStorageClientFactory`. The
+  `io.minio` dependency is gone from `media-processing`.
+- Setting names (`media-processing.storage.minio.*`,
+  `MEDIA_PROCESSING_MINIO_*`) and the `MINIO` provider value are unchanged, so
+  existing env files and queued jobs still work.
+- Chunked streaming signatures are disabled for Cloudflare R2 compatibility.
+- Each derived object is now uploaded in one request. The MinIO SDK split large
+  files into parts, so a failed upload now restarts from the beginning.
+- The default endpoint is `http://localhost:9100`.
+
+Manual video run with the new worker (2026-12-10, local RustFS): a 21 MB
+multipart upload produced the poster, canonical MP4 and 480p rendition;
+playback and seek work in the browser.
+
 Still remaining in Phase 2:
 
-- move `media-processing` uploader/downloader off the MinIO SDK
+
 - decide whether `ObjectStorageProviderType.S3` should later be renamed or
   generalized to an explicit `S3_COMPATIBLE` type
 - run the same provider-oriented checks against RustFS and then against the
-  chosen production target (AWS S3 or Cloudflare R2)
+  chosen production target (Cloudflare R2)
 
 ### Phase 3 - Pilot RustFS for local development and CI
 
@@ -768,8 +789,8 @@ Current Phase 3 progress:
   `minio-rollback` Compose profile for short-term rollback comparison.
 - The chat-app MinIO provider initializes its bucket only when MinIO is the
   active provider, so an S3/RustFS configuration can start without a MinIO
-  service. The media-processing worker still uses its MinIO SDK against the
-  S3 API, and its local `.env.example` sets the RustFS credentials and provider.
+  service. The media-processing worker's local `.env.example` sets the RustFS
+  credentials and provider.
 - Both executable backend suites now run against a disposable RustFS-backed
   container:
   - `./mvnw -Dtest=ObjectStorageContractIntegrationTest,S3ObjectStorageProviderIntegrationTest test`
@@ -780,19 +801,21 @@ Current Phase 3 progress:
   - `docker compose -f docker-compose.yml up -d rustfs`
   - `docker compose -f docker-compose.yml run --rm --no-deps rustfs-bootstrap`
 
-Still remaining in Phase 3:
+Local checks **Done** (2026-12-08):
 
-- refresh existing developer `.env` / `.env.local` files if they were copied
-  before the RustFS switch, because old MinIO-oriented values may still be
-  present outside the checked-in examples
-- run a fuller local browser upload check against the Compose-backed stack
+- manual browser check passed for old media, a new image, a multipart video
+  with playback and seeking, and no CORS errors
+- developers with `.env` / `.env.local` files copied before the RustFS switch
+  or the move to host port 9100 still need to refresh them
 
 ### Phase 4 - Select the production path
 
-- Run the contract suite against **AWS S3** and **Cloudflare R2**.
-- Compare monthly storage, request, and egress estimates for both.
-- Choose production between S3 and R2 after the contract suite and cost
-  comparison.
+**Decision (2026-12-08): Cloudflare R2.**
+
+Still remaining:
+
+- Run the contract suite against R2.
+- Estimate monthly storage and request cost.
 - Keep the self-hosted evaluation as fallback only if managed production
   storage is rejected later.
 
@@ -919,8 +942,7 @@ MinIO installation to RustFS. New local stacks can use `.env.example` as is.
   RustFS.
 - The chosen direction is **RustFS for local development/CI** and a
   **managed S3-compatible provider for production**.
-- The final production provider is still open between **AWS S3** and
-  **Cloudflare R2**.
+- The production provider is **Cloudflare R2**.
 - Existing MinIO objects are durable application data and must be migrated.
 - AGPL-3.0 infrastructure is acceptable, so Garage remains eligible.
 - A one-time outage of up to 24 hours is tolerable if necessary.
@@ -982,13 +1004,12 @@ Minimum production baseline even when advanced DR is deferred:
 - TODO: For the three self-hosting servers, record disks per server, usable
   capacity, network capacity, and whether they are in independent failure
   domains.
-- TODO: Choose the production provider between AWS S3 and Cloudflare R2 after
-  cost estimation and contract tests.
+- TODO: Estimate Cloudflare R2 cost and run the contract tests against it.
 - TODO: Keep the self-hosted fallback documented in case the managed production
   path is rejected later.
 
-Until those items are answered, proceed with **RustFS locally** and keep the
-final production provider open between **AWS S3** and **Cloudflare R2**.
+Proceed with **RustFS locally** and **Cloudflare R2** for production. Answer
+these items before the production cutover.
 
 ## Sources
 

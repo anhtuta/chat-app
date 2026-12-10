@@ -18,7 +18,7 @@ public class ObjectStorageConnectionCheck {
      * @param storageProperties configuration for the startup probe object
      */
     public ObjectStorageConnectionCheck(
-            MinioObjectStorageDownloader downloader, MediaProcessingStorageProperties storageProperties) {
+            S3ObjectStorageDownloader downloader, MediaProcessingStorageProperties storageProperties) {
         downloader.verifyConnection(storageProperties.getStartupCheckBucket(), storageProperties.getStartupCheckObjectKey());
     }
 }

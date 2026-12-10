@@ -365,7 +365,7 @@ Skip rules (all of these skip 480p, canonical still `MEDIA_READY`): source/canon
 
 ## H. MinIO HTTPS / local-development (uploader)
 
-Applies when constructing the worker MinIO **uploader**. Local HTTP is allowed only with `media-processing.storage.local-development=true` (default in `application.properties` via env).
+Applies when constructing the worker **S3 client**. Local HTTP is allowed only with `media-processing.storage.local-development=true` (default in `application.properties` via env).
 
 ### H1. Local HTTP allowed
 
@@ -375,7 +375,7 @@ Applies when constructing the worker MinIO **uploader**. Local HTTP is allowed o
 ### H2. Production HTTP rejected at startup
 
 - **Setup:** `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=false` and endpoint `http://minio.example.com` (or localhost HTTP).
-- **Expect:** Worker fails while creating `MinioObjectStorageUploader` **before** using access/secret keys. Error mentions HTTPS / local-development.
+- **Expect:** Worker fails while creating the `S3Client` in `ObjectStorageClientFactory` **before** using access/secret keys. Error mentions HTTPS / local-development.
 
 ### H3. HTTPS without local-dev
 
