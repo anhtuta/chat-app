@@ -11,3 +11,7 @@ spring:
 chat:
   media:
     provider: S3
+    s3:
+      # Dummy keys so tests never fall back to the machine's AWS credential chain. See S3StubSupport.
+      access-key: unit-test
+      secret-key: unit-test-secret

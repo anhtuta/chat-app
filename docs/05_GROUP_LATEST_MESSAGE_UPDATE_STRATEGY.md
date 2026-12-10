@@ -159,6 +159,8 @@ CAS (`updateLatestMessageIfNewer`) only runs on **new** message inserts: it adva
 
 for **group** messages only (public chat has no group summary columns).
 
+The call runs after the moderation transaction has committed and returned. The method locks the group row before reading, so overlapping refreshes run one at a time. It uses `Propagation.REQUIRES_NEW` so that it also works from an after-commit callback. See `45_AFTER_COMMIT_DATABASE_WRITES.md`.
+
 ### What it does
 
 1. Verify the group exists.

@@ -48,7 +48,7 @@ public class MediaProcessingStorageProperties {
     @Setter
     public static class Minio {
         @NotBlank
-        private String endpoint = "http://localhost:9000";
+        private String endpoint = "http://localhost:9100";
 
         @NotBlank
         private String accessKey = "minioadmin";

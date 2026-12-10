@@ -5,9 +5,11 @@ import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.repository.GroupRepository;
 import com.hello.chatapp.repository.MessageRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,10 +24,14 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.notNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Unit tests for {@link MessageService}.
+ */
 @SuppressWarnings("null")
 @ExtendWith(MockitoExtension.class)
 class MessageServiceTest {
@@ -36,12 +42,18 @@ class MessageServiceTest {
     @Mock
     private GroupRepository groupRepository;
 
+    @Mock
+    private EntityManager entityManager;
+
     @InjectMocks
     private MessageService messageService;
 
     private Group group;
     private User user;
 
+    /**
+     * Builds the group and user shared by the tests.
+     */
     @BeforeEach
     void setUp() {
         group = new Group();
@@ -86,13 +98,16 @@ class MessageServiceTest {
         assertThat(result.getGroup()).isNull();
     }
 
+    /**
+     * A deleted latest message gets the deleted preview, built after the group lock and a reload.
+     */
     @Test
     void refreshGroupLatestMessage_usesDeletedPreviewForDeletedLatestMessage() {
         Message deletedMessage = buildMessage(300L, user, group, "secret", Instant.now());
         deletedMessage.setDeletedAt(Instant.now());
         Long groupId = Objects.requireNonNull(group.getId());
 
-        when(groupRepository.existsById(groupId)).thenReturn(true);
+        when(groupRepository.findByIdForUpdate(groupId)).thenReturn(Optional.of(group));
         when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.of(deletedMessage));
         when(groupRepository.updateLatestMessageIfNotStale(
                 eq(groupId),
@@ -103,6 +118,11 @@ class MessageServiceTest {
 
         messageService.refreshGroupLatestMessage(groupId, 300L);
 
+        // The group lock must come before the read, and the reload before the preview is built.
+        InOrder lockThenRead = inOrder(groupRepository, messageRepository, entityManager);
+        lockThenRead.verify(groupRepository).findByIdForUpdate(groupId);
+        lockThenRead.verify(messageRepository).findTopByGroup_IdOrderByTimestampDescIdDesc(groupId);
+        lockThenRead.verify(entityManager).refresh(deletedMessage);
         verify(groupRepository).updateLatestMessageIfNotStale(
                 eq(groupId),
                 eq("Message deleted"),
@@ -111,12 +131,15 @@ class MessageServiceTest {
                 eq(300L));
     }
 
+    /**
+     * Moderating an older message leaves the preview alone.
+     */
     @Test
     void refreshGroupLatestMessage_skipsWhenModeratedMessageIsNotLatest() {
         Message latest = buildMessage(400L, user, group, "newest", Instant.now());
         Long groupId = Objects.requireNonNull(group.getId());
 
-        when(groupRepository.existsById(groupId)).thenReturn(true);
+        when(groupRepository.findByIdForUpdate(groupId)).thenReturn(Optional.of(group));
         when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.of(latest));
 
         messageService.refreshGroupLatestMessage(groupId, 300L);
@@ -126,12 +149,15 @@ class MessageServiceTest {
         verify(groupRepository, never()).clearLatestMessageIfEmpty(anyLong());
     }
 
+    /**
+     * A rejected conditional update is accepted quietly.
+     */
     @Test
     void refreshGroupLatestMessage_skipsWhenConcurrentNewerSummaryExists() {
         Message latest = buildMessage(300L, user, group, "old", Instant.now());
         Long groupId = Objects.requireNonNull(group.getId());
 
-        when(groupRepository.existsById(groupId)).thenReturn(true);
+        when(groupRepository.findByIdForUpdate(groupId)).thenReturn(Optional.of(group));
         when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.of(latest));
         when(groupRepository.updateLatestMessageIfNotStale(
                 anyLong(), anyString(), anyString(), any(Instant.class), anyLong())).thenReturn(0);
@@ -146,11 +172,14 @@ class MessageServiceTest {
                 eq(300L));
     }
 
+    /**
+     * A group with no messages has its preview cleared.
+     */
     @Test
     void refreshGroupLatestMessage_clearsSummaryOnlyWhenGroupHasNoMessages() {
         Long groupId = Objects.requireNonNull(group.getId());
 
-        when(groupRepository.existsById(groupId)).thenReturn(true);
+        when(groupRepository.findByIdForUpdate(groupId)).thenReturn(Optional.of(group));
         when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.empty());
         when(groupRepository.clearLatestMessageIfEmpty(groupId)).thenReturn(1);
 

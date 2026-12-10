@@ -39,12 +39,12 @@ Out of scope (do not expect these to work yet):
    - `CHAT_APP_BACKEND_URL=http://localhost:9010`
    - `RABBITMQ_URI=amqp://guest:guest@localhost:5672`
    - `MEDIA_PROCESSING_LOCAL_TRIGGER_ENABLED=false` for chat-path tests
-   - `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true` so `http://localhost:9000` is allowed
+   - `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true` so `http://localhost:9100` is allowed
 5. Start backend (`make run.be` or equivalent) and worker (`cd media-processing && make run`).
 6. Open two browsers (or two users) in the same group. Watch websocket / network for `MessageResponse`.
 7. MinIO console: bucket `chat-media`.
 
-Ports: backend `9010`, worker `9020`, MinIO `9000`.
+Ports: backend `9010`, worker `9020`, object storage `9100`.
 
 ### Worker-only path (local trigger)
 
@@ -365,17 +365,17 @@ Skip rules (all of these skip 480p, canonical still `MEDIA_READY`): source/canon
 
 ## H. MinIO HTTPS / local-development (uploader)
 
-Applies when constructing the worker MinIO **uploader**. Local HTTP is allowed only with `media-processing.storage.local-development=true` (default in `application.properties` via env).
+Applies when constructing the worker **S3 client**. Local HTTP is allowed only with `media-processing.storage.local-development=true` (default in `application.properties` via env).
 
 ### H1. Local HTTP allowed
 
-- **Setup:** `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true`, endpoint `http://localhost:9000`.
+- **Setup:** `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=true`, endpoint `http://localhost:9100`.
 - **Expect:** Worker starts; uploads (poster/transcode) succeed.
 
 ### H2. Production HTTP rejected at startup
 
 - **Setup:** `MEDIA_PROCESSING_STORAGE_LOCAL_DEVELOPMENT=false` and endpoint `http://minio.example.com` (or localhost HTTP).
-- **Expect:** Worker fails while creating `MinioObjectStorageUploader` **before** using access/secret keys. Error mentions HTTPS / local-development.
+- **Expect:** Worker fails while creating the `S3Client` in `ObjectStorageClientFactory` **before** using access/secret keys. Error mentions HTTPS / local-development.
 
 ### H3. HTTPS without local-dev
 

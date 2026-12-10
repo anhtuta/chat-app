@@ -130,7 +130,7 @@ Treat as a **separate** follow-up from message `@Version` (doc 19). Prefer locki
 
 - Group edit/delete call `GroupMembershipService.lockActorParticipantForModeration` (`SELECT … FOR UPDATE` on the actor’s `group_participants` row, no join-lock on `groups`) **before** `requireCanEditMessage` / `requireCanDeleteMessage`. Public messages skip the lock.
 - Kick/ban/leave/demote still lock `groups` first (docs 21/24). They serialize with moderation because they `DELETE`/`UPDATE` the same participant row the edit holds — no extra `FOR UPDATE` on that row is required.
-- Group-summary refresh (`refreshGroupLatestMessage` updates `groups`) runs in `AfterCommit` so the moderation TX does not `UPDATE groups` while holding the participant lock (that order deadlocks with kick: group lock then participant delete).
+- Group-summary refresh (`refreshGroupLatestMessage` updates `groups`) runs after the moderation TX has committed, so that TX does not `UPDATE groups` while holding the participant lock (that order deadlocks with kick: group lock then participant delete).
 - `ensureActive` still runs after the participant lock (lazy load of `group`); archived groups reject moderation.
 - Unit tests: participant lock-before-auth; public edit never locks; missing participant never reaches auth.
 

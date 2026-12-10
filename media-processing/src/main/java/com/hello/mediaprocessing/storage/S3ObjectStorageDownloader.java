@@ -4,45 +4,38 @@ import com.hello.mediaprocessing.config.MediaProcessingStorageProperties;
 import com.hello.mediaprocessing.constant.MediaProcessingFailureReason;
 import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import com.hello.mediaprocessing.model.ObjectStorageDownloadResult;
-import io.minio.GetObjectArgs;
-import io.minio.MinioClient;
-import io.minio.StatObjectArgs;
-import io.minio.StatObjectResponse;
-import io.minio.errors.ErrorResponseException;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /**
- * Downloads source objects with the MinIO SDK, which also speaks to S3-compatible stores such as RustFS.
+ * Downloads source objects from an S3-compatible store with AWS SDK v2.
  */
 @Singleton
-public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
+public class S3ObjectStorageDownloader implements ObjectStorageDownloader {
 
     private final ObjectStorageProviderType providerType;
     private final String endpoint;
-    private final MinioClient minioClient;
+    private final S3Client s3Client;
 
-    public MinioObjectStorageDownloader(MediaProcessingStorageProperties storageProperties) {
+    public S3ObjectStorageDownloader(MediaProcessingStorageProperties storageProperties, S3Client s3Client) {
         this.providerType = storageProperties.getProvider();
-        MediaProcessingStorageProperties.Minio minio = storageProperties.getMinio();
-        this.endpoint = minio.getEndpoint();
-        MinioClient minioClient = MinioClient.builder()
-                .endpoint(minio.getEndpoint())
-                .credentials(minio.getAccessKey(), minio.getSecretKey())
-                .region(minio.getRegion())
-                .build();
-        if (minio.isPathStyleAccess()) {
-            minioClient.disableVirtualStyleEndpoint();
-        }
-        this.minioClient = minioClient;
+        this.endpoint = storageProperties.getMinio().getEndpoint();
+        this.s3Client = s3Client;
     }
 
     /**
-     * Returns the configured provider so S3 jobs route to this S3-compatible client.
+     * Returns the configured provider, so jobs stamped MINIO or S3 route to this client.
      *
      * @return provider selected by {@code media-processing.storage.provider}
      */
@@ -59,7 +52,7 @@ public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
      */
     public void verifyConnection(String bucket, String objectKey) {
         try {
-            minioClient.statObject(StatObjectArgs.builder().bucket(bucket).object(objectKey).build());
+            headObject(bucket, objectKey);
         } catch (Exception e) {
             throw new IllegalStateException(
                     "Cannot read startup probe " + bucket + "/" + objectKey + " at " + endpoint
@@ -70,7 +63,7 @@ public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
     }
 
     /**
-     * Downloads a MinIO object to a local file and returns metadata captured from the storage response.
+     * Downloads an object to a local file and returns metadata captured from the storage response.
      *
      * @param bucket bucket that contains the source object
      * @param objectKey object key to download
@@ -80,16 +73,11 @@ public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
     @Override
     public ObjectStorageDownloadResult download(String bucket, String objectKey, Path targetPath) {
         try {
-            StatObjectResponse stat = minioClient.statObject(StatObjectArgs.builder()
-                    .bucket(bucket)
-                    .object(objectKey)
-                    .build());
+            HeadObjectResponse head = headObject(bucket, objectKey);
 
             long bytesCopied;
-            try (InputStream inputStream = minioClient.getObject(GetObjectArgs.builder()
-                    .bucket(bucket)
-                    .object(objectKey)
-                    .build())) {
+            try (InputStream inputStream = s3Client.getObject(
+                    GetObjectRequest.builder().bucket(bucket).key(objectKey).build())) {
                 bytesCopied = Files.copy(inputStream, targetPath, StandardCopyOption.REPLACE_EXISTING);
             }
             if (bytesCopied <= 0) {
@@ -99,29 +87,47 @@ public class MinioObjectStorageDownloader implements ObjectStorageDownloader {
                         "Downloaded source object is empty: " + bucket + "/" + objectKey);
             }
 
-            return new ObjectStorageDownloadResult(bytesCopied, stat.contentType(), stat.etag());
-        } catch (ErrorResponseException e) {
-            String code = e.errorResponse() == null ? null : e.errorResponse().code();
-            if ("NoSuchKey".equals(code) || "NoSuchObject".equals(code) || "NoSuchBucket".equals(code)) {
-                throw new ObjectStorageDownloadException(
-                        MediaProcessingFailureReason.SOURCE_MISSING,
-                        "Source object was not found: " + bucket + "/" + objectKey,
-                        e);
+            return new ObjectStorageDownloadResult(bytesCopied, head.contentType(), unquote(head.eTag()));
+        } catch (ObjectStorageDownloadException e) {
+            throw e;
+        } catch (NoSuchKeyException | NoSuchBucketException e) {
+            throw sourceMissing(bucket, objectKey, e);
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                throw sourceMissing(bucket, objectKey, e);
             }
             throw new ObjectStorageDownloadException(
                     MediaProcessingFailureReason.SOURCE_UNREADABLE,
-                    "Failed to read source object from MinIO: " + bucket + "/" + objectKey,
+                    "Failed to read source object from storage: " + bucket + "/" + objectKey,
                     e);
         } catch (IOException e) {
             throw new ObjectStorageDownloadException(
                     MediaProcessingFailureReason.SOURCE_UNREADABLE,
-                    "Failed to download source object from MinIO: " + bucket + "/" + objectKey,
+                    "Failed to download source object from storage: " + bucket + "/" + objectKey,
                     e);
         } catch (Exception e) {
             throw new ObjectStorageDownloadException(
                     MediaProcessingFailureReason.SOURCE_UNREADABLE,
-                    "Unexpected MinIO download failure for " + bucket + "/" + objectKey,
+                    "Unexpected storage download failure for " + bucket + "/" + objectKey,
                     e);
         }
+    }
+
+    /** Reads object metadata without transferring its content. */
+    private HeadObjectResponse headObject(String bucket, String objectKey) {
+        return s3Client.headObject(HeadObjectRequest.builder().bucket(bucket).key(objectKey).build());
+    }
+
+    /** Builds the failure reported when the bucket or object does not exist. */
+    private static ObjectStorageDownloadException sourceMissing(String bucket, String objectKey, Exception cause) {
+        return new ObjectStorageDownloadException(
+                MediaProcessingFailureReason.SOURCE_MISSING,
+                "Source object was not found: " + bucket + "/" + objectKey,
+                cause);
+    }
+
+    /** Strips the quotes S3 puts around ETag values. */
+    private static String unquote(String etag) {
+        return etag == null ? null : etag.replace("\"", "");
     }
 }

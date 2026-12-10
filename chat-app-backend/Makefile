@@ -3,7 +3,7 @@
 .PHONY: stop restart restart.be2 logs clean status check.env check.env.local
 .PHONY: db.migrate db.info db.clean db.repair
 .PHONY: test.be test.be.ut test.be.it test.fe test.e2e
-.PHONY: storage.migration.up storage.migrate.local
+.PHONY: storage.migration.up storage.migrate.local storage.verify.local
 
 .DEFAULT_GOAL := help
 
@@ -45,6 +45,7 @@ help:
 	@echo "  make clean       - Remove stopped containers and volumes"
 	@echo "  make storage.migration.up    - Start local MinIO source + RustFS target for migration rehearsal"
 	@echo "  make storage.migrate.local   - Copy local MinIO objects into RustFS with the migration helper"
+	@echo "  make storage.verify.local    - Compare content and content types of local MinIO and RustFS"
 	@echo ""
 	@echo "Database Migration Commands:"
 	@echo "  make db.migrate  - Run Flyway migrations"
@@ -161,6 +162,11 @@ storage.migrate.local: check.env
 	docker compose --profile local-migration up -d minio-migration-source rustfs rustfs-bootstrap
 	docker compose --profile local-migration run --rm --no-deps local-storage-migrator
 	@echo "✅ Local migration helper finished."
+
+storage.verify.local: check.env
+	@echo "🔎 Comparing local MinIO and RustFS buckets..."
+	docker compose --profile local-migration up -d minio-migration-source rustfs rustfs-bootstrap
+	docker compose --profile local-migration run --rm --no-deps local-storage-migrator verify
 
 test.e2e:
 	@echo "🚀 Running E2E tests..."
