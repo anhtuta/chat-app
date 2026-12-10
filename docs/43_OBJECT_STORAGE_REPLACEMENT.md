@@ -913,7 +913,12 @@ does not transfer them. Before applying `V18`, or its rollback `U18`:
      AND expires_at > now();
    ```
 
-3. Run the final object copy, so that it includes uploads completed while
+3. Block completion requests too
+   (`POST /api/media/messages/upload-sessions/{id}/complete`) and wait until
+   those already running have finished. Expiry is checked only when a request
+   starts, so one that started just in time can still be writing after the query
+   returns `0`.
+4. Run the final object copy, so that it includes uploads completed while
    waiting.
 
 If a session is cut over anyway, it cannot be completed and the user has to
