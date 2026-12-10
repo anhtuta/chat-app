@@ -930,13 +930,30 @@ Stored provider metadata:
   the backend picks the provider from the row, not from `CHAT_MEDIA_PROVIDER`.
   Copying objects alone leaves old rows on `MINIO`.
 - Migration `V18__move_media_storage_provider_to_s3.sql` changes those rows to
-  `S3`. Drain upload sessions (above) and copy the objects first, then run
-  `make db.migrate`.
+  `S3`. Drain upload sessions (above) and copy the objects first, then run the
+  migration against the right database (below).
 - Do not apply `V18` to an environment whose objects are still only in MinIO,
   including production before its cutover. Plain `make db.migrate` applies it.
 - Rollback `down/U18__restore_media_storage_provider_to_minio.sql` moves every
   `S3` row to `MINIO`, including rows created after `V18`. Follow the steps
   below.
+
+#### Run the migration against production
+
+`make db.migrate` uses the address in `pom.xml`, `localhost:5434/chatdb`. For
+any other database, call Flyway from `chat-app-backend` and override it:
+
+```sh
+read -rs POSTGRES_PASSWORD && export POSTGRES_PASSWORD
+./mvnw compile flyway:info \
+  -Dflyway.url=jdbc:postgresql://<host>:<port>/<database> \
+  -Dflyway.user=<user>
+```
+
+Check that the `Database:` line in the output names the production database and
+that the pending migrations are the ones you expect. Then run the same command
+with `flyway:migrate` in place of `flyway:info`. It applies every pending
+migration, not only `V18`.
 
 #### Roll back to MinIO
 
