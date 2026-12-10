@@ -77,8 +77,15 @@ class ObjectStorageRestartIntegrationTest {
      */
     @AfterAll
     void stopStorage() throws Exception {
-        if (dockerAvailable) {
-            client.close();
+        if (!dockerAvailable) {
+            return;
+        }
+        try {
+            // Null when startup failed before the client was built.
+            if (client != null) {
+                client.close();
+            }
+        } finally {
             removeContainerIfPresent();
         }
     }
