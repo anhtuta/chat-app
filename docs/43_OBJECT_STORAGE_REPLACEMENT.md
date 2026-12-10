@@ -896,17 +896,42 @@ Current local pilot result:
   all 88 source objects match. The command was also run against a temporary copy
   with one object deleted and one content type changed, and it failed on both.
 
+#### Drain upload sessions before changing the stored provider
+
+An unfinished upload session belongs to the store it started on: its presigned
+URLs and multipart upload id do not exist on the other one, and copying objects
+does not transfer them. Before applying `V18`, or its rollback `U18`:
+
+1. Stop new upload sessions from being prepared. Existing ones may complete.
+2. Wait until this query returns `0`. Sessions expire after
+   `CHAT_MEDIA_UPLOAD_SESSION_TTL_MINUTES` (15 by default).
+
+   ```sql
+   SELECT COUNT(*)
+   FROM media_uploads
+   WHERE status IN ('UPLOAD_INITIATED', 'UPLOAD_IN_PROGRESS')
+     AND expires_at > now();
+   ```
+
+3. Run the final object copy, so that it includes uploads completed while
+   waiting.
+
+If a session is cut over anyway, it cannot be completed and the user has to
+upload the files again.
+
 Stored provider metadata:
 
 - `message_media` and `media_uploads` record `storage_provider` per row, and
   the backend picks the provider from the row, not from `CHAT_MEDIA_PROVIDER`.
   Copying objects alone leaves old rows on `MINIO`.
 - Migration `V18__move_media_storage_provider_to_s3.sql` changes those rows to
-  `S3`. Copy the objects first, then run `make db.migrate`.
+  `S3`. Drain upload sessions (above) and copy the objects first, then run
+  `make db.migrate`.
 - Do not apply `V18` to an environment whose objects are still only in MinIO,
   including production before its cutover. Plain `make db.migrate` applies it.
 - Rollback `down/U18__restore_media_storage_provider_to_minio.sql` moves every
-  `S3` row to `MINIO`, including rows created after `V18`.
+  `S3` row to `MINIO`, including rows created after `V18`. Drain upload
+  sessions first.
 
 ### Phase 5B - Execute migration after Phase 4 is decided
 
@@ -914,7 +939,8 @@ Stored provider metadata:
 - Copy S3-to-S3 with a resumable tool such as `rclone`; preserve content type
   and other required metadata.
 - Validate every object by key and size, with checksums where available.
-- Use a short write freeze for final delta sync and endpoint cutover. Avoid
+- Use a short write freeze for final delta sync and endpoint cutover, after
+  [draining upload sessions](#drain-upload-sessions-before-changing-the-stored-provider). Avoid
   long-lived application dual-write unless zero downtime is a hard requirement;
   dual-write creates partial-failure and reconciliation problems.
 - Keep the old store read-only through the rollback window.
