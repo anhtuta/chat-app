@@ -935,8 +935,24 @@ Stored provider metadata:
 - Do not apply `V18` to an environment whose objects are still only in MinIO,
   including production before its cutover. Plain `make db.migrate` applies it.
 - Rollback `down/U18__restore_media_storage_provider_to_minio.sql` moves every
-  `S3` row to `MINIO`, including rows created after `V18`. Drain upload
-  sessions first.
+  `S3` row to `MINIO`, including rows created after `V18`. Follow the steps
+  below.
+
+#### Roll back to MinIO
+
+Objects written after the cutover exist only in the S3 store. `U18` points their
+rows at MinIO, so they must be copied back first.
+
+1. Drain upload sessions and completion requests (above).
+2. Pause media processing and check that RabbitMQ has no ready or
+   unacknowledged jobs, so the worker writes no more objects.
+3. Make MinIO writable again and copy the newer objects from the S3 store back to
+   it, preserving content type. Validate them by key and size.
+4. Run the `U18` SQL by hand against the database.
+5. Switch the backend and worker back to MinIO, then resume uploads.
+
+Flyway still records `V18` as applied after a manual `U18`. To cut over again,
+run the `V18` SQL by hand.
 
 ### Phase 5B - Execute migration after Phase 4 is decided
 
