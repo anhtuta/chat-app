@@ -628,8 +628,8 @@ credentials, region, and path-style configuration rather than by importing its
 vendor SDK.
 
 Keeping a `MINIO` provider name while pointing it at RustFS or SeaweedFS would
-work as a short spike but would preserve the wrong abstraction. A generic
-`S3_COMPATIBLE` implementation makes later movement among RustFS, SeaweedFS,
+work as a short spike but would preserve the wrong abstraction. The generic
+`S3` provider makes later movement among RustFS, SeaweedFS,
 Garage, Ceph, and managed providers substantially safer.
 
 ## Migration Plan
@@ -703,7 +703,8 @@ survive a killed process. A restart while a request is in flight is not covered.
 - Implement standard S3 operations with AWS SDK v2 in both Java services.
 - Complete the previously placeholder `S3ObjectStorageProvider` (backend done;
   see progress below).
-- Introduce provider-neutral `S3_COMPATIBLE` configuration.
+- Introduce provider-neutral S3 configuration (kept under the name `S3`, see
+  the decision below).
 - Keep object keys, bucket name, database schema, and external API unchanged.
 - Run existing media tests plus the new contract suite against current MinIO
   and the candidate to detect semantic differences.
@@ -751,11 +752,14 @@ playback and seek work in the browser.
 
 Still remaining in Phase 2:
 
+- run the provider-oriented checks against the chosen production target
+  (Cloudflare R2); they already pass against RustFS
 
-- decide whether `ObjectStorageProviderType.S3` should later be renamed or
-  generalized to an explicit `S3_COMPATIBLE` type
-- run the same provider-oriented checks against RustFS and then against the
-  chosen production target (Cloudflare R2)
+Provider name decision (2026-12-10): **keep `S3`**. It already covers any
+S3-compatible server, selected by endpoint, region, credentials, and path-style
+settings. `storage_provider` rows and configuration store the name, so renaming
+it to `S3_COMPATIBLE` would need another data migration and environment changes
+without changing behavior.
 
 ### Phase 3 - Pilot RustFS for local development and CI
 
@@ -866,6 +870,9 @@ Recommended local migration rehearsal:
 4. Validate object count, total bytes, sample downloads, and video playback
    against RustFS. Exclude `_health/media-processing` from inventory comparisons;
    it is an operational probe, not migrated media.
+   `make storage.verify.local` compares the bytes and content type of every
+   source object with its RustFS copy. It only reads both buckets, and objects
+   that exist only in RustFS are allowed.
 5. Keep the MinIO source data available until the RustFS validation passes.
 
 Important local caveat:
@@ -885,6 +892,9 @@ Current local pilot result:
 - Post-copy bucket inventory matched between local MinIO and RustFS:
   - object count: `88`
   - total bytes: `607538430`
+- Content and content-type comparison (2026-12-10, `make storage.verify.local`):
+  all 88 source objects match. The command was also run against a temporary copy
+  with one object deleted and one content type changed, and it failed on both.
 
 Stored provider metadata:
 

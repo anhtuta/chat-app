@@ -37,6 +37,48 @@ region = ${target_region}
 force_path_style = true
 EOF
 
+# `verify` mode: compare the two buckets without writing to either.
+# Every source object must exist on the target with the same bytes and content type.
+# Objects that exist only on the target are allowed (uploads made after the copy).
+if [ "${1:-}" = "verify" ]; then
+  # The bootstrap probe is operational data, not migrated media.
+  exclude="_health/**"
+
+  # Writes one "key -> content type" line per object.
+  list_content_types() {
+    rclone lsjson --config "${config_file}" --recursive --files-only --exclude "${exclude}" "$1" >/tmp/listing.json
+    sed -n 's/^{"Path":"\(.*\)","Name":.*"MimeType":"\([^"]*\)".*/\1 -> \2/p' /tmp/listing.json >"$2"
+  }
+
+  list_content_types "source:${source_bucket}" /tmp/source.types
+  list_content_types "target:${target_bucket}" /tmp/target.types
+  source_count="$(wc -l </tmp/source.types)"
+  if [ "${source_count}" -eq 0 ]; then
+    echo "FAIL: no objects found in source bucket ${source_bucket}." >&2
+    exit 1
+  fi
+
+  status=0
+
+  echo "Comparing content of ${source_count} source objects (downloads both copies)..."
+  rclone check --config "${config_file}" --download --one-way --exclude "${exclude}" \
+    "source:${source_bucket}" "target:${target_bucket}" || status=1
+
+  echo "Comparing content types..."
+  if grep -Fxv -f /tmp/target.types /tmp/source.types >/tmp/mismatched.types; then
+    echo "Source objects whose content type is missing or different on the target:" >&2
+    cat /tmp/mismatched.types >&2
+    status=1
+  fi
+
+  if [ "${status}" -eq 0 ]; then
+    echo "PASS: ${source_count} source objects match on content and content type."
+  else
+    echo "FAIL: source and target differ, see above." >&2
+  fi
+  exit "${status}"
+fi
+
 echo "Verifying source bucket ${source_bucket} on ${source_endpoint}..."
 rclone lsf --config "${config_file}" "source:${source_bucket}" >/dev/null
 
