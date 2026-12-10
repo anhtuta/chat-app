@@ -159,6 +159,8 @@ CAS (`updateLatestMessageIfNewer`) only runs on **new** message inserts: it adva
 
 for **group** messages only (public chat has no group summary columns).
 
+The call runs after the moderation transaction commits, so the method uses `Propagation.REQUIRES_NEW`. With the default propagation it joins the finished transaction, the update fails with `TransactionRequiredException`, and the preview stays stale.
+
 ### What it does
 
 1. Verify the group exists.

@@ -15,10 +15,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.hello.chatapp.support.IsolatedH2DataSourceSupport;
+import com.hello.chatapp.util.AfterCommit;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +57,9 @@ class MessageServiceIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -96,6 +102,26 @@ class MessageServiceIntegrationTest {
         assertThat(persistedGroup.getLatestMessage()).isEqualTo(actualLatestMessage.getContent());
         assertThat(persistedGroup.getLatestMessageSender()).isEqualTo(actualLatestMessage.getUser().getUsername());
         assertThat(persistedGroup.getLatestMessageAt()).isEqualTo(actualLatestMessage.getTimestamp());
+    }
+
+    /**
+     * Moderation refreshes the preview after commit, so the refresh needs its own transaction.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void refreshGroupLatestMessage_afterCommit_rewritesPreview() {
+        User author = userRepository.saveAndFlush(new User("author", "secret", "Author"));
+        Group group = groupRepository.saveAndFlush(new Group("Moderation", author));
+        Message message = messageService.saveGroupMessage(group, author, "before edit");
+        Long groupId = Objects.requireNonNull(group.getId());
+        Long messageId = Objects.requireNonNull(message.getId());
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            messageRepository.findById(messageId).orElseThrow().setContent("after edit");
+            AfterCommit.run(() -> messageService.refreshGroupLatestMessage(groupId, messageId));
+        });
+
+        assertThat(groupRepository.findById(groupId).orElseThrow().getLatestMessage()).isEqualTo("after edit");
     }
 
     private Callable<Message> sendMessageTask(

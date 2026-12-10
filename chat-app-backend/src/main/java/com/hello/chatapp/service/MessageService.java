@@ -13,6 +13,7 @@ import com.hello.chatapp.repository.MessageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -233,11 +234,14 @@ public class MessageService {
      * <p>
      * Does not publish WebSocket {@code GroupSummaryUpdate} events (Feature 15 Task 12.4).
      * See {@code docs/05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md}.
+     * <p>
+     * Needs {@code REQUIRES_NEW}: moderation calls this after commit, where the finished transaction is
+     * still bound to the thread and a joined update has no transaction to run in.
      *
      * @param groupId group whose denormalized latest-message fields may need a rewrite
      * @param moderatedMessageId id of the message that was just edited or soft-deleted
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void refreshGroupLatestMessage(Long groupId, Long moderatedMessageId) {
         Long safeGroupId = Objects.requireNonNull(groupId, "groupId must not be null");
         Long safeModeratedMessageId = Objects.requireNonNull(moderatedMessageId, "moderatedMessageId must not be null");
