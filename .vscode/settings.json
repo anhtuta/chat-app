@@ -6,6 +6,9 @@
     "[sql]": {
         "editor.formatOnSave": false
     },
+    "[markdown]": {
+        "editor.formatOnSave": false
+    },
     "cSpell.words": [
         "amqp",
         "assertj",

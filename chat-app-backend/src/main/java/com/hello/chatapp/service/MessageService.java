@@ -237,7 +237,7 @@ public class MessageService {
      * {@code updateLatestMessageIfNotStale} so a concurrent newer send cannot be overwritten.
      * <p>
      * Does not publish WebSocket {@code GroupSummaryUpdate} events (Feature 15 Task 12.4).
-     * See {@code docs/05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md}.
+     * See {@code docs/records/tasks/05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md}.
      * <p>
      * Locks the group row before reading, so overlapping refreshes run one at a time and an earlier edit cannot
      * write its text over a later delete.

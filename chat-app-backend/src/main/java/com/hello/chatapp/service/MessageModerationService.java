@@ -19,10 +19,10 @@ import java.util.function.Supplier;
 
 /**
  * Edit and soft-delete for chat messages. Group mutations lock the actor’s participant row
- * before auth so kick/ban/demote/leave cannot race the write (see {@code docs/23_MESSAGE_MODERATION_MEMBERSHIP_AUTH_RACE.md}).
+ * before auth so kick/ban/demote/leave cannot race the write (see {@code docs/records/bugs/23_MESSAGE_MODERATION_MEMBERSHIP_AUTH_RACE.md}).
  * <p>
  * The write runs in an explicit transaction and the group preview is refreshed after it returns, so a request never
- * holds one database connection while waiting for another (see {@code docs/45_AFTER_COMMIT_DATABASE_WRITES.md}).
+ * holds one database connection while waiting for another (see {@code docs/records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md}).
  */
 @Service
 public class MessageModerationService {

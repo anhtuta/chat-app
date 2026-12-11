@@ -1,0 +1,45 @@
+# Authentication
+
+Users register and log in with a username and password. The server keeps the login in a session stored in Redis and gives the browser an opaque session cookie. There is no JWT. The same session authorizes REST calls and the WebSocket connection.
+
+## What users can do
+
+- Register a new account.
+- Log in and stay logged in for up to 12 hours of inactivity.
+- Log out.
+
+## How it works
+
+1. `POST /api/auth/login` checks the password (BCrypt) in `AuthService`, then `AuthController` stores the Spring Security context and the `user` attribute in the HTTP session.
+2. Spring Session saves the session in Redis and sets the `CHATAPP_SESSION` cookie. Because the session lives in Redis, every backend instance accepts the same cookie.
+3. Each REST request sends the cookie. Spring Security loads the session and requires authentication on `/api/**` and `/ws/**`; controllers read the current user from `session.getAttribute("user")`. An unauthenticated request gets a 401 `ErrorResponse` JSON body.
+4. The WebSocket handshake to `/ws` (SockJS + STOMP) also needs the cookie. `WebSocketHandshakeInterceptor` copies `user` from the HTTP session into the WebSocket session attributes, and `WebSocketSecurityChannelInterceptor` requires that attribute on every STOMP frame.
+
+After the handshake, the WebSocket uses that copy of `user`. It does not look up Redis again for each frame.
+
+## API
+
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /api/auth/register` | Create an account |
+| `POST /api/auth/login` | Log in and set the session cookie |
+| `POST /api/auth/logout` | Clear the security context and invalidate the session |
+| `GET /api/auth/check` | Return whether the current cookie is logged in |
+
+## Rules and limits
+
+- Session idle timeout: `spring.session.timeout: 12h` (sliding).
+- Cookie name: `CHATAPP_SESSION`, configurable with `CHAT_SESSION_COOKIE_NAME`.
+- Every user gets the single app role `ROLE_USER`; nothing checks it. Per-group permissions are in [group roles and permissions](./group-roles-and-permissions.md).
+- Failed login or registration returns a 4xx `ErrorResponse` JSON body.
+
+## Known gaps
+
+- Logout does not close open WebSocket connections. A socket opened before logout keeps working until it disconnects. Planned fix: [18](../records/tasks/18_LOGOUT_WEBSOCKET_SESSION_LIFECYCLE.md) (draft).
+
+## Records
+
+- [01 Spring Session creation explained](../records/tasks/01_SPRING_SESSION_EXPLANATION.md)
+- [16 Auth flow](../records/tasks/16_AUTH_FLOW.md): full HTTP and WebSocket flow with diagrams
+- [18 Logout / WebSocket session lifecycle](../records/tasks/18_LOGOUT_WEBSOCKET_SESSION_LIFECYCLE.md)
+- [36 API error response](../records/tasks/36_API_ERROR_RESPONSE.md)
