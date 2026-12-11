@@ -1,20 +1,19 @@
 # Media messages
 
-Users can send photos and videos in the public chat and in groups. Files go straight from the browser to object storage, so large uploads never pass through the backend. Videos are then processed by a separate worker into a smaller, widely playable format with a poster image.
+Users can send photos, videos, audio and other files in the public chat and in groups. Uploads go straight from the browser to object storage, so large uploads never pass through the backend. Videos are then processed by a separate worker into a smaller, widely playable format with a poster image.
 
 ## What users can do
 
-- Send one message with several photos, or one with a video.
-- View photos in a gallery and play videos in the chat. While a video is still processing, other users see a placeholder that turns into the player when it is ready.
+- Send one message with several photos, or one with a single video, audio clip or other file.
+- View photos in a gallery, play videos and audio in the chat, and download other files from a file card. While a video is still processing, other users see a placeholder that turns into the player when it is ready.
 
-The API also accepts `AUDIO` and `FILE` messages, but the UI is built around photos and video.
-<!-- TODO: confirm whether AUDIO and FILE uploads are supported end to end in the UI, or only reserved in the API. -->
+The file picker accepts any file. The frontend picks the message type from the file's MIME type (`resolveMessageTypeFromFiles`): `image/*` → `IMAGE`, `video/*` → `VIDEO`, `audio/*` → `AUDIO`, anything else → `FILE`. Only images can be sent several at a time.
 
 ## How it works
 
 1. **Prepare.** The client calls `POST /api/media/messages/prepare` with the chat, message type and file sizes. `MediaUploadSessionService` creates an upload session and returns a presigned upload URL per file. Files larger than 10 MB use multipart upload; the client asks for part URLs in batches.
 2. **Upload.** The browser uploads directly to object storage with those URLs.
-3. **Complete.** `POST .../upload-sessions/{id}/complete` checks that every object exists, runs the malware scan hook, and saves the message. Photos are ready at once (`MEDIA_READY`). Videos start as `PROCESSING_PENDING`. After the transaction commits, the message is published to the chat topic.
+3. **Complete.** `POST .../upload-sessions/{id}/complete` checks that every object exists, runs the malware scan hook, and saves the message. Photos, audio and files are ready at once (`MEDIA_READY`); only video is processed. Videos start as `PROCESSING_PENDING`. After the transaction commits, the message is published to the chat topic.
 4. **Process video.** Also after commit, `RabbitMediaProcessingService` puts one job per video on RabbitMQ (`media.processing` exchange). The `media-processing` worker (Micronaut) reads the video, extracts metadata, makes a poster, transcodes a canonical H.264/AAC MP4, and adds a 480p MP4 when the source is larger.
 5. **Callback.** The worker calls `POST /api/internal/media-processing/results` with a shared token. The backend switches the message to the processed files, marks it `MEDIA_READY` or `PROCESSING_FAILED`, and publishes the updated message. The original upload is deleted after that change commits.
 

@@ -45,12 +45,10 @@ When acting on another member (kick, ban, role change), `requireCanManageTarget`
 
 Other rules:
 
-- `LEADER` cannot be assigned through a role change; use leadership transfer.
+- `LEADER` cannot be assigned through a role change; use leadership transfer. A co-leader may promote a member up to `CO_LEADER`, their own rank.
 - A banned user is removed from the group and cannot rejoin or be added until unbanned. Ban reason: at most 500 characters.
 - Kicked or banned users can no longer edit or delete their old messages in the group.
 - Every role change or removal writes a system message. The affected user gets an immediate sidebar update with their new role, or `removed=true`.
-
-<!-- TODO: confirm whether a co-leader should be able to promote someone to CO_LEADER (their own rank); the code allows it today. -->
 
 ## Concurrency
 
