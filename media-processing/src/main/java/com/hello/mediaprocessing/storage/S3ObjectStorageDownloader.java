@@ -57,7 +57,7 @@ public class S3ObjectStorageDownloader implements ObjectStorageDownloader {
             throw new IllegalStateException(
                     "Cannot read startup probe " + bucket + "/" + objectKey + " at " + endpoint
                             + ". Check the storage endpoint, credentials, and probe object in "
-                            + "docs/43_OBJECT_STORAGE_REPLACEMENT.md.",
+                            + "docs/records/tasks/43_OBJECT_STORAGE_REPLACEMENT.md.",
                     e);
         }
     }

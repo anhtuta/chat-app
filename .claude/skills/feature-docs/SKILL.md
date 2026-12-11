@@ -1,14 +1,16 @@
 ---
 name: feature-docs
 description: >-
-  Create or update the feature or optimization doc under docs/. Use when the
+  Create or update the feature or optimization record under docs/records/. Use when the
   user asks for docs, or when a change alters behavior, API, data flow, config,
   UX or operations of a feature whose doc is already in the conversation.
 ---
 
 # Feature docs
 
-One markdown file per feature in `docs/`, named `NN_FEATURE_NAME.md` (e.g. `01_AUTH_LOGIN_FLOW.md`). Update the existing file if there is one. Add sections as needed; skip optional ones that don't apply.
+One markdown file per feature, optimization or fix in `docs/records/tasks/` (features, optimizations, explainers, tooling) or `docs/records/bugs/` (bugs and race fixes), named `NN_FEATURE_NAME.md` (e.g. `01_AUTH_LOGIN_FLOW.md`), using the next free number across both folders. Put a `> Status: …` line under the title (`draft`, `in progress`, `done` or `superseded`) and keep it current. Update the existing file if there is one. Add sections as needed; skip optional ones that don't apply. Diagrams, logs and screenshots go in `docs/records/diagram/`, `logs/` and `photo/`, prefixed with the record number.
+
+When you add a record, add its row to `docs/records/README.md`. When the change alters how a feature works today, also update its file in `docs/features/` (if that file exists) and link the record there.
 
 ## New feature
 

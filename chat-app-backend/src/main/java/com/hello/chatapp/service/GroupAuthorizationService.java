@@ -34,7 +34,7 @@ import java.util.Objects;
  * elevate permission for group messages only.</li>
  * </ul>
  *
- * See {@code docs/15_GROUP_ROLES_AND_PERMISSIONS.md} for the full role/permission matrix.
+ * See {@code docs/records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md} for the full role/permission matrix.
  */
 @Service
 @Transactional(readOnly = true)

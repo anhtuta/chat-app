@@ -384,7 +384,7 @@ public class MediaUploadSessionService {
     /**
      * Ensures {@code mediaUpload} has a provider multipart upload id, using CAS so concurrent first
      * {@code /parts} calls cannot persist different ids. Losers abort their provider create and reload
-     * the winner's id (no create/CAS retry loop). See {@code docs/31_MEDIA_MULTIPART_UPLOAD_ID_INIT_RACE.md}.
+     * the winner's id (no create/CAS retry loop). See {@code docs/records/bugs/31_MEDIA_MULTIPART_UPLOAD_ID_INIT_RACE.md}.
      *
      * @param mediaUpload prepared multipart attachment row (multipart id synced onto this instance)
      * @param provider storage provider for create/abort

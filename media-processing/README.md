@@ -2,7 +2,7 @@
 
 This is our worker service for processing media files.
 
-Architecture and design: see [29_MEDIA_PROCESSING_SERVICE.md](../docs/29_MEDIA_PROCESSING_SERVICE.md)
+Architecture and design: see [29_MEDIA_PROCESSING_SERVICE.md](../docs/records/tasks/29_MEDIA_PROCESSING_SERVICE.md)
 
 ## Micronaut 5.1.0 Documentation
 
