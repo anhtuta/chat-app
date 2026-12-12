@@ -62,10 +62,14 @@ final class ImageCommandRunner {
      *
      * @param reader task draining a process stream
      * @return captured contents, or an empty string when unavailable
+     * @throws InterruptedException when the worker thread is interrupted while waiting
      */
-    private static String await(CompletableFuture<String> reader) {
+    private static String await(CompletableFuture<String> reader) throws InterruptedException {
         try {
             return reader.get(READER_JOIN_GRACE.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            reader.cancel(true);
+            throw e;
         } catch (Exception e) {
             reader.cancel(true);
             return "";
