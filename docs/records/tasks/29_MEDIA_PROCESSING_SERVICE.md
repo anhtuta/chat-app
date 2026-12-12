@@ -894,7 +894,8 @@ What changed:
   - `MediaProcessingResultService` stores `previewObjectKey` (verified to exist), skips `durationMs` for images, and marks images ready without the canonical switch. The batch-aware republish is covered by `MediaProcessingResultServiceIntegrationTest` with real commits.
 - `chat-app-frontend`: `getImageTileUrl`, `getImageAspectRatio`, and no processing banner for images (`getProcessingIndicator`).
 - Rollout:
-  - Deploy the worker first, or together with the backend: the backend declares the image queue, and the worker's image listener needs the queue to exist.
+  - Deploy the backend first, so it declares and binds the image queue before the new worker starts. The worker's image listener subscribes once at startup, and Micronaut RabbitMQ does not retry a missing queue. If the worker started first, image jobs stay queued until it restarts.
+  - If the worker must go first, create `media.processing.image.jobs` and bind it to the `media.processing` exchange with routing key `media.processing.image` beforehand.
   - Existing images are not backfilled and keep loading `contentUrl`.
   - New env lines are in `.env.example` and `.env.local.example`. Copy `MEDIA_PROCESSING_IMAGE_QUEUE` and `MEDIA_PROCESSING_IMAGE_ROUTING_KEY` into your `.env` / `.env.local` only if you override the defaults.
 - Manual test without `chat-app-backend`:
