@@ -146,7 +146,7 @@ debug.prepare: check.env.local
 run.fe:
 	@echo "🚀 Running React dev server (Terminal 2)..."
 	@echo "📝 API proxy configured to http://localhost:9010"
-	@cd ../chat-app-frontend && pnpm start
+	@cd ../chat-app-frontend && pnpm dev
 
 run.bot:
 	@echo "🚀 Running Bot simulator..."

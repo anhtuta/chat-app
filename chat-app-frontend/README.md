@@ -1,6 +1,6 @@
 # Chat App Frontend
 
-React + TypeScript single-page app, built with Create React App.
+React + TypeScript single-page app, built with Vite.
 
 This package uses **pnpm** only; `npm install` is blocked. Run `corepack enable` once if pnpm is not installed.
 
@@ -10,9 +10,12 @@ If you installed this package with npm before, delete `node_modules/` once befor
 
 ```sh
 pnpm install            # install dependencies
-pnpm start              # dev server on http://localhost:3000, proxies to the backend on :9010
+pnpm dev                # dev server on http://localhost:3000, proxies to the backend on :9010
 pnpm test               # tests in watch mode
 make test               # all tests once
+pnpm lint               # ESLint, including the React hooks rules
 pnpm run build          # production build into build/
-pnpm run build:spring   # build, then copy into the backend's static/ folder
+pnpm run build:spring   # build, then replace the old build in the backend's static/ folder
 ```
+
+The dev server must run on port 3000, because the backend's CORS config only allows that port. It fails to start if the port is taken.

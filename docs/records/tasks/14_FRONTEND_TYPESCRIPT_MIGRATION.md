@@ -1,4 +1,4 @@
-> Status: in progress (phases 1–7 and 9 done; strictness, Vite, Vitest and cleanup phases 8, 10–12 open)
+> Status: in progress (phases 1–7, 9 and 10 done; strictness, Vitest and cleanup phases 8, 11 and 12 open)
 
 ## Current Problem
 
@@ -258,49 +258,30 @@ Notes:
 - TODO: `chat-app-backend/README.md` still shows `npm install` and `npm run build:spring`.
 - `only-allow` in a `preinstall` script also blocked npm, but only after npm had written `node_modules`, so `devEngines` is preferred.
 
-### Phase 10: Replace CRA dev/build with Vite
+### Phase 10: Replace CRA dev/build with Vite — **Done**
 
-- Status: Planned
-- Goal: replace `react-scripts start/build` with Vite while preserving current dev UX and Spring embed output.
-- Scope:
-  - Add `vite`, `@vitejs/plugin-react`, and `vite.config.ts`.
-  - Upgrade `@types/node` from 18 to 24 (Vite and Vitest peer dependency, and matches `.nvmrc`).
-  - Set `define: { global: "globalThis" }` for `sockjs-client`.
-  - Move CRA entry HTML to Vite root `index.html`, point it at `src/index.tsx`, and remove the `%PUBLIC_URL%` placeholders.
-  - Proxy only these paths to `http://localhost:9010`:
-    - `/ws` with WebSocket upgrade
-    - `/api` (auth calls already use `/api/auth/*`)
-  - Do **not** carry over `/auth`, `/login`, `/logout` and `/register` from `src/setupProxy.js`. `/login` and `/register` are SPA routes that Vite must serve itself.
-  - Delete `src/setupProxy.js`, the temporary `http-proxy-middleware` dependency and the `proxy` field in `package.json`.
-  - Replace scripts:
-    - remove `react-scripts start`
-    - `dev` -> `vite` (keep port 3000 if practical)
-    - `build` -> `vite build`
-    - `build:spring` -> `vite build && pnpm run copy-to-spring`
-    - add `lint` -> `eslint src`, with a standalone ESLint config that keeps the React hooks rules; remove `eslintConfig` from `package.json`
-  - Update callers of `pnpm start` (`run.fe`, `e2e/playwright.config.ts`, docs) to `pnpm dev`.
-  - Keep the build output in `build/` (`build.outDir`), so the copy step and `.gitignore` stay valid.
-  - Make `copy-to-spring` delete old generated files first: `static/static/`, `static/assets/` and `static/asset-manifest.json` under the backend resources. Keep `classic*.html`.
-  - Remove CRA dev/build dependency on `react-scripts` in this phase. If tests still rely on CRA Jest temporarily, keep the package only until Phase 11 deletes it.
-  - Update static asset handling for files under `public/`.
-  - Keep output compatible with Spring Boot static hosting (SPA fallback still served by backend routing).
-- Out of scope:
-  - test runner migration (Phase 11)
-  - deleting every leftover CRA file (Phase 12)
+- Status: Implemented
+- What changed:
+  - `vite.config.mts` replaces `react-scripts start/build`. It is `.mts` because Vite warns about ESM config in a package without `"type": "module"`.
+  - `define: { global: "globalThis" }` is set for `sockjs-client`; without it the app is a blank page.
+  - The dev server proxies only `/api` and `/ws` (with WebSocket upgrade). `/login` and `/register` are SPA routes that Vite serves itself. `src/setupProxy.js` and `http-proxy-middleware` are gone.
+  - The dev server uses port 3000 with `strictPort`, because the backend's `CorsConfig` only allows that port.
+  - `index.html` moved from `public/` to the package root.
+  - Scripts: `pnpm dev`, `pnpm run build`, `pnpm run build:spring`, `pnpm lint`.
+  - The build output stays in `build/`. Bundles are now under `assets/` instead of `static/`; Spring Security already allows that path.
+  - `copy-to-spring` deletes old bundles (`static/`, `assets/`, `asset-manifest.json`) before copying. `classic*.html` is kept.
+  - `eslint.config.mjs` replaces the ESLint run inside `react-scripts`. It fails on React hooks violations.
+  - `@types/node` went from 18 to 24. `browserslist` was removed because Vite does not read it.
+- Lint findings fixed: an `any` in `ChatArea.tsx`, plus documented suppressions in `WebSocketProvider.tsx` (connect once on mount) and `joinLinks.ts` (control characters are the point of that regex).
 - Verification:
-  - `pnpm dev` loads login/chat UI, including when opening `/login` directly
-  - `pnpm lint` runs and reports React hooks violations
-  - REST calls and SockJS/WebSocket work through the Vite proxy
-  - `pnpm run build:spring` produces working embedded frontend at `http://localhost:9010`
-  - Manual smoke: login, open group chat, send message, open image preview
+  - `pnpm lint`, `pnpm run build` and `make test` (85 tests) pass.
+  - E2E (10 tests) passes against the dev server and against the production build served by `vite preview`. STOMP frames went over a real WebSocket, not a SockJS fallback.
+  - `copy-to-spring` was tested on a scratch folder.
+  - TODO: run `make run.local` once to check the embedded build on `http://localhost:9010`, and check image preview by hand.
 
 Notes:
 
-- Vite fully replaces CRA for dev server and production bundling. There is no reason to keep `react-scripts` for `start`/`build` after this phase.
-- This codebase currently has no `REACT_APP_*` env usage, so env renames to `VITE_*` are likely minimal.
-- Vite writes bundles to `assets/` instead of `static/`. Spring Security already allows this path through `anyRequest().permitAll()`.
-- Old bundles were never cleaned up: `static/static/js` has over 400 entries.
-- ESLint already reports two issues to fix or suppress explicitly: `react-hooks/exhaustive-deps` in `WebSocketProvider.tsx` and `no-control-regex` in `joinLinks.ts`.
+- The main bundle is about 660 kB (197 kB gzipped), the same gzipped size as with CRA. Vite warns above 500 kB; see "Future Higher-Scale Path" for code-splitting.
 
 ### Phase 11: Replace CRA tests with Vitest
 

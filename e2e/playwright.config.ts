@@ -40,7 +40,7 @@ export default defineConfig({
   webServer: process.env.E2E_SKIP_WEBSERVER
     ? undefined
     : {
-        command: "pnpm start",
+        command: "pnpm dev",
         cwd: path.join(__dirname, "../chat-app-frontend"),
         url: baseURL,
         reuseExistingServer: !process.env.CI,
