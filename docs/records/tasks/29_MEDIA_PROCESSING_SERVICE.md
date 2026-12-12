@@ -754,6 +754,125 @@ Recommended path:
   - optional compression
 - Add image OCR after the video-first priorities are under control.
 - Reuse the same persistence/event patterns established for video.
+- Order: image thumbnails and previews (12a) first; image OCR (12b) waits for media search.
+
+#### Phase 12a - Image thumbnails and previews (plan)
+
+Current state:
+
+- `MediaUploadSessionService.resolveInitialMediaStatus` marks `IMAGE` as `MEDIA_READY` right away.
+- `RabbitMediaProcessingService` only publishes jobs for `VIDEO`.
+- The chat shows the full original: `getAttachmentDisplayUrl` (frontend) already prefers `previewUrl`, then `thumbnailUrl`, then `contentUrl`, but the first two are always `null` for images. A 10-image batch of 5 MB phone photos downloads 50 MB.
+- The upload path accepts any `image/*` type. There is no server-side image allowlist.
+- The worker already has the `PREVIEW` target, the `image-processing` feature flag (off), and the `THUMBNAIL`/`PREVIEW` → `IMAGE` mapping in `isTargetEnabled`. Nothing implements them yet.
+- `MessageMedia` already has `thumbnail_object_key`, `preview_object_key`, `width` and `height`. No migration is needed.
+
+Goal: chat bubbles and galleries load small derived images. The original stays available for the lightbox and download.
+
+Decisions:
+
+- **The original is never deleted or replaced.** This differs from video. `objectKey`, `contentUrl` and `downloadUrl` stay the original upload. Derivatives are added next to it.
+- **Two derivatives, both JPEG:**
+  - `{stem}.thumbnail.jpg`: longest edge at most 320 px, for multi-image grids.
+  - `{stem}.preview.jpg`: longest edge at most 1280 px, for a single image in the bubble.
+  - Never upscale. If the source already fits a size, skip that derivative and let the frontend fall back.
+  - Transparent PNG/WebP are flattened onto white. JPEG has no alpha. This is acceptable for chat photos; switch to WebP later if stickers or logos look wrong.
+  - Derivatives carry no EXIF, so GPS data is removed from what most viewers load. The original keeps its EXIF.
+- **Tool: ffmpeg/ffprobe**, already in the worker runtime. It decodes JPEG, PNG and WebP, and returns width and height. It adds no new dependency. Java ImageIO cannot read WebP, and libvips would add a native dependency.
+- **Photo orientation.** Phones often store a portrait photo as landscape pixels plus an EXIF `Orientation` tag. The browser applies the tag, so the original looks correct. Derivatives drop EXIF, so the rotation must be applied to the pixels during resizing.
+  - Checked locally on ffmpeg 8.0.1 with a 400×200 JPEG tagged `Orientation=6`:
+    - by default ffmpeg applies the tag, and the output is portrait (200×400)
+    - with `-noautorotate` the output stays landscape
+  - Rule: never pass `-noautorotate` to the image commands.
+  - ffprobe `-show_streams` still reports the stored size (400×200). Only `-show_frames` reports the display-matrix `rotation` (`-90`).
+  - Rule: probe with `-show_frames`, and swap width and height when the rotation is ±90 or ±270. Otherwise the reported `width`/`height` are wrong for portrait photos and the frontend reserves the wrong aspect ratio.
+  - Test fixture: a JPEG with an injected `Orientation=6` tag. Assert the derivative is portrait and the reported size is swapped.
+- **Supported formats: JPEG, PNG and WebP**, detected by ffprobe, not by the declared MIME type. Any other format gets no derivatives and is reported `MEDIA_READY` with the original:
+  - GIF: a still frame would drop the animation.
+  - HEIC/HEIF: ffmpeg support is uneven.
+  - SVG, and anything ffprobe cannot read.
+- **Status flow:** images start as `PROCESSING_PENDING`, as in Use Case 3. The original shows right away, because the frontend falls back to `contentUrl`.
+  - On failure, the status becomes `PROCESSING_FAILED` and the original keeps working.
+  - The frontend hides the "Processing media" and "Processing failed" banners for images. The image is already visible, and a banner on every photo is noise.
+- **Separate queue for images:** same `media.processing` exchange, new routing key `media.processing.image` and queue `media.processing.image.jobs`, with its own consumer.
+  - With `consumer-concurrency=1`, a 5-minute transcode would otherwise delay every image behind it.
+  - Image jobs take seconds, so a dedicated consumer keeps thumbnails fast.
+- **One job per attachment**, keeping `jobId = media-{mediaId}`. A 10-image batch becomes 10 jobs.
+- **Republish once per message, not once per image.**
+  - Each callback still commits its own media row.
+  - After commit (`AfterCommit`), the callback reloads all attachments of the message and republishes only when none is `PROCESSING_PENDING` or `PROCESSING_IN_PROGRESS`. `PROCESSING_FAILED` counts as finished.
+  - No lock is needed. Each check runs after its own commit, so the callback that commits last sees every other row finished and republishes. Two callbacks may both republish; a duplicate is harmless.
+  - Waiting costs nothing for users: the originals are visible from the start, so republishing only swaps them for the smaller copies.
+  - If one job is lost, the batch is never republished and keeps showing the originals. This is acceptable until Phase 13.
+  - Video messages have one attachment, so the rule does not change their behavior.
+
+Steps:
+
+1. **Worker: image pipeline.**
+   - Add `ImageMetadataExtractor` (ffprobe with `-show_frames`: display width and height after rotation, detected MIME, format) and `ImageDerivativeGenerator` (ffmpeg scale + JPEG encode).
+   - Add `util.ImageDerivativeObjectKeys` for `{stem}.thumbnail.jpg` and `{stem}.preview.jpg`.
+   - Add config `media-processing.image-derivative.*`: ffmpeg path, timeout, thumbnail max edge, preview max edge, JPEG quality.
+   - Branch `MediaProcessingJobHandler` on `messageType == IMAGE`:
+     1. load the source
+     2. probe it
+     3. skip unsupported formats
+     4. generate and verify each derivative
+     5. upload
+     6. report the result
+   - Let `METADATA` also apply to `IMAGE` in `isTargetEnabled`.
+   - Turn on `feature-flags.image-processing`.
+   - Tests:
+     - probe mapping
+     - skip rules (small source, unsupported format)
+     - failure → `PROCESSING_FAILED`
+     - both keys on the result
+2. **Worker: contract.**
+   - Add `previewObjectKey` to `MediaProcessingResult`.
+   - Image width and height travel in the existing `videoMetadata` object, with `durationMillis = null`.
+   - TODO: rename `videoMetadata` to `mediaMetadata` in a separate change if more media types reuse it.
+   - Add a second RabbitMQ consumer bound to `media.processing.image.jobs`.
+3. **Backend: enqueue.**
+   - `resolveInitialMediaStatus`: `IMAGE` → `PROCESSING_PENDING`.
+   - `RabbitMediaProcessingService`: publish one job per image attachment with targets `METADATA`, `THUMBNAIL`, `PREVIEW` on routing key `media.processing.image`.
+   - Declare the new queue and binding.
+   - When integration is disabled, images must not stay `PROCESSING_PENDING` forever. Keep them `MEDIA_READY` in that case, since the frontend still shows the original either way.
+4. **Backend: callback.**
+   - Add `previewObjectKey` to `MediaProcessingResultRequest`.
+   - In `MediaProcessingResultService`, add an image branch for `MEDIA_READY`:
+     - verify each derived key exists
+     - set `thumbnailObjectKey`, `previewObjectKey`, `width`, `height` and `detectedMimeType`
+     - set `MEDIA_READY`
+     - do not touch `objectKey` or `sizeBytes`, and do not set `replacedOriginalObjectKey`
+   - The video branch keeps requiring `transcodedObjectKey`.
+   - Move `publishUpdatedMessage` behind the "all attachments finished" check described above.
+   - Tests (unit + IT):
+     - a two-image batch republishes only after the second callback
+     - image ready with both keys
+     - ready with no derivatives (unsupported format)
+     - a duplicate callback is ignored
+     - a missing derived object is rejected
+5. **Frontend.**
+   - `ImageGallery`: use `thumbnailUrl` for tiles in multi-image grids and `previewUrl` for a single image, falling back to `contentUrl`.
+   - The lightbox keeps `contentUrl`, the full original.
+   - Use `width`/`height` to reserve the tile's aspect ratio so the layout does not jump when the image loads.
+   - `getProcessingIndicator`: return `null` for `IMAGE`.
+   - Tests in `mediaUtils.test.ts` and the gallery component.
+6. **Docs.** Update `docs/features/` for media messages and `chat-app-backend` env notes.
+
+Out of scope for 12a:
+
+- Backfill for existing images. They keep working through the `contentUrl` fallback.
+- WebP/AVIF output, and GIF/HEIC derivatives.
+- SVG and other unsupported uploads: see "SVG uploads" under Known gaps.
+- Deleting storage objects when a message is deleted: see "Media objects are never deleted" under Known gaps.
+
+Exit criteria:
+
+- Sending a JPEG, PNG or WebP photo larger than 1280 px produces both derivatives in object storage.
+- The message republishes with `thumbnailUrl`, `previewUrl`, `width` and `height`.
+- The chat loads the derivatives, not the original. The lightbox and download still open the original.
+- GIF, HEIC and other unsupported formats reach `MEDIA_READY` and display as before.
+- A long video transcode does not delay image jobs.
 
 ### Phase 13 - Durable `MediaProcessingJob` table (low priority)
 
@@ -769,6 +888,34 @@ Recommended path:
   - a reason to adopt Quartz or JobRunr for transcode dispatch
   - a change to client-visible media status, which remains on `MessageMedia`
 - Until this phase exists, `PROCESSING_PENDING` on `MessageMedia` plus the queue payload is enough for the first pipeline.
+
+## Known gaps
+
+To handle later. They are listed here so they are not lost.
+
+### Media objects are never deleted
+
+- Deleting a message (`MessageModerationService.deleteMessage`) is a soft delete: it sets `deletedAt` and removes nothing from object storage.
+- This applies to the original upload and to every derived object: video poster, canonical MP4, 480p rendition, and the Phase 12a image thumbnail and preview.
+- The only deletion today is the replaced video original after transcode (Phase 7).
+- Related: `DEBT-024` in `DEBT.md` (`chat.media.retention-days` is advertised but never enforced).
+- Suggested fix, when this is picked up:
+  - add one per-attachment helper that lists every object key on a `MessageMedia` row
+  - delete those keys after commit, both when a message is deleted (if the product wants that) and when retention expires
+  - reuse the idempotent delete and the retry pattern of `replaced_original_object_key`
+  - add a reconciliation sweep that finds objects with no row
+
+### SVG uploads
+
+- The upload path accepts any `image/*` type, including `image/svg+xml`. An SVG can contain `<script>`.
+- Current exposure is limited:
+  - a script in an SVG shown through `<img>` never runs, and that is how the chat shows images
+  - a script runs only when someone opens the SVG URL directly (lightbox "open in new tab", download link)
+  - even then it runs on the storage origin, because `contentUrl` is a presigned MinIO/S3 URL, not our app's origin, so it cannot read the app's session cookie or call our API as the user
+- Fix the gap anyway; the exposure grows if storage is ever served from our own domain or through a proxy. Options, simplest first:
+  1. **Recommended: do not accept SVG as an image.** Use a server-side allowlist (JPEG, PNG, WebP, GIF, HEIC) checked against the detected type, the same rule the video path uses (MP4, MOV, WebM). An SVG can still be sent as a `FILE` message.
+  2. If SVG must stay: store it with `Content-Disposition: attachment` and `Content-Security-Policy: sandbox` response headers, so the browser downloads it instead of running it.
+  3. If SVG must render inline: sanitize it server-side (for example with an allowlist sanitizer that strips scripts, event handlers and external references), or rasterize it to PNG in the worker and never serve the raw file.
 
 ## Future Higher-Scale Path
 
