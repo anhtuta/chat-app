@@ -39,7 +39,7 @@ flowchart LR
 | Redis | HTTP sessions (Spring Session) and per-user counts of open sidebar subscriptions | |
 | RabbitMQ | Passes realtime events between instances; queues video-processing jobs | |
 | Object storage | Media bytes. S3 API behind `ObjectStorageProvider` | RustFS locally, Cloudflare R2 chosen for production |
-| Media worker (`media-processing/`) | Transcodes videos, makes posters, reports back to the backend | Micronaut 5, ffmpeg |
+| Media worker (`media-processing/`) | Transcodes videos, makes posters and photo thumbnails/previews, reports back to the backend | Micronaut 5, ffmpeg |
 
 ## Why instances can be added freely
 

@@ -1,6 +1,6 @@
 # Media Processing Service
 
-> Status: in progress (phases 1–9 done; 10–13 open)
+> Status: in progress (phases 1–9 and 12a done; 10, 11, 12b and 13 open)
 
 ## Intro
 
@@ -425,6 +425,8 @@ Payload fields:
 - `completedTargets`
 - `pendingTargets`
 - `originalObjectKey`
+- `thumbnailObjectKey` (video poster or image thumbnail)
+- `previewObjectKey` (image preview)
 - `transcodedObjectKey`
 - `canonicalObjectSize`
 - `reusedOriginalObject`
@@ -756,7 +758,7 @@ Recommended path:
 - Reuse the same persistence/event patterns established for video.
 - Order: image thumbnails and previews (12a) first; image OCR (12b) waits for media search.
 
-#### Phase 12a - Image thumbnails and previews (plan)
+#### Phase 12a - Image thumbnails and previews - **Done**
 
 Current state:
 
@@ -800,11 +802,11 @@ Decisions:
 - **One job per attachment**, keeping `jobId = media-{mediaId}`. A 10-image batch becomes 10 jobs.
 - **Republish once per message, not once per image.**
   - Each callback still commits its own media row.
-  - After commit (`AfterCommit`), the callback reloads all attachments of the message and republishes only when none is `PROCESSING_PENDING` or `PROCESSING_IN_PROGRESS`. `PROCESSING_FAILED` counts as finished.
+  - After commit (`AfterCommit`), the callback reloads all attachments of the message and republishes only when none of the *other* attachments is `PROCESSING_PENDING` or `PROCESSING_IN_PROGRESS`. `PROCESSING_FAILED` counts as finished.
   - No lock is needed. Each check runs after its own commit, so the callback that commits last sees every other row finished and republishes. Two callbacks may both republish; a duplicate is harmless.
   - Waiting costs nothing for users: the originals are visible from the start, so republishing only swaps them for the smaller copies.
   - If one job is lost, the batch is never republished and keeps showing the originals. This is acceptable until Phase 13.
-  - Video messages have one attachment, so the rule does not change their behavior.
+  - Video messages have one attachment and the check skips the callback's own row, so every video callback still republishes, including `PROCESSING_IN_PROGRESS` ones.
 
 Steps:
 
@@ -873,6 +875,33 @@ Exit criteria:
 - The chat loads the derivatives, not the original. The lightbox and download still open the original.
 - GIF, HEIC and other unsupported formats reach `MEDIA_READY` and display as before.
 - A long video transcode does not delay image jobs.
+
+What changed:
+
+- `media-processing`:
+  - `FfprobeImageMetadataExtractor` probes the first frame with `-show_frames` and swaps width and height for a ±90/270° display matrix.
+  - `FfmpegImageDerivativeGenerator` scales the image, overlays it on a white canvas of the same size, and writes a JPEG. It returns empty, without running ffmpeg, when the source already fits.
+  - `ImageDerivativeProcessor` runs probe → resize → upload for `THUMBNAIL` and `PREVIEW`. The handler gets this one dependency instead of three. Unreadable files and codecs other than `mjpeg`, `png` and `webp` return no derivatives and still reach `MEDIA_READY`.
+  - `MediaProcessingJobHandler` branches on `IMAGE`, implements `METADATA`/`THUMBNAIL`/`PREVIEW` for images, and maps `ImageProcessingException` (`IMAGE_DERIVATIVE_FAILED`, `IMAGE_DERIVATIVE_UPLOAD_FAILED`) to `PROCESSING_FAILED`.
+  - `MediaProcessingResult` has `previewObjectKey`. This landed with step 1, not step 2, because the pipeline needed it.
+  - `MediaProcessingJobConsumer.receiveImage` listens on `media-processing.worker.image-queue` (`media.processing.image.jobs`).
+  - Config: `media-processing.image-derivative.*` (ffprobe/ffmpeg path, timeout 30 s, thumbnail 320, preview 1280, JPEG quality 3); `feature-flags.image-processing=true`.
+  - The local trigger accepts `"messageType": "IMAGE"`, which defaults to `image/jpeg` and the three image targets.
+  - `FfmpegImageDerivativeGeneratorTest` runs real ffmpeg on a JPEG with an injected `Orientation=6` tag, and skips when ffmpeg is not on `PATH`.
+- `chat-app-backend`:
+  - `chat.media.processing.image-queue` / `image-routing-key` (`MEDIA_PROCESSING_IMAGE_QUEUE`, `MEDIA_PROCESSING_IMAGE_ROUTING_KEY`), declared and bound in `RabbitMQConfig`.
+  - `MediaUploadSessionService` starts images as `PROCESSING_PENDING` when processing is enabled (`MEDIA_READY` otherwise) and enqueues image messages after commit. `RabbitMediaProcessingService` publishes one job per image.
+  - `MediaProcessingResultService` stores `previewObjectKey` (verified to exist), skips `durationMs` for images, and marks images ready without the canonical switch. The batch-aware republish is covered by `MediaProcessingResultServiceIntegrationTest` with real commits.
+- `chat-app-frontend`: `getImageTileUrl`, `getImageAspectRatio`, and no processing banner for images (`getProcessingIndicator`).
+- Rollout:
+  - Deploy the worker first, or together with the backend: the backend declares the image queue, and the worker's image listener needs the queue to exist.
+  - Existing images are not backfilled and keep loading `contentUrl`.
+  - New env lines are in `.env.example` and `.env.local.example`. Copy `MEDIA_PROCESSING_IMAGE_QUEUE` and `MEDIA_PROCESSING_IMAGE_ROUTING_KEY` into your `.env` / `.env.local` only if you override the defaults.
+- Manual test without `chat-app-backend`:
+  - Put a large JPEG in the bucket.
+  - Run the worker with `media-processing.local-trigger.enabled=true`.
+  - `POST http://localhost:9020/local/media-processing/jobs` with `{"objectKey":"path/to/photo.jpg","messageType":"IMAGE"}`.
+  - Expect `{stem}.thumbnail.jpg` and `{stem}.preview.jpg` next to the original.
 
 ### Phase 13 - Durable `MediaProcessingJob` table (low priority)
 
