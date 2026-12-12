@@ -4,8 +4,8 @@
 
 MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 FRONTEND_ROOT := $(abspath $(MAKEFILE_DIR))
-NPM := cd $(FRONTEND_ROOT) &&
-TEST_ONCE := $(NPM) CI=true npm test -- --watchAll=false
+IN_FRONTEND := cd $(FRONTEND_ROOT) &&
+TEST_ONCE := $(IN_FRONTEND) CI=true pnpm test --watchAll=false
 
 help:
 	@echo "Frontend Test Commands"
@@ -33,7 +33,7 @@ test.all:
 
 test.watch:
 	@echo "🚀 Running frontend tests in watch mode (press a for all, q to quit)..."
-	@$(NPM) npm test
+	@$(IN_FRONTEND) pnpm test
 
 test.components:
 	@echo "🚀 Running component tests..."

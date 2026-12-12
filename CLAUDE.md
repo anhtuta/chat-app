@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Monorepo with independent build units (no root build):
 
 - `chat-app-backend/` — Spring Boot 3.5 / Java 25 chat server (REST + STOMP-over-WebSocket). Package `com.hello.chatapp`; seed data runners in `com.hello.seed` (run `UserSeeder` → `GroupSeeder` → `MessageSeeder`).
-- `chat-app-frontend/` — React 19 + TypeScript (Create React App, MUI). Dev server proxies to `http://localhost:9010`; `npm run build:spring` copies the build into `chat-app-backend/src/main/resources/static/` (so changes there are often generated, not hand-written).
+- `chat-app-frontend/` — React 19 + TypeScript (Create React App, MUI). Dev server proxies to `http://localhost:9010`; `pnpm run build:spring` copies the build into `chat-app-backend/src/main/resources/static/` (so changes there are often generated, not hand-written).
 - `media-processing/` — Micronaut 5 worker that consumes video-processing jobs from RabbitMQ, runs ffmpeg/ffprobe, writes renditions/posters to object storage, and calls back the backend (`InternalMediaProcessingController`, shared `MEDIA_PROCESSING_CALLBACK_TOKEN`).
 - `bot-simulator/` — Spring Boot load generator (virtual-thread STOMP bots). Requires seeded users/groups.
 - `e2e/` — Playwright tests (pnpm, Node ≥ 24). `gatling/` — performance tests.
@@ -34,7 +34,7 @@ make test.e2e            # Playwright against a running app on :9010
 
 Multiple instances locally: `mvn clean package`, then `java -jar target/chat-app-0.0.1-SNAPSHOT.jar --server.port=9011 --spring.application.instance-id=instance-2`.
 
-Frontend (from `chat-app-frontend/`): `npm start` (:3000), `make test` (all, once), `make test.file FILE=joinLinks` (single), `make test.components`, `make test.utils`.
+Frontend (from `chat-app-frontend/`): `pnpm install`, `pnpm start` (:3000), `make test` (all, once), `make test.file FILE=joinLinks` (single), `make test.components`, `make test.utils`.
 
 Media processing (from `media-processing/`): `make run` (`./mvnw mn:run`), `make test`.
 

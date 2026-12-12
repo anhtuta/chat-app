@@ -1,4 +1,4 @@
-> Status: in progress (TypeScript phases 1–7 done; strictness, pnpm, Vite and Vitest phases 8–12 open)
+> Status: in progress (phases 1–7 and 9 done; strictness, Vite, Vitest and cleanup phases 8, 10–12 open)
 
 ## Current Problem
 
@@ -239,43 +239,23 @@ Notes:
 
 - Fixed: `ChatMessageComposer.tsx` also failed, even without `strict`, because it passed `InputProps` to `TextField`. MUI 9 ignores that prop, so the send icon it added inside the message box was never shown. The block was deleted because the Send button beside the box does the same thing.
 
-### Phase 9: Adopt and enforce pnpm in `chat-app-frontend`
+### Phase 9: Adopt and enforce pnpm in `chat-app-frontend` — **Done**
 
-- Status: Planned
-- Goal: standardize on the same package manager already used by `e2e/`, and block accidental `npm` / `yarn` installs in this package.
-- Scope:
-  - Add `packageManager` to `chat-app-frontend/package.json` (align version with `e2e/package.json`).
-  - Replace `package-lock.json` with `pnpm-lock.yaml`.
-  - Generate the lockfile with `pnpm import` before deleting `package-lock.json`, so resolved versions do not change.
-  - Add `http-proxy-middleware` as a temporary dev dependency, using the version in the current lockfile. Phase 10 removes it.
-  - Block other package managers with `devEngines`:
-    - `"devEngines": { "packageManager": { "name": "pnpm", "onFail": "error" } }`
-    - `packageManager` only pins the pnpm version; it does not stop `npm install`
-  - Keep `chat-app-frontend/` as a **standalone package**. Do **not** add `pnpm-workspace.yaml` at repo root.
-  - Replace **all** `npm` usage in frontend tooling/docs with `pnpm`:
-    - `chat-app-frontend/Makefile` (`pnpm test`, `pnpm run …`)
-    - the nested `npm run copy-to-spring` in the `build:spring` script
-    - `chat-app-backend/Makefile` targets `start.all`, `build.fe`, `run.fe`, `test.fe`
-    - `e2e/playwright.config.ts` `webServer.command` (`npm start` -> `pnpm start`)
-    - `CLAUDE.md`, `docs/architecture.md`, `34_FRONTEND_COMPONENT_TESTING.md`
-    - `chat-app-backend/README.md`, `chat-app-frontend/README.md`, `REACT_APP_GUIDE.md`, embedding docs as needed
-  - Delete `chat-app-frontend/copy-to-spring.sh`. It is unused and copies to the wrong folder; the `copy-to-spring` package script does the real work.
-  - `react-scripts` may still exist **temporarily** in this phase only until Phase 10/11 land; it is not a long-term dependency.
-- Out of scope:
-  - Vite migration (Phase 10)
-  - removing `react-scripts` (Phases 10–11)
-  - repo-root workspace
-- Verification:
-  - `pnpm install`
-  - `npm install` in `chat-app-frontend/` fails with `EBADDEVENGINES`
-  - `pnpm start` still works, including API and WebSocket proxying, until Phase 10 replaces it with `pnpm dev`
-  - `pnpm run build:spring` still works until Phase 10 switches the build script
-  - `make test` in `chat-app-frontend` uses `pnpm`
+- Status: Implemented
+- What changed:
+  - `package.json` pins `pnpm@10.12.1` (same as `e2e/`) and blocks other package managers through `devEngines`. `packageManager` alone does not stop `npm install`.
+  - `pnpm-lock.yaml` replaces `package-lock.json`. It was generated with `pnpm import`, so resolved versions did not change.
+  - Added `http-proxy-middleware` as a temporary dev dependency for `src/setupProxy.js`: npm hoisted it, pnpm does not.
+  - Makefiles, `e2e/playwright.config.ts`, `CLAUDE.md` and the docs use `pnpm`.
+  - Deleted the unused `copy-to-spring.sh`, which copied to the wrong folder.
+  - Rewrote the frontend README, which was still the CRA template.
+- `chat-app-frontend/` stays a **standalone package**, with no repo-root `pnpm-workspace.yaml`.
+- Migration: delete the npm `node_modules/` once before the first `pnpm install`. `pnpm install` over it left npm folders behind, and the build failed with `Plugin "react" was conflicted`.
+- Verification: `pnpm install`, `pnpm run build`, `make test` (85 tests) and E2E against `pnpm start` (10 tests) pass. `npm install` fails with `EBADDEVENGINES`.
 
 Notes:
 
-- Prefer a dedicated PR that only changes lockfiles, enforcement, scripts, Makefiles, and docs references.
-- If MUI/Emotion peer resolution needs help under pnpm, add the smallest necessary `.npmrc` change and document why.
+- TODO: `chat-app-backend/README.md` still shows `npm install` and `npm run build:spring`.
 - `only-allow` in a `preinstall` script also blocked npm, but only after npm had written `node_modules`, so `devEngines` is preferred.
 
 ### Phase 10: Replace CRA dev/build with Vite

@@ -2,6 +2,13 @@
   "name": "chat-app-frontend",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "onFail": "error"
+    }
+  },
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
@@ -22,7 +29,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "build:spring": "react-scripts build && npm run copy-to-spring",
+    "build:spring": "react-scripts build && pnpm run copy-to-spring",
     "copy-to-spring": "cp -r build/* ../chat-app-backend/src/main/resources/static/",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
@@ -52,6 +59,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/sockjs-client": "^1.5.4",
+    "http-proxy-middleware": "^2.0.9",
     "typescript": "^4.9.5"
   }
 }

@@ -74,7 +74,7 @@ start: start.all
 start.all: check.env
 	@echo "🚀 Starting Chat App with Docker..."
 	@echo "🔨 Building frontend..."
-	@cd ../chat-app-frontend && npm run build:spring && cd ../chat-app-backend
+	@cd ../chat-app-frontend && pnpm run build:spring && cd ../chat-app-backend
 	@echo "🔨 Building and starting services..."
 	docker-compose --profile multi-instance up -d --build
 	@echo "✅ Services started!"
@@ -106,7 +106,7 @@ upbd.instance-2: check.env
 # Build FE and copy to BE static resources
 build.fe:
 	@echo "🔨 Building frontend and copying to Spring Boot..."
-	@cd ../chat-app-frontend && npm run build:spring && cd ../chat-app-backend
+	@cd ../chat-app-frontend && pnpm run build:spring && cd ../chat-app-backend
 	@echo "✅ Frontend built and copied to src/main/resources/static/"
 
 # Build FE, copy to BE static resources, and run BE
@@ -134,7 +134,7 @@ test.be.it:
 
 test.fe:
 	@echo "🚀 Running frontend tests..."
-	@cd ../chat-app-frontend && npm test
+	@cd ../chat-app-frontend && pnpm test
 
 # Used by Cursor "Debug Backend (make run.be)" launch config.
 # Ensures .env.local exists and compiles with the same env vars as make run.be.
@@ -146,7 +146,7 @@ debug.prepare: check.env.local
 run.fe:
 	@echo "🚀 Running React dev server (Terminal 2)..."
 	@echo "📝 API proxy configured to http://localhost:9010"
-	@cd ../chat-app-frontend && npm start
+	@cd ../chat-app-frontend && pnpm start
 
 run.bot:
 	@echo "🚀 Running Bot simulator..."

@@ -33,7 +33,7 @@ flowchart LR
 
 | Component | Role | Stack |
 |-----------|------|-------|
-| Frontend (`chat-app-frontend/`) | Single-page app. `npm run build:spring` copies the build into the backend's `static/` folder, and the backend serves it | React 19, TypeScript, MUI |
+| Frontend (`chat-app-frontend/`) | Single-page app. `pnpm run build:spring` copies the build into the backend's `static/` folder, and the backend serves it | React 19, TypeScript, MUI |
 | Backend (`chat-app-backend/`) | REST API, STOMP over WebSocket, business rules | Spring Boot 3.5, Java 25 |
 | PostgreSQL | Source of truth: users, groups, members, messages, media metadata | Flyway migrations, JPA |
 | Redis | HTTP sessions (Spring Session) and per-user counts of open sidebar subscriptions | |
@@ -73,7 +73,7 @@ The concurrency fixes are listed in [race_condition_issues.md](./records/race_co
 
 | Setup | How | Notes |
 |-------|-----|-------|
-| Local, one instance | `make upd` (infrastructure in Docker), then `make run.be` from `chat-app-backend/` | Backend on `:9010`; frontend dev server on `:3000` (`npm start`) proxies to it |
+| Local, one instance | `make upd` (infrastructure in Docker), then `make run.be` from `chat-app-backend/` | Backend on `:9010`; frontend dev server on `:3000` (`pnpm start`) proxies to it |
 | Local, three instances | `make start` (Docker profile `multi-instance`) | Instances on `:9010`, `:9011`, `:9012`. No load balancer: each port is a separate entry point |
 | Media worker | `make run` from `media-processing/` | Needs `MEDIA_PROCESSING_ENABLED=true` on the backend, otherwise videos stay "processing" |
 | Monitoring | Prometheus `:9090`, Grafana `:3010` in the same Compose file | See [04](./records/tasks/04_MONITORING.md) |

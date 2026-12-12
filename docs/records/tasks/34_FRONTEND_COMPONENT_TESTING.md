@@ -76,13 +76,13 @@ make test.watch        # interactive watch mode (press a for all)
 make test.file FILE=ImagePreview
 ```
 
-Equivalent npm command for a one-shot full run:
+Equivalent pnpm command for a one-shot full run:
 
 ```bash
-CI=true npm test -- --watchAll=false
+CI=true pnpm test --watchAll=false
 ```
 
-Note: bare `npm run test` starts watch mode and may only run tests related to recently changed files. Prefer `make test` before commits.
+Note: bare `pnpm test` starts watch mode and may only run tests related to recently changed files. Prefer `make test` before commits.
 
 ## Backlog (add tests incrementally)
 
