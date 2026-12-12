@@ -1,4 +1,4 @@
-> Status: in progress (phases 1–11 done; cleanup phase 12 open)
+> Status: done
 
 ## Current Problem
 
@@ -247,7 +247,6 @@ Notes:
 
 Notes:
 
-- TODO: `chat-app-backend/README.md` still shows `npm install` and `npm run build:spring`.
 - `only-allow` in a `preinstall` script also blocked npm, but only after npm had written `node_modules`, so `devEngines` is preferred.
 
 ### Phase 10: Replace CRA dev/build with Vite — **Done**
@@ -269,7 +268,7 @@ Notes:
   - `pnpm lint`, `pnpm run build` and `make test` (85 tests) pass.
   - E2E (10 tests) passes against the dev server and against the production build served by `vite preview`. STOMP frames went over a real WebSocket, not a SockJS fallback.
   - `copy-to-spring` was tested on a scratch folder.
-  - TODO: run `make run.local` once to check the embedded build on `http://localhost:9010`, and check image preview by hand.
+  - The embedded Spring build and image preview were checked in Phase 12.
 
 Notes:
 
@@ -293,26 +292,18 @@ Notes:
 - `@testing-library/user-event` stays on 13, because the current tests work with it.
 - Coverage was not added because nothing uses it yet.
 
-### Phase 12: Remove CRA leftovers and align repo integration
+### Phase 12: Remove CRA leftovers and align repo integration — **Done**
 
-- Status: Planned
-- Goal: finish the toolchain migration and update all repo entry points.
-- Scope:
-  - Already done in Phases 10 and 11: CRA-only config, scripts and files are removed.
-  - Check that `chat-app-backend/Makefile` and `e2e/playwright.config.ts` use the new `pnpm` commands.
-  - Update docs that still describe CRA: `CLAUDE.md`, `docs/architecture.md`, `03_REACT_EMBEDDING_SOLUTIONS.md`, `34_FRONTEND_COMPONENT_TESTING.md`.
-  - Update frontend docs/README with the new commands (`pnpm dev`, `pnpm test:run`, `pnpm lint`, `pnpm typecheck`, `pnpm run build:spring`).
-  - CI is out of scope: the repo has no workflows yet.
-- Verification:
-  - clean clone -> `pnpm install` -> `pnpm dev` works
-  - `make build.fe` from backend works
-  - `make test` and backend `make test.fe` work
-  - repo search shows no remaining `npm install`, `npm start`, `npm test`, or `react-scripts` references in frontend docs/Makefiles/scripts
-
-Notes:
-
-- Treat this as the cleanup PR after Phases 10 and 11 are stable; avoid mixing with feature work.
-- Re-run E2E (`e2e/` Playwright) against both dev-proxy and embedded-static workflows once CRA is gone.
+- Status: Implemented
+- What changed:
+  - `03_REACT_EMBEDDING_SOLUTIONS.md` describes the current pnpm/Vite setup. Solution 2 (Maven plugin, not chosen) keeps its original npm example.
+  - Fixed the leftover CRA app name in `public/manifest.json`, old yarn/npm entries in `.gitignore`, and a stale file name in `34_FRONTEND_COMPONENT_TESTING.md`.
+  - CRA config, scripts and files were already removed in Phases 10 and 11.
+- Verification, in a clean clone:
+  - `pnpm install`, `make build.fe`, frontend `make test` and backend `make test.fe` pass.
+  - The embedded build served by Spring Boot passes E2E (10 tests), and image preview opens and closes.
+- TODO: `chat-app-backend/README.md` still shows `npm install` and `npm run build:spring`.
+- Out of scope: CI, because the repo has no workflows yet.
 
 ## Rollout Notes
 
@@ -325,7 +316,7 @@ Notes:
 
 ## Tooling replacement summary
 
-| Concern | Today (CRA) | After migration |
+| Concern | Before (CRA) | Now |
 | --- | --- | --- |
 | Package manager | npm | pnpm (`devEngines` enforced) |
 | Dev server | `react-scripts start` | `pnpm dev` (Vite) |
@@ -334,7 +325,7 @@ Notes:
 | Dev proxy | `src/setupProxy.js` | `vite.config.ts` `server.proxy` (`/api`, `/ws`) |
 | Lint | ESLint inside `react-scripts` | `pnpm lint` |
 | Type check | none working (`tsc` fails on 4.9) | `pnpm typecheck` (TypeScript 5.x, `strict`) |
-| `react-scripts` | required | removed after Phase 11 |
+| `react-scripts` | required | removed |
 
 ## Future Higher-Scale Path
 

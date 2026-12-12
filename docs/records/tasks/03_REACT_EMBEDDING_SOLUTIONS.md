@@ -4,6 +4,16 @@
 
 This document outlines different approaches to integrate a React.js application with your Spring Boot chat application.
 
+## How it works today
+
+We use Solution 1. Since [14_FRONTEND_TYPESCRIPT_MIGRATION.md](14_FRONTEND_TYPESCRIPT_MIGRATION.md) the frontend uses pnpm and Vite instead of npm and Create React App:
+
+- `pnpm run build:spring` (or `make build.fe` from `chat-app-backend/`) builds into `chat-app-frontend/build/`, deletes the old bundles in the backend's `src/main/resources/static/`, and copies the new build there. Bundles are under `static/assets/`.
+- `pnpm dev` runs the dev server on `http://localhost:3000` and proxies `/api` and `/ws` to the backend. See `chat-app-frontend/vite.config.mts`.
+- `WebMvcConfig` forwards the SPA routes to `index.html`, and `SecurityConfig` allows the static files.
+
+Solution 2 was not chosen. Its example still uses npm and would need pnpm to work with this repo.
+
 ## Overview
 
 There are several ways to embed a React.js app into Spring Boot, each with different trade-offs:
@@ -34,23 +44,23 @@ Build the React app separately and copy the production build files into Spring B
 
 ### Implementation Steps
 
-#### Step 1: Create React App (outside Spring Boot project)
+#### Step 1: Create the React app (outside Spring Boot project)
 
 ```bash
 # In a separate directory or as a sibling to chat-app
-npx create-react-app chat-app-frontend
+pnpm create vite chat-app-frontend --template react-ts
 cd chat-app-frontend
 ```
 
 #### Step 2: Configure React Build Output
 
-In your React app's `package.json`, ensure the build script outputs to a predictable location:
+In your React app's `package.json`, ensure the build script outputs to a predictable location (`build.outDir` is set to `build` in the Vite config):
 
 ```json
 {
   "scripts": {
-    "build": "react-scripts build",
-    "build:spring": "react-scripts build && npm run copy-to-spring"
+    "build": "vite build",
+    "build:spring": "vite build && pnpm run copy-to-spring"
   }
 }
 ```
@@ -77,7 +87,7 @@ cp -r $REACT_BUILD_DIR/* $SPRING_STATIC_DIR/
 echo "React build copied to Spring Boot static directory"
 ```
 
-**Option B: Use npm script in React app**
+**Option B: Use a package script in the React app** (chosen)
 
 Add to React app's `package.json`:
 
@@ -139,11 +149,11 @@ public class ReactController {
 ```bash
 # 1. Build React app
 cd chat-app-frontend
-npm run build
+pnpm run build
 
 # 2. Copy to Spring Boot
 cd ../chat-app
-./copy-react-build.sh  # or use npm script
+./copy-react-build.sh  # or use the package script
 
 # 3. Build Spring Boot
 mvn clean package
@@ -294,7 +304,7 @@ Develop React and Spring Boot separately, but deploy as a single artifact.
 
 ```bash
 cd chat-app-frontend
-npm start  # Runs on http://localhost:3000
+pnpm dev  # Runs on http://localhost:3000
 ```
 
 **Spring Boot Development:**
@@ -304,48 +314,21 @@ cd chat-app
 mvn spring-boot:run  # Runs on http://localhost:9010
 ```
 
-**Proxy Configuration in React (package.json):**
-
-```json
-{
-  "proxy": "http://localhost:9010"
-}
-```
+**Proxy Configuration in React:** `server.proxy` in the Vite config, see Solution 4.
 
 #### Production Build
 
 Use Solution 1 or 2 for production builds.
 
-## Solution 4: Webpack Dev Server Proxy (Advanced)
+## Solution 4: Dev Server Proxy
 
 ### Overview
 
-Use webpack dev server in development with proxy to Spring Boot API.
+Use the Vite dev server in development with proxy to Spring Boot API.
 
 ### Implementation
 
-#### React App Configuration (webpack.config.js or vite.config.js)
-
-**For Create React App (eject or use CRACO):**
-
-```javascript
-module.exports = {
-  devServer: {
-    proxy: {
-      "/api": {
-        target: "http://localhost:9010",
-        changeOrigin: true,
-      },
-      "/ws": {
-        target: "ws://localhost:9010",
-        ws: true,
-      },
-    },
-  },
-};
-```
-
-**For Vite:**
+#### React App Configuration (vite.config)
 
 ```javascript
 export default {
@@ -373,8 +356,8 @@ export default {
 
 ### Quick Start with Solution 1
 
-1. Create React app: `npx create-react-app chat-app-frontend`
-2. Build React: `cd chat-app-frontend && npm run build`
+1. Create the React app: `pnpm create vite chat-app-frontend --template react-ts`
+2. Build React: `cd chat-app-frontend && pnpm run build`
 3. Copy build: `cp -r build/* ../chat-app/src/main/resources/static/`
 4. Update Spring Boot security config (see Solution 1, Step 4)
 5. Add React Router controller (see Solution 1, Step 5)
@@ -399,7 +382,7 @@ Create an environment configuration for your React app:
 
 ```javascript
 // src/config.js
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:9010";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:9010";
 
 export default API_BASE_URL;
 ```
@@ -411,11 +394,11 @@ Create `.env` files in React app:
 **.env.development:**
 
 ```
-REACT_APP_API_URL=http://localhost:9010
+VITE_API_URL=http://localhost:9010
 ```
 
 **.env.production:**
 
 ```
-REACT_APP_API_URL=
+VITE_API_URL=
 ```

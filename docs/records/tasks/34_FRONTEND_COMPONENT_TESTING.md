@@ -15,7 +15,7 @@ This doc defines when to add component tests and how to run them. Individual com
 | ---------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | **Utils**                    | `src/utils/*.test.ts`          | Always, for pure functions and business rules                                                              |
 | **Components with behavior** | `src/components/**/*.test.tsx` | Keyboard handling, focus trap, open/close lifecycle, form validation, conditional UI driven by props/state |
-| **App smoke test**           | `src/App.test.js`              | One happy-path render for routing/auth shell                                                               |
+| **App smoke test**           | `src/App.test.tsx`             | One happy-path render for routing/auth shell                                                               |
 | **E2E**                      | `e2e/` (Playwright)            | Full login → chat flows; see [09_E2E_PLAYWRIGHT.md](09_E2E_PLAYWRIGHT.md)                                  |
 
 ### Prefer util tests when logic can live in a util
