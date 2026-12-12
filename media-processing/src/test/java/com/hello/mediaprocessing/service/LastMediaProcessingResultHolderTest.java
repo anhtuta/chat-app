@@ -42,6 +42,7 @@ class LastMediaProcessingResultHolderTest {
                 null,
                 null,
                 null,
+                null,
                 false,
                 java.util.List.of());
     }
