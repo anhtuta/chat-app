@@ -75,6 +75,7 @@ class InternalMediaProcessingControllerTest {
                 null,
                 null,
                 null,
+                null,
                 false,
                 java.util.List.of());
     }
