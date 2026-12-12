@@ -660,6 +660,7 @@ Recommended path:
 - Current limitation:
   - MinIO supports original deletion. The repository's S3 provider is still a placeholder and does not implement deletion.
   - RabbitMQ publish is after commit but has no transactional outbox; the low-priority durable job/outbox work remains Phase 13.
+  - A failed publish is logged and skipped so later attachments of the same message are still sent. The failed one stays `PROCESSING_PENDING` and nothing republishes it, which also delays the batch update of its siblings. Only the Phase 13 outbox fixes that.
 
 ### Phase 8 - Frontend video-player dependency contract - **Done**
 

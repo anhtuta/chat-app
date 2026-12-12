@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
@@ -46,7 +47,7 @@ public class RabbitMediaProcessingService implements MediaProcessingService {
 
     /**
      * Publishes one job per video or image attachment. The caller invokes this only after the message transaction
-     * commits.
+     * commits. A failed publish is logged and does not stop the remaining attachments.
      *
      * @param messageId committed media-message identifier
      */
@@ -81,7 +82,19 @@ public class RabbitMediaProcessingService implements MediaProcessingService {
                     media.getObjectKey(),
                     media.getDeclaredMimeType(),
                     image ? IMAGE_TARGETS : VIDEO_TARGETS);
-            rabbitTemplate.convertAndSend(properties.getExchange(), routingKey, job);
+            try {
+                rabbitTemplate.convertAndSend(properties.getExchange(), routingKey, job);
+            } catch (AmqpException e) {
+                // TODO: A job that fails to publish stays PROCESSING_PENDING and nothing republishes it, which also
+                //  holds back the batch update of its siblings. A durable outbox (t-29 Phase 13) is the real fix.
+                logger.error(
+                        "Failed to publish media-processing jobId={} messageId={} mediaId={}",
+                        job.jobId(),
+                        safeMessageId,
+                        media.getId(),
+                        e);
+                continue;
+            }
             logger.info(
                     "Published media-processing jobId={} messageId={} mediaId={} objectKey={}",
                     job.jobId(),

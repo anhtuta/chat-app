@@ -14,8 +14,12 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -96,6 +100,32 @@ class RabbitMediaProcessingServiceTest {
         assertThat(job.messageType()).isEqualTo(MessageType.IMAGE);
         assertThat(job.processingTargets())
                 .containsExactly(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.PREVIEW);
+    }
+
+    /**
+     * Verifies that a failed publish does not stop the remaining images of the batch from being published.
+     */
+    @Test
+    void enqueueProcessing_imageBatch_failedPublishDoesNotStopOtherJobs() {
+        MessageRepository messageRepository = mock(MessageRepository.class);
+        MessageMediaRepository mediaRepository = mock(MessageMediaRepository.class);
+        RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
+        Message message = new Message();
+        message.setId(13L);
+        message.setMessageType(MessageType.IMAGE);
+        when(messageRepository.findById(13L)).thenReturn(Optional.of(message));
+        when(mediaRepository.findByMessageIdOrderByAttachmentOrderAscIdAsc(13L))
+                .thenReturn(List.of(imageMedia(message, 40L), imageMedia(message, 41L)));
+        doThrow(new AmqpException("broker down"))
+                .doNothing()
+                .when(rabbitTemplate)
+                .convertAndSend(anyString(), anyString(), any(MediaProcessingJobMessage.class));
+
+        new RabbitMediaProcessingService(messageRepository, mediaRepository, rabbitTemplate, enabledProperties())
+                .enqueueProcessing(13L);
+
+        verify(rabbitTemplate, times(2))
+                .convertAndSend(anyString(), anyString(), any(MediaProcessingJobMessage.class));
     }
 
     /**
