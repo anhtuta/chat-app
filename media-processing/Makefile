@@ -1,4 +1,4 @@
-.PHONY: help check.env run test
+.PHONY: help check.env run test clean
 
 .DEFAULT_GOAL := help
 
@@ -20,6 +20,7 @@ help:
 	@echo "Available targets:"
 	@echo "  make run         - Run the Micronaut worker with .env variables loaded"
 	@echo "  make test        - Run unit tests"
+	@echo "  make clean       - Delete target/ (fixes stale Micronaut classes after switching branches)"
 	@echo "  make help        - Show this help message"
 	@echo ""
 	@echo "First run copies .env.example to .env if .env is missing."
@@ -32,3 +33,7 @@ run: check.env
 test:
 	@echo "🚀 Running media-processing tests..."
 	./mvnw test
+
+clean:
+	@echo "🧹 Cleaning media-processing build output..."
+	./mvnw clean
