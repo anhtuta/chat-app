@@ -188,6 +188,9 @@ class MediaUploadSessionServiceTest {
                 .containsExactly(MediaStatus.MEDIA_READY);
     }
 
+    /**
+     * A rolled-back image upload must neither publish the message nor enqueue processing.
+     */
     @Test
     void completeUploadSession_imageMessage_doesNotPublishOrEnqueueOnRollback() {
         stubSuccessfulCompletion(MessageType.IMAGE);

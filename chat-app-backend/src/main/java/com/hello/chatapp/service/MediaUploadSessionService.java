@@ -486,6 +486,13 @@ public class MediaUploadSessionService {
         return media;
     }
 
+    /**
+     * Picks the status a new attachment starts with. Videos always wait for processing; images wait only when the
+     * processing worker is enabled, because nothing else would ever finish their job.
+     *
+     * @param messageType type of the message the attachment belongs to
+     * @return {@code PROCESSING_PENDING} when a worker job will follow, {@code MEDIA_READY} otherwise
+     */
     private MediaStatus resolveInitialMediaStatus(MessageType messageType) {
         return switch (messageType) {
             case VIDEO -> MediaStatus.PROCESSING_PENDING;
@@ -511,6 +518,12 @@ public class MediaUploadSessionService {
         }
     }
 
+    /**
+     * Enqueues worker processing for video and image messages once the surrounding transaction commits, so a rolled
+     * back upload never produces a job. Other message types are ignored.
+     *
+     * @param message saved message whose media should be processed
+     */
     private void scheduleAsyncProcessingAfterCommit(Message message) {
         Long messageId = Objects.requireNonNull(message.getId());
         MessageType messageType = message.getMessageType();
