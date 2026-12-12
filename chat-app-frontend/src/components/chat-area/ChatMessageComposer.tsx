@@ -4,7 +4,6 @@ import {
   TextField,
   Button,
   Stack,
-  InputAdornment,
   IconButton,
   Typography,
 } from "@mui/material";
@@ -172,20 +171,6 @@ function ChatMessageComposer({
             size="small"
             multiline
             maxRows={3}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <Button
-                    onClick={handleSend}
-                    disabled={disableSend}
-                    startIcon={<SendIcon />}
-                    title={sendButtonLabel}
-                    aria-label={sendButtonLabel}
-                    sx={{ minWidth: "auto" }}
-                  />
-                </InputAdornment>
-              ),
-            }}
           />
           <Button
             className="chat-send-button"
