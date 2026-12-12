@@ -1,8 +1,10 @@
 package com.hello.chatapp.service;
 
+import com.hello.chatapp.config.MediaProcessingIntegrationProperties;
 import com.hello.chatapp.config.MediaStorageProperties;
 import com.hello.chatapp.constant.ChatScope;
 import com.hello.chatapp.constant.GroupPermission;
+import com.hello.chatapp.constant.MediaStatus;
 import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.constant.UploadSessionStatus;
 import com.hello.chatapp.dto.CompleteMediaAttachmentRequest;
@@ -15,6 +17,7 @@ import com.hello.chatapp.dto.RequestMultipartPartUrlsResponse;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.MediaUpload;
 import com.hello.chatapp.entity.Message;
+import com.hello.chatapp.entity.MessageMedia;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.repository.MediaUploadRepository;
@@ -80,6 +83,9 @@ class MediaUploadSessionServiceTest {
     private MediaProcessingService mediaProcessingService;
 
     @Mock
+    private MediaProcessingIntegrationProperties mediaProcessingProperties;
+
+    @Mock
     private MessageResponseMapper messageResponseMapper;
 
     @Mock
@@ -129,8 +135,11 @@ class MediaUploadSessionServiceTest {
         verify(mediaProcessingService).enqueueProcessing(MESSAGE_ID);
     }
 
+    /**
+     * Verifies that an image message is published and its processing job enqueued only after commit.
+     */
     @Test
-    void completeUploadSession_imageMessage_publishesReadyOriginalWithoutProcessingJob() {
+    void completeUploadSession_imageMessage_enqueuesProcessingAfterCommit() {
         MessageResponse response = stubSuccessfulCompletion(MessageType.IMAGE);
 
         mediaUploadSessionService.completeUploadSession(
@@ -138,13 +147,50 @@ class MediaUploadSessionServiceTest {
                 UPLOAD_SESSION_ID,
                 completionRequest(ATTACHMENT_ID));
 
-        assertThat(TransactionSynchronizationManager.getSynchronizations()).hasSize(1);
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).hasSize(2);
+        verify(mediaProcessingService, never()).enqueueProcessing(anyLong());
         triggerAfterCommit();
 
         verify(realtimeMessageDeliveryService).publishToPublic(response);
-        verify(mediaProcessingService, never()).enqueueProcessing(anyLong());
+        verify(mediaProcessingService).enqueueProcessing(MESSAGE_ID);
     }
 
+    /**
+     * Verifies that images wait for the worker when media processing is enabled.
+     */
+    @Test
+    void completeUploadSession_imageMessageWithProcessingEnabled_startsPending() {
+        stubSuccessfulCompletion(MessageType.IMAGE);
+        when(mediaProcessingProperties.isEnabled()).thenReturn(true);
+
+        mediaUploadSessionService.completeUploadSession(
+                user,
+                UPLOAD_SESSION_ID,
+                completionRequest(ATTACHMENT_ID));
+
+        assertThat(savedPublicMedia()).extracting(MessageMedia::getStatus)
+                .containsExactly(MediaStatus.PROCESSING_PENDING);
+    }
+
+    /**
+     * Verifies that images are ready at once when no worker will process them.
+     */
+    @Test
+    void completeUploadSession_imageMessageWithProcessingDisabled_startsReady() {
+        stubSuccessfulCompletion(MessageType.IMAGE);
+
+        mediaUploadSessionService.completeUploadSession(
+                user,
+                UPLOAD_SESSION_ID,
+                completionRequest(ATTACHMENT_ID));
+
+        assertThat(savedPublicMedia()).extracting(MessageMedia::getStatus)
+                .containsExactly(MediaStatus.MEDIA_READY);
+    }
+
+    /**
+     * A rolled-back image upload must neither publish the message nor enqueue processing.
+     */
     @Test
     void completeUploadSession_imageMessage_doesNotPublishOrEnqueueOnRollback() {
         stubSuccessfulCompletion(MessageType.IMAGE);
@@ -154,7 +200,7 @@ class MediaUploadSessionServiceTest {
                 UPLOAD_SESSION_ID,
                 completionRequest(ATTACHMENT_ID));
 
-        assertThat(TransactionSynchronizationManager.getSynchronizations()).hasSize(1);
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).hasSize(2);
         triggerAfterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
 
         verify(realtimeMessageDeliveryService, never()).publishToPublic(any());
@@ -468,6 +514,18 @@ class MediaUploadSessionServiceTest {
         verify(objectStorageProvider).objectExists(upload.getObjectKey());
         verify(messageService).savePublicMediaMessage(eq(user), eq(MessageType.VIDEO), anyList());
         assertThat(upload.getStatus()).isEqualTo(UploadSessionStatus.UPLOAD_SESSION_COMPLETED);
+    }
+
+    /**
+     * Captures the media rows passed to the public media-message save.
+     *
+     * @return saved media rows
+     */
+    @SuppressWarnings("unchecked")
+    private List<MessageMedia> savedPublicMedia() {
+        ArgumentCaptor<List<MessageMedia>> captor = ArgumentCaptor.forClass(List.class);
+        verify(messageService).savePublicMediaMessage(eq(user), eq(MessageType.IMAGE), captor.capture());
+        return captor.getValue();
     }
 
     private MessageResponse stubSuccessfulCompletion(MessageType messageType) {

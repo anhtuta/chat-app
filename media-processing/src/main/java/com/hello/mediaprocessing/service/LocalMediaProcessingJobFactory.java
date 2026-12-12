@@ -18,6 +18,8 @@ public class LocalMediaProcessingJobFactory {
 
     private static final List<ProcessingTarget> DEFAULT_TARGETS =
             List.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.TRANSCODE);
+    private static final List<ProcessingTarget> DEFAULT_IMAGE_TARGETS =
+            List.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.PREVIEW);
 
     private final MediaProcessingLocalTriggerProperties localTriggerProperties;
     private final MediaProcessingStorageProperties storageProperties;
@@ -32,7 +34,7 @@ public class LocalMediaProcessingJobFactory {
     /**
      * Converts a local trigger request into the same job shape the RabbitMQ consumer would deliver.
      *
-     * @param request HTTP body describing an existing object-storage video
+     * @param request HTTP body describing an existing object-storage video or image
      * @return job payload for {@link MediaProcessingJobHandler}
      */
     public MediaProcessingJobMessage toJob(LocalMediaProcessingTriggerRequest request) {
@@ -40,13 +42,14 @@ public class LocalMediaProcessingJobFactory {
         if (bucket == null) {
             bucket = localTriggerProperties.getDefaultBucket();
         }
+        boolean image = request.messageType() == MediaProcessingMessageType.IMAGE;
         String mimeType = blankToNull(request.requestedMimeType());
         if (mimeType == null) {
-            mimeType = "video/mp4";
+            mimeType = image ? "image/jpeg" : "video/mp4";
         }
         List<ProcessingTarget> targets = request.processingTargets();
         if (targets == null || targets.isEmpty()) {
-            targets = DEFAULT_TARGETS;
+            targets = image ? DEFAULT_IMAGE_TARGETS : DEFAULT_TARGETS;
         }
         String jobId = blankToNull(request.jobId());
         if (jobId == null) {
@@ -58,7 +61,7 @@ public class LocalMediaProcessingJobFactory {
                 jobId,
                 messageId,
                 mediaId,
-                MediaProcessingMessageType.VIDEO,
+                image ? MediaProcessingMessageType.IMAGE : MediaProcessingMessageType.VIDEO,
                 storageProperties.getProvider(),
                 bucket,
                 request.objectKey(),

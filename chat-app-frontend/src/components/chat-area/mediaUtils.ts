@@ -202,12 +202,42 @@ export function getAttachmentDisplayUrl(
   return attachment.contentUrl || null;
 }
 
+/**
+ * URL for an image tile in a chat bubble: the small thumbnail in a multi-image grid, the preview for a single
+ * image, and the original when the worker skipped that derivative (small image, unsupported format, not processed).
+ */
+export function getImageTileUrl(attachment: ChatAttachment | null | undefined, inGrid: boolean): string | null {
+  if (!attachment) {
+    return null;
+  }
+  if (attachment.localPreviewUrl) {
+    return attachment.localPreviewUrl;
+  }
+  const derivedUrl = inGrid ? attachment.thumbnailUrl : attachment.previewUrl;
+  return derivedUrl || attachment.contentUrl || null;
+}
+
+/**
+ * CSS aspect ratio from the attachment's display size, so a tile keeps its final height while the image loads.
+ */
+export function getImageAspectRatio(attachment: ChatAttachment | null | undefined): string | undefined {
+  const width = attachment?.width;
+  const height = attachment?.height;
+  if (!width || !height || width <= 0 || height <= 0) {
+    return undefined;
+  }
+  return `${width} / ${height}`;
+}
+
+/**
+ * Banner shown while a video is processed. Images get none: the original is visible from the start.
+ */
 export function getProcessingIndicator(message: ChatMessage | null | undefined): ProcessingIndicator | null {
   if (!message || !Array.isArray(message.attachments)) {
     return null;
   }
 
-  if (message.messageType !== MESSAGE_TYPES.IMAGE && message.messageType !== MESSAGE_TYPES.VIDEO) {
+  if (message.messageType !== MESSAGE_TYPES.VIDEO) {
     return null;
   }
 

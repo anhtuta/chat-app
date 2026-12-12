@@ -24,7 +24,7 @@ class LocalMediaProcessingJobFactoryTest {
     @Test
     void toJob_fillsDefaults() {
         MediaProcessingJobMessage job = newFactory().toJob(new LocalMediaProcessingTriggerRequest(
-                "media/7/video/demo.mov", null, null, null, null, null, null));
+                "media/7/video/demo.mov", null, null, null, null, null, null, null));
 
         assertThat(job.objectKey()).isEqualTo("media/7/video/demo.mov");
         assertThat(job.bucket()).isEqualTo("chat-media");
@@ -52,7 +52,8 @@ class LocalMediaProcessingJobFactoryTest {
                 List.of(ProcessingTarget.TRANSCODE),
                 "job-9",
                 11L,
-                22L));
+                22L,
+                null));
 
         assertThat(job.bucket()).isEqualTo("other-bucket");
         assertThat(job.requestedMimeType()).isEqualTo("video/webm");
@@ -60,6 +61,22 @@ class LocalMediaProcessingJobFactoryTest {
         assertThat(job.jobId()).isEqualTo("job-9");
         assertThat(job.messageId()).isEqualTo(11L);
         assertThat(job.mediaId()).isEqualTo(22L);
+    }
+
+    /**
+     * Verifies image defaults: image MIME type and the metadata, thumbnail and preview targets.
+     */
+    @Test
+    void toJob_imageMessageType_usesImageDefaults() {
+        MediaProcessingJobMessage job = newFactory().toJob(new LocalMediaProcessingTriggerRequest(
+                "media/7/image/photo.jpg", null, null, null, null, null, null, MediaProcessingMessageType.IMAGE));
+
+        assertThat(job.messageType()).isEqualTo(MediaProcessingMessageType.IMAGE);
+        assertThat(job.requestedMimeType()).isEqualTo("image/jpeg");
+        assertThat(job.processingTargets()).containsExactly(
+                ProcessingTarget.METADATA,
+                ProcessingTarget.THUMBNAIL,
+                ProcessingTarget.PREVIEW);
     }
 
     /**
@@ -74,7 +91,7 @@ class LocalMediaProcessingJobFactoryTest {
                     new MediaProcessingLocalTriggerProperties(),
                     context.getBean(MediaProcessingStorageProperties.class));
             MediaProcessingJobMessage job = factory.toJob(new LocalMediaProcessingTriggerRequest(
-                    "media/7/video/demo.mov", null, null, null, null, null, null));
+                    "media/7/video/demo.mov", null, null, null, null, null, null, null));
 
             assertThat(job.storageProvider()).isEqualTo(ObjectStorageProviderType.S3);
         }

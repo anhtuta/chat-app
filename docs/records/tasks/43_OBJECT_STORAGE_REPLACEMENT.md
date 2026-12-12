@@ -1090,6 +1090,11 @@ Minimum production baseline even when advanced DR is deferred:
 - TODO: Estimate Cloudflare R2 cost and run the contract tests against it.
 - TODO: Keep the self-hosted fallback documented in case the managed production
   path is rejected later.
+- TODO: After production has moved to R2 and no `MINIO` jobs or rows remain,
+  rename the legacy worker names (`media-processing.storage.minio.*`,
+  `MEDIA_PROCESSING_MINIO_*`, the `MINIO` provider default and its
+  `minioadmin` / `localhost:9100` defaults) to S3 names. They were kept only so
+  existing env files and queued jobs keep working.
 
 Proceed with **RustFS locally** and **Cloudflare R2** for production. Answer
 these items before the production cutover.

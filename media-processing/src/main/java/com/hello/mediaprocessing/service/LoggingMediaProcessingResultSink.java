@@ -34,7 +34,7 @@ public class LoggingMediaProcessingResultSink implements MediaProcessingResultSi
             lastResultHolder.set(result);
         }
         logger.info(
-                "media-processing result jobId={} mediaId={} messageId={} status={} completedTargets={} pendingTargets={} originalObjectKey={} thumbnailObjectKey={} transcodedObjectKey={} canonicalObjectSize={} reusedOriginal={} videoRenditions={} metadata={}",
+                "media-processing result jobId={} mediaId={} messageId={} status={} completedTargets={} pendingTargets={} originalObjectKey={} thumbnailObjectKey={} previewObjectKey={} transcodedObjectKey={} canonicalObjectSize={} reusedOriginal={} videoRenditions={} metadata={}",
                 result.jobId(),
                 result.mediaId(),
                 result.messageId(),
@@ -43,6 +43,7 @@ public class LoggingMediaProcessingResultSink implements MediaProcessingResultSi
                 result.pendingTargets(),
                 result.originalObjectKey(),
                 result.thumbnailObjectKey(),
+                result.previewObjectKey(),
                 result.transcodedObjectKey(),
                 result.canonicalObjectSize(),
                 result.reusedOriginalObject(),

@@ -26,6 +26,15 @@ public class MediaProcessingIntegrationProperties {
     @NotBlank
     private String routingKey = "media.processing.video";
 
+    /**
+     * Separate queue for image jobs, so they never wait behind a long video transcode.
+     */
+    @NotBlank
+    private String imageQueue = "media.processing.image.jobs";
+
+    @NotBlank
+    private String imageRoutingKey = "media.processing.image";
+
     @NotBlank
     private String callbackToken = "change-me-in-production";
 
