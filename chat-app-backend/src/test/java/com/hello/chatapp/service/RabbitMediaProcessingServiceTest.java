@@ -18,12 +18,13 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Covers Phase 7 publication of video-processing jobs to RabbitMQ.
+ * Covers publication of video (Phase 7) and image (Phase 12a) processing jobs to RabbitMQ.
  */
 class RabbitMediaProcessingServiceTest {
 
@@ -65,6 +66,61 @@ class RabbitMediaProcessingServiceTest {
     }
 
     /**
+     * Verifies that each image of a batch gets its own job on the image routing key.
+     */
+    @Test
+    void enqueueProcessing_imageBatch_publishesOneImageJobPerAttachment() {
+        MessageRepository messageRepository = mock(MessageRepository.class);
+        MessageMediaRepository mediaRepository = mock(MessageMediaRepository.class);
+        RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
+        Message message = new Message();
+        message.setId(11L);
+        message.setMessageType(MessageType.IMAGE);
+        when(messageRepository.findById(11L)).thenReturn(Optional.of(message));
+        when(mediaRepository.findByMessageIdOrderByAttachmentOrderAscIdAsc(11L))
+                .thenReturn(List.of(imageMedia(message, 30L), imageMedia(message, 31L)));
+
+        new RabbitMediaProcessingService(messageRepository, mediaRepository, rabbitTemplate, enabledProperties())
+                .enqueueProcessing(11L);
+
+        ArgumentCaptor<MediaProcessingJobMessage> jobCaptor =
+                ArgumentCaptor.forClass(MediaProcessingJobMessage.class);
+        verify(rabbitTemplate, times(2)).convertAndSend(
+                org.mockito.ArgumentMatchers.eq("media.processing"),
+                org.mockito.ArgumentMatchers.eq("media.processing.image"),
+                jobCaptor.capture());
+        assertThat(jobCaptor.getAllValues())
+                .extracting(MediaProcessingJobMessage::jobId)
+                .containsExactly("media-30", "media-31");
+        MediaProcessingJobMessage job = jobCaptor.getAllValues().getFirst();
+        assertThat(job.messageType()).isEqualTo(MessageType.IMAGE);
+        assertThat(job.processingTargets())
+                .containsExactly(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.PREVIEW);
+    }
+
+    /**
+     * Verifies that audio and file messages are not published.
+     */
+    @Test
+    void enqueueProcessing_audio_doesNotPublish() {
+        MessageRepository messageRepository = mock(MessageRepository.class);
+        RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
+        Message message = new Message();
+        message.setId(12L);
+        message.setMessageType(MessageType.AUDIO);
+        when(messageRepository.findById(12L)).thenReturn(Optional.of(message));
+
+        new RabbitMediaProcessingService(
+                messageRepository,
+                mock(MessageMediaRepository.class),
+                rabbitTemplate,
+                enabledProperties())
+                .enqueueProcessing(12L);
+
+        verifyNoInteractions(rabbitTemplate);
+    }
+
+    /**
      * Verifies disabled integration does not load or publish work.
      */
     @Test
@@ -93,6 +149,27 @@ class RabbitMediaProcessingServiceTest {
         MediaProcessingIntegrationProperties properties = new MediaProcessingIntegrationProperties();
         properties.setEnabled(true);
         return properties;
+    }
+
+    /**
+     * Builds a persisted JPEG attachment for publisher tests.
+     *
+     * @param message parent image message
+     * @param id media row id
+     * @return media attachment
+     */
+    private MessageMedia imageMedia(Message message, Long id) {
+        MessageMedia media = new MessageMedia();
+        media.setId(id);
+        media.setMessage(message);
+        media.setStorageProvider(ObjectStorageProviderType.MINIO);
+        media.setBucket("chat-media");
+        media.setObjectKey("media/7/image/photo-" + id + ".jpg");
+        media.setOriginalFilename("photo.jpg");
+        media.setDeclaredMimeType("image/jpeg");
+        media.setSizeBytes(100L);
+        media.setStatus(MediaStatus.PROCESSING_PENDING);
+        return media;
     }
 
     /**

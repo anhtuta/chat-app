@@ -17,7 +17,7 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Publishes post-commit video-processing jobs to the dedicated RabbitMQ work queue.
+ * Publishes post-commit video and image processing jobs to their RabbitMQ work queues.
  */
 @Service
 public class RabbitMediaProcessingService implements MediaProcessingService {
@@ -25,6 +25,8 @@ public class RabbitMediaProcessingService implements MediaProcessingService {
     private static final Logger logger = LoggerFactory.getLogger(RabbitMediaProcessingService.class);
     private static final List<ProcessingTarget> VIDEO_TARGETS =
             List.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.TRANSCODE);
+    private static final List<ProcessingTarget> IMAGE_TARGETS =
+            List.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.PREVIEW);
 
     private final MessageRepository messageRepository;
     private final MessageMediaRepository messageMediaRepository;
@@ -43,7 +45,8 @@ public class RabbitMediaProcessingService implements MediaProcessingService {
     }
 
     /**
-     * Publishes one job per video attachment. The caller invokes this only after the message transaction commits.
+     * Publishes one job per video or image attachment. The caller invokes this only after the message transaction
+     * commits.
      *
      * @param messageId committed media-message identifier
      */
@@ -57,10 +60,13 @@ public class RabbitMediaProcessingService implements MediaProcessingService {
 
         Message message = messageRepository.findById(safeMessageId)
                 .orElseThrow(() -> new NotFoundException("Message with id " + safeMessageId + " not found"));
-        if (message.getMessageType() != MessageType.VIDEO) {
-            logger.debug("Skipping external media processing for non-video messageId={}", safeMessageId);
+        MessageType messageType = message.getMessageType();
+        if (messageType != MessageType.VIDEO && messageType != MessageType.IMAGE) {
+            logger.debug("Skipping external media processing for {} messageId={}", messageType, safeMessageId);
             return;
         }
+        boolean image = messageType == MessageType.IMAGE;
+        String routingKey = image ? properties.getImageRoutingKey() : properties.getRoutingKey();
 
         List<MessageMedia> attachments =
                 messageMediaRepository.findByMessageIdOrderByAttachmentOrderAscIdAsc(safeMessageId);
@@ -69,13 +75,13 @@ public class RabbitMediaProcessingService implements MediaProcessingService {
                     "media-" + media.getId(),
                     safeMessageId,
                     media.getId(),
-                    MessageType.VIDEO,
+                    messageType,
                     media.getStorageProvider(),
                     media.getBucket(),
                     media.getObjectKey(),
                     media.getDeclaredMimeType(),
-                    VIDEO_TARGETS);
-            rabbitTemplate.convertAndSend(properties.getExchange(), properties.getRoutingKey(), job);
+                    image ? IMAGE_TARGETS : VIDEO_TARGETS);
+            rabbitTemplate.convertAndSend(properties.getExchange(), routingKey, job);
             logger.info(
                     "Published media-processing jobId={} messageId={} mediaId={} objectKey={}",
                     job.jobId(),

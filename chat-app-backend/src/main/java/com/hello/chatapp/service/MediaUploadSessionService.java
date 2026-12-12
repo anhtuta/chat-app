@@ -1,5 +1,6 @@
 package com.hello.chatapp.service;
 
+import com.hello.chatapp.config.MediaProcessingIntegrationProperties;
 import com.hello.chatapp.config.MediaStorageProperties;
 import com.hello.chatapp.constant.ChatScope;
 import com.hello.chatapp.constant.GroupPermission;
@@ -61,6 +62,7 @@ public class MediaUploadSessionService {
     private final MalwareScanService malwareScanService;
     private final MessageService messageService;
     private final MediaProcessingService mediaProcessingService;
+    private final MediaProcessingIntegrationProperties mediaProcessingProperties;
     private final MessageResponseMapper messageResponseMapper;
     private final RealtimeMessageDeliveryService realtimeMessageDeliveryService;
 
@@ -72,6 +74,7 @@ public class MediaUploadSessionService {
             MalwareScanService malwareScanService,
             MessageService messageService,
             MediaProcessingService mediaProcessingService,
+            MediaProcessingIntegrationProperties mediaProcessingProperties,
             MessageResponseMapper messageResponseMapper,
             RealtimeMessageDeliveryService realtimeMessageDeliveryService) {
         this.mediaUploadRepository = mediaUploadRepository;
@@ -81,6 +84,7 @@ public class MediaUploadSessionService {
         this.malwareScanService = malwareScanService;
         this.messageService = messageService;
         this.mediaProcessingService = mediaProcessingService;
+        this.mediaProcessingProperties = mediaProcessingProperties;
         this.messageResponseMapper = messageResponseMapper;
         this.realtimeMessageDeliveryService = realtimeMessageDeliveryService;
     }
@@ -485,7 +489,9 @@ public class MediaUploadSessionService {
     private MediaStatus resolveInitialMediaStatus(MessageType messageType) {
         return switch (messageType) {
             case VIDEO -> MediaStatus.PROCESSING_PENDING;
-            case IMAGE, AUDIO, FILE -> MediaStatus.MEDIA_READY;
+            // Without the worker nothing would ever finish an image job; the original is shown either way.
+            case IMAGE -> mediaProcessingProperties.isEnabled() ? MediaStatus.PROCESSING_PENDING : MediaStatus.MEDIA_READY;
+            case AUDIO, FILE -> MediaStatus.MEDIA_READY;
             default -> MediaStatus.MEDIA_READY;
         };
     }
@@ -508,7 +514,7 @@ public class MediaUploadSessionService {
     private void scheduleAsyncProcessingAfterCommit(Message message) {
         Long messageId = Objects.requireNonNull(message.getId());
         MessageType messageType = message.getMessageType();
-        if (messageType != MessageType.VIDEO) {
+        if (messageType != MessageType.VIDEO && messageType != MessageType.IMAGE) {
             return;
         }
         AfterCommit.run(
