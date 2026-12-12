@@ -112,7 +112,7 @@ function ChatArea({
         task.canceled = true;
         task.abort?.();
       });
-      revokePreviewUrls(pendingMediaMessagesRef.current);
+      revokePreviewUrls(pendingMediaMessagesRef.current.flatMap((message) => message.attachments));
       revokePreviewUrls(selectedMediaRef.current);
     }
   ), []);

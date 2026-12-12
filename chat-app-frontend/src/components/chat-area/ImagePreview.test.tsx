@@ -22,8 +22,8 @@ const images: ImagePreviewItem[] = [
 function renderImagePreview(
   props: Partial<React.ComponentProps<typeof ImagePreview>> = {},
 ) {
-  const onClose = jest.fn();
-  const onCurrentIndexChange = jest.fn();
+  const onClose = vi.fn();
+  const onCurrentIndexChange = vi.fn();
 
   const view = render(
     <ThemeProvider theme={testTheme}>
@@ -48,7 +48,7 @@ function renderImagePreviewTree(element: React.ReactElement) {
 describe("ImagePreview", () => {
   beforeEach(() => {
     document.body.style.overflow = "";
-    jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback: FrameRequestCallback) => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback: FrameRequestCallback) => {
       setTimeout(() => {
         callback(0);
       }, 0);
@@ -57,7 +57,7 @@ describe("ImagePreview", () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it("renders nothing when closed", () => {
@@ -100,8 +100,8 @@ describe("ImagePreview", () => {
           open={false}
           images={images}
           currentIndex={0}
-          onClose={jest.fn()}
-          onCurrentIndexChange={jest.fn()}
+          onClose={vi.fn()}
+          onCurrentIndexChange={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -138,8 +138,8 @@ describe("ImagePreview", () => {
           open={false}
           images={images}
           currentIndex={0}
-          onClose={jest.fn()}
-          onCurrentIndexChange={jest.fn()}
+          onClose={vi.fn()}
+          onCurrentIndexChange={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -175,8 +175,8 @@ describe("ImagePreview", () => {
           open
           images={images}
           currentIndex={1}
-          onClose={jest.fn()}
-          onCurrentIndexChange={jest.fn()}
+          onClose={vi.fn()}
+          onCurrentIndexChange={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -256,13 +256,13 @@ describe("ImagePreview", () => {
   });
 
   it("navigates images with arrow keys and wraps at the ends", () => {
-    const onCurrentIndexChange = jest.fn();
+    const onCurrentIndexChange = vi.fn();
     const { rerender } = renderImagePreviewTree(
       <ImagePreview
         open
         images={images}
         currentIndex={0}
-        onClose={jest.fn()}
+        onClose={vi.fn()}
         onCurrentIndexChange={onCurrentIndexChange}
       />,
     );
@@ -277,7 +277,7 @@ describe("ImagePreview", () => {
           open
           images={images}
           currentIndex={1}
-          onClose={jest.fn()}
+          onClose={vi.fn()}
           onCurrentIndexChange={onCurrentIndexChange}
         />
       </ThemeProvider>,
@@ -291,13 +291,13 @@ describe("ImagePreview", () => {
   });
 
   it("navigates images from the previous and next buttons", () => {
-    const onCurrentIndexChange = jest.fn();
+    const onCurrentIndexChange = vi.fn();
     const { rerender } = renderImagePreviewTree(
       <ImagePreview
         open
         images={images}
         currentIndex={0}
-        onClose={jest.fn()}
+        onClose={vi.fn()}
         onCurrentIndexChange={onCurrentIndexChange}
       />,
     );
@@ -312,7 +312,7 @@ describe("ImagePreview", () => {
           open
           images={images}
           currentIndex={1}
-          onClose={jest.fn()}
+          onClose={vi.fn()}
           onCurrentIndexChange={onCurrentIndexChange}
         />
       </ThemeProvider>,

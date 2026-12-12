@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 const BACKEND_URL = "http://localhost:9010";
 
@@ -17,4 +17,10 @@ export default defineConfig({
     },
   },
   build: { outDir: "build" },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: "./src/setupTests.ts",
+  },
 });

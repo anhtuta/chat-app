@@ -22,7 +22,6 @@
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "react-router-dom": "^6.26.0",
-    "react-scripts": "5.0.1",
     "sockjs-client": "^1.6.1",
     "web-vitals": "^2.1.4"
   },
@@ -32,11 +31,12 @@
     "build:spring": "vite build && pnpm run copy-to-spring",
     "copy-to-spring": "S=../chat-app-backend/src/main/resources/static && rm -rf $S/static $S/assets $S/asset-manifest.json && cp -r build/* $S/",
     "lint": "eslint src",
-    "test": "react-scripts test"
+    "typecheck": "tsc",
+    "test": "vitest",
+    "test:run": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/jest": "^30.0.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
@@ -44,8 +44,10 @@
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "typescript": "^4.9.5",
+    "jsdom": "^31.2.0",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

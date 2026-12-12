@@ -72,17 +72,17 @@ make test              # all tests once
 make test.utils        # src/utils/** only
 make test.components   # src/components/** only
 make test.app          # App smoke test only
-make test.watch        # interactive watch mode (press a for all)
+make test.watch        # interactive watch mode 
 make test.file FILE=ImagePreview
 ```
 
 Equivalent pnpm command for a one-shot full run:
 
 ```bash
-CI=true pnpm test --watchAll=false
+pnpm test:run
 ```
 
-Note: bare `pnpm test` starts watch mode and may only run tests related to recently changed files. Prefer `make test` before commits.
+Note: bare `pnpm test` starts watch mode. Prefer `make test` before commits.
 
 ## Backlog (add tests incrementally)
 

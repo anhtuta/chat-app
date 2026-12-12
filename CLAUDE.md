@@ -34,7 +34,7 @@ make test.e2e            # Playwright against a running app on :9010
 
 Multiple instances locally: `mvn clean package`, then `java -jar target/chat-app-0.0.1-SNAPSHOT.jar --server.port=9011 --spring.application.instance-id=instance-2`.
 
-Frontend (from `chat-app-frontend/`): `pnpm install`, `pnpm dev` (:3000), `pnpm lint`, `make test` (all, once), `make test.file FILE=joinLinks` (single), `make test.components`, `make test.utils`.
+Frontend (from `chat-app-frontend/`): `pnpm install`, `pnpm dev` (:3000), `pnpm lint`, `pnpm typecheck`, `make test` (all, once), `make test.file FILE=joinLinks` (single), `make test.components`, `make test.utils`.
 
 Media processing (from `media-processing/`): `make run` (`./mvnw mn:run`), `make test`.
 

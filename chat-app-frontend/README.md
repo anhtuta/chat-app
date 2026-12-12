@@ -12,7 +12,8 @@ If you installed this package with npm before, delete `node_modules/` once befor
 pnpm install            # install dependencies
 pnpm dev                # dev server on http://localhost:3000, proxies to the backend on :9010
 pnpm test               # tests in watch mode
-make test               # all tests once
+pnpm test:run           # all tests once (same as make test)
+pnpm typecheck          # TypeScript, strict mode
 pnpm lint               # ESLint, including the React hooks rules
 pnpm run build          # production build into build/
 pnpm run build:spring   # build, then replace the old build in the backend's static/ folder

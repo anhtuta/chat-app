@@ -1,4 +1,4 @@
-> Status: in progress (phases 1–7, 9 and 10 done; strictness, Vitest and cleanup phases 8, 11 and 12 open)
+> Status: in progress (phases 1–11 done; cleanup phase 12 open)
 
 ## Current Problem
 
@@ -224,20 +224,12 @@ Notes:
   - `tsc -p chat-app-frontend/tsconfig.json --noEmit` passes
   - `make test` passes (utils + components + App smoke test)
 
-### Phase 8: Tighten constraints
+### Phase 8: Tighten constraints — **Done** (landed with Phase 11)
 
-- Status: In progress. `strict` is still `false` and `allowJs` is still `true`.
-- `any` usage is already low (two matches for `any` annotations or `@ts-` comments in `src/`).
-- The remaining work depends on the toolchain, so it lands in later phases:
-  - Phase 10 deletes `src/setupProxy.js`.
-  - Phase 11 converts `src/setupTests.js`, upgrades TypeScript, enables `strict` and removes `allowJs`.
-- Remaining non-test errors reported by TypeScript 5.9 with `strict`:
-  - `src/components/ChatArea.tsx:800`: implicit `any` parameter
-  - `src/utils/groupMemberLimit.ts:22`: `maxMembers` is possibly null or undefined
-
-Notes:
-
-- Fixed: `ChatMessageComposer.tsx` also failed, even without `strict`, because it passed `InputProps` to `TextField`. MUI 9 ignores that prop, so the send icon it added inside the message box was never shown. The block was deleted because the Send button beside the box does the same thing.
+- Status: Implemented
+- `strict` is on and `allowJs` is removed. `src/` no longer contains JavaScript.
+- `ChatMessageComposer.tsx` passed `InputProps` to `TextField`. MUI 9 ignores that prop, so the send icon it added inside the message box was never shown. The block was deleted because the Send button beside the box does the same thing.
+- `ChatArea.tsx` hid a small memory leak behind an `any`: on unmount it passed pending messages instead of their attachments to `revokePreviewUrls`, so preview URLs of unsent media were never released. Fixed.
 
 ### Phase 9: Adopt and enforce pnpm in `chat-app-frontend` — **Done**
 
@@ -283,50 +275,30 @@ Notes:
 
 - The main bundle is about 660 kB (197 kB gzipped), the same gzipped size as with CRA. Vite warns above 500 kB; see "Future Higher-Scale Path" for code-splitting.
 
-### Phase 11: Replace CRA tests with Vitest
+### Phase 11: Replace CRA tests with Vitest — **Done**
 
-- Status: Planned
-- Goal: remove the last reason to keep `react-scripts`, and get a working type check.
-- Scope:
-  - Add `vitest`, `@vitest/coverage-v8` (optional), and `jsdom` test environment.
-  - Add `vitest.config.ts` (or configure through `vite.config.ts`) with:
-    - `@testing-library/jest-dom` setup
-    - path aliases matching Vite/tsconfig
-    - test globs for `src/**/*.test.ts(x)`
-  - Replace scripts:
-    - `test` -> `vitest`
-    - add `test:run` -> `vitest run` for CI/one-shot runs
-  - Update `chat-app-frontend/Makefile` targets to call Vitest/`pnpm test:run` instead of CRA Jest flags.
-  - Port existing tests with minimal behavior changes:
-    - util tests under `src/utils/`
-    - component tests such as `ImagePreview.test.tsx`
-    - `App.test.tsx` smoke test
-  - Convert `src/setupTests.js` to `src/setupTests.ts` and import `@testing-library/jest-dom/vitest`, which adds the matcher types for Vitest.
-  - Remove `react-scripts` and `@types/jest` from `package.json` in this phase.
-  - Replace `src/react-app-env.d.ts` with `src/vite-env.d.ts` (`vite/client` types).
-  - Upgrade TypeScript to 5.x. `moduleResolution: "bundler"` then becomes valid.
-  - Add `typecheck` -> `tsc --noEmit`, fix the Phase 8 errors, then enable `strict` and remove `allowJs`.
-- Out of scope:
-  - Playwright E2E in `e2e/` (stays separate)
-- Verification:
-  - `pnpm test:run` passes full suite
-  - `pnpm typecheck` passes with `strict: true`
-  - `make test`, `make test.utils`, `make test.components`, `make test.app` pass
-  - watch mode (`pnpm test`) works for local development
-  - `pnpm why react-scripts` reports nothing after dependency cleanup
+- Status: Implemented
+- What changed:
+  - Vitest with `jsdom` replaces CRA's Jest, configured in the `test` block of `vite.config.mts`.
+  - Scripts: `pnpm test` (watch), `pnpm test:run` (once), `pnpm typecheck`. The Makefile targets keep their names.
+  - Tests keep their behavior; only `jest.*` calls became `vi.*`. Test globals stay enabled, so `describe`/`it`/`expect` need no import.
+  - `src/setupTests.ts` imports `@testing-library/jest-dom/vitest`.
+  - `src/vite-env.d.ts` replaces `src/react-app-env.d.ts`.
+  - Removed `react-scripts` and `@types/jest`.
+  - TypeScript went from 4.9 to 5.9, which makes `moduleResolution: "bundler"` valid, so `tsc` works again. `strict` is on (see Phase 8).
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm run build`, all `make test*` one-shot targets (85 tests) and E2E (10 tests) pass. `pnpm why react-scripts` reports nothing.
 
 Notes:
 
-- Vitest fully replaces CRA's Jest integration. After this phase, CRA is gone from runtime tooling.
-- Prefer `vi.mock` patterns over CRA-specific Jest hoisting surprises; keep mocks close to the tests that need them.
-- Revisit `@testing-library/user-event` version during this phase; Vitest pairs better with newer user-event APIs.
+- `@testing-library/user-event` stays on 13, because the current tests work with it.
+- Coverage was not added because nothing uses it yet.
 
 ### Phase 12: Remove CRA leftovers and align repo integration
 
 - Status: Planned
 - Goal: finish the toolchain migration and update all repo entry points.
 - Scope:
-  - Remove remaining CRA-only config, such as `browserslist` and the `eject` script in `package.json`.
+  - Already done in Phases 10 and 11: CRA-only config, scripts and files are removed.
   - Check that `chat-app-backend/Makefile` and `e2e/playwright.config.ts` use the new `pnpm` commands.
   - Update docs that still describe CRA: `CLAUDE.md`, `docs/architecture.md`, `03_REACT_EMBEDDING_SOLUTIONS.md`, `34_FRONTEND_COMPONENT_TESTING.md`.
   - Update frontend docs/README with the new commands (`pnpm dev`, `pnpm test:run`, `pnpm lint`, `pnpm typecheck`, `pnpm run build:spring`).
