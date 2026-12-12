@@ -26,7 +26,7 @@ final class ImageCommandRunner {
      * @param timeout maximum time the process may run
      * @return exit code and captured output
      * @throws IOException when the process cannot be started
-     * @throws InterruptedException when the worker thread is interrupted while waiting
+     * @throws InterruptedException when the worker thread is interrupted while waiting; the process is killed first
      * @throws TimeoutException when the process does not exit in time; the process is killed first
      */
     static Output run(List<String> command, Duration timeout)
@@ -34,7 +34,16 @@ final class ImageCommandRunner {
         Process process = new ProcessBuilder(command).start();
         CompletableFuture<String> stdout = CompletableFuture.supplyAsync(() -> read(process.getInputStream()));
         CompletableFuture<String> stderr = CompletableFuture.supplyAsync(() -> read(process.getErrorStream()));
-        if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+        boolean exited;
+        try {
+            exited = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            process.destroyForcibly();
+            stdout.cancel(true);
+            stderr.cancel(true);
+            throw e;
+        }
+        if (!exited) {
             process.destroyForcibly();
             stdout.cancel(true);
             stderr.cancel(true);
