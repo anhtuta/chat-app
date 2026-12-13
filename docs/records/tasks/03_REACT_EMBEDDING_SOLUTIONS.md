@@ -357,10 +357,11 @@ export default {
 ### Quick Start with Solution 1
 
 1. Create the React app: `pnpm create vite chat-app-frontend --template react-ts`
-2. Build React: `cd chat-app-frontend && pnpm run build`
-3. Copy build: `cp -r build/* ../chat-app/src/main/resources/static/`
-4. Update Spring Boot security config (see Solution 1, Step 4)
-5. Add React Router controller (see Solution 1, Step 5)
+2. Set `build: { outDir: "build" }` in the Vite config (the default is `dist`)
+3. Build React: `cd chat-app-frontend && pnpm run build`
+4. Copy build: `cp -r build/* ../chat-app/src/main/resources/static/`
+5. Update Spring Boot security config (see Solution 1, Step 4)
+6. Add React Router controller (see Solution 1, Step 5)
 
 ---
 
