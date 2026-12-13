@@ -298,11 +298,11 @@ Notes:
 - What changed:
   - `03_REACT_EMBEDDING_SOLUTIONS.md` describes the current pnpm/Vite setup. Solution 2 (Maven plugin, not chosen) keeps its original npm example.
   - Fixed the leftover CRA app name in `public/manifest.json`, old yarn/npm entries in `.gitignore`, and a stale file name in `34_FRONTEND_COMPONENT_TESTING.md`.
+  - `chat-app-backend/README.md` uses `pnpm` for the frontend build.
   - CRA config, scripts and files were already removed in Phases 10 and 11.
 - Verification, in a clean clone:
   - `pnpm install`, `make build.fe`, frontend `make test` and backend `make test.fe` pass.
   - The embedded build served by Spring Boot passes E2E (10 tests), and image preview opens and closes.
-- TODO: `chat-app-backend/README.md` still shows `npm install` and `npm run build:spring`.
 - Out of scope: CI, because the repo has no workflows yet.
 
 ## Rollout Notes

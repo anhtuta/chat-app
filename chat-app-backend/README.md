@@ -34,8 +34,8 @@ Copy FE to Spring Boot static resources:
 
 ```bash
 cd chat-app-frontend
-npm install
-npm run build:spring
+pnpm install
+pnpm run build:spring
 cd ..
 ```
 
