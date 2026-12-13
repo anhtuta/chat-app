@@ -35,8 +35,8 @@ public final class HttpSmokeScenario {
     }
 
     /**
-     * Smoke flow: login, validate the session, load groups, then load one
-     * group's history page.
+     * Smoke flow: login, validate the session, load groups, then load the
+     * history page of the user's first group.
      */
     public static ScenarioBuilder smoke() {
         return scenario("chat-app-http-smoke")
@@ -53,7 +53,7 @@ public final class HttpSmokeScenario {
                 .pause(Duration.ofMillis(PerformanceTestConfig.pauseMillis()))
                 .exec(http("groups-list")
                         .get("/api/groups")
-                        .check(status().is(200)))
+                        .check(status().is(200), jsonPath("$[0].id").saveAs("groupId")))
                 .pause(Duration.ofMillis(PerformanceTestConfig.pauseMillis()))
                 .exec(http("group-history")
                         .get("/api/messages/groups/#{groupId}")

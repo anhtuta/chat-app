@@ -660,7 +660,7 @@ scenarios, and establish a baseline before choosing harder targets.
     and one group-history request;
   - added a central environment/config helper;
   - added a sample feeder file with seeded users;
-  - added a starter `README.md` and `gatling.conf`.
+  - added a starter `README.md`.
 - Why it changed:
   - this gives the team a concrete project shape to inspect before adding more
     workload types;
@@ -669,7 +669,9 @@ scenarios, and establish a baseline before choosing harder targets.
 - Rollout, migration, or backward-compatibility notes:
   - the current scaffold is HTTP-only;
   - SockJS/STOMP simulations are still deferred to the feasibility phase;
-  - Maven Wrapper can be added later if the team wants wrapper-based commands.
+  - Maven Wrapper can be added later if the team wants wrapper-based commands;
+  - report-artifact instructions are deferred to Phase 5, together with CI
+    artifact retention.
 
 ### Phase 2 - HTTP baseline and load scenarios
 

@@ -15,7 +15,6 @@ Phase 1 only:
 - one HTTP smoke simulation
 - one environment/config helper
 - one sample feeder file
-- one optional `gatling.conf`
 
 This skeleton does **not** implement SockJS/STOMP performance testing yet.
 
@@ -31,8 +30,7 @@ gatling/
     │   ├── scenario/
     │   └── simulation/
     └── resources/
-        ├── feeders/
-        └── gatling.conf
+        └── feeders/
 ```
 
 ## What the smoke test does
@@ -42,7 +40,8 @@ The initial simulation is intentionally small and easy to read:
 1. log in through `/api/auth/login`
 2. verify the session with `/api/auth/check`
 3. load `/api/groups`
-4. load one group-history page from `/api/messages/groups/{groupId}`
+4. load the history page of the first returned group from
+   `/api/messages/groups/{groupId}`
 
 This is enough to demonstrate:
 
