@@ -1,4 +1,4 @@
-# Gatling Skeleton
+# Gatling Performance Tests
 
 This is a standalone Gatling project for `chat-app`.
 
@@ -9,14 +9,15 @@ dependencies, reports, feeders, and future scenarios isolated from
 
 ## Current scope
 
-Phase 1 only:
+HTTP only (Phases 1 and 2 of the
+[plan record](../docs/records/tasks/44_GATLING_PERFORMANCE_TESTING_PLAN.md)):
 
-- Maven project scaffold
-- one HTTP smoke simulation
-- one environment/config helper
-- one sample feeder file
+| Simulation | Purpose |
+| --- | --- |
+| `ChatAppHttpSmokeSimulation` | Tests the test suite: one pass through login, session check, groups and history |
+| `ChatAppHttpBaselineSimulation` | Baseline and load profiles: bootstrap users and history readers at a steady arrival rate |
 
-This skeleton does **not** implement SockJS/STOMP performance testing yet.
+SockJS/STOMP performance testing is not implemented yet.
 
 ## Folder shape
 
@@ -40,7 +41,7 @@ The initial simulation is intentionally small and easy to read:
 1. log in through `/api/auth/login`
 2. verify the session with `/api/auth/check`
 3. load `/api/groups`
-4. load the history page of the first returned group from
+4. load the latest history page of a random group that has messages from
    `/api/messages/groups/{groupId}`
 
 This is enough to demonstrate:
@@ -52,6 +53,27 @@ This is enough to demonstrate:
 - basic assertions;
 - HTML report generation.
 
+## What the baseline simulation does
+
+Two populations arrive at a steady rate (open model). Each ramps from zero to
+its rate over `GATLING_RAMP_SECONDS`, then holds it for `GATLING_STEADY_SECONDS`:
+
+- **bootstrap**: a user opening the app. Login, session check, group list and
+  the latest history page run back to back, as the frontend does, and are
+  timed together as the `bootstrap` group.
+- **history-readers**: a user scrolling back through one group. After the latest
+  page it loads older pages with the `beforeTimestamp`/`beforeId` cursor and a
+  random think time, until a page is not full or `GATLING_HISTORY_PAGES` is
+  reached.
+
+Users are picked at random from the seeded `u1..uN` accounts. Assertions follow
+the starter answers in the plan record:
+
+- failed requests `< 1%`;
+- `bootstrap` journey p95 `< 2 s`;
+- every request p95 `< 1 s` and p99 `< 1.5 s`. This is looser than the starter
+  read-API target because group history has a deliberate 500 ms demo delay.
+
 ## Prerequisites
 
 - Java 25
@@ -60,36 +82,56 @@ This is enough to demonstrate:
 - seed data created:
   - `UserSeeder`
   - `GroupSeeder`
+  - `MessageSeeder` (so history readers have several pages to load)
 
-The sample feeder assumes users like `u1` and `u2` with password `5555`, which
-matches the current seed documentation.
+The smoke feeder uses `u1` and `u2`; the baseline picks from `u1..u1000`. Both
+use password `5555`, which matches the current seed documentation.
 
 ## Run
 
 From `gatling/`:
 
-```bash
-mvn gatling:test
-```
-
-You can force a specific simulation class if more are added later:
+Name the simulation to run:
 
 ```bash
+# smoke
 mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppHttpSmokeSimulation
+
+# baseline (defaults: 2 bootstrap users/s + 1 history reader/s, 30 s ramp, 120 s steady)
+mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppHttpBaselineSimulation
+
+# load profile: the same simulation at higher arrival rates
+GATLING_BOOTSTRAP_USERS_PER_SEC=5 GATLING_HISTORY_READERS_PER_SEC=3 GATLING_STEADY_SECONDS=300 \
+  mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppHttpBaselineSimulation
 ```
+
+Reports are written to `target/gatling/<simulation>-<timestamp>/index.html`.
+While a run is in progress, compare it with the backend's Grafana dashboards
+(see [Monitoring](../docs/records/tasks/04_MONITORING.md)).
 
 ## Environment variables
 
-The skeleton supports these optional environment variables:
+All optional:
 
-- `GATLING_BASE_URL` default: `http://localhost:9010`
-- `GATLING_SMOKE_USERS` default: `1`
-- `GATLING_PAUSE_MILLIS` default: `1000`
+| Variable | Default | Used by |
+| --- | --- | --- |
+| `GATLING_BASE_URL` | `http://localhost:9010` | all |
+| `GATLING_PAUSE_MILLIS` | `1000` | smoke pause; minimum history think time (maximum is twice this) |
+| `GATLING_SMOKE_USERS` | `1` | smoke |
+| `GATLING_SEED_USER_COUNT` | `1000` | baseline feeder (`u1..uN`) |
+| `GATLING_USER_PASSWORD` | `5555` | baseline feeder |
+| `GATLING_BOOTSTRAP_USERS_PER_SEC` | `2` | baseline |
+| `GATLING_HISTORY_READERS_PER_SEC` | `1` | baseline |
+| `GATLING_RAMP_SECONDS` | `30` | baseline |
+| `GATLING_STEADY_SECONDS` | `120` | baseline |
+| `GATLING_HISTORY_PAGE_SIZE` | `20` | smoke and baseline |
+| `GATLING_HISTORY_PAGES` | `5` | baseline: most pages per history reader, including the latest |
 
 ## Next steps
 
 - add Maven Wrapper if the team wants wrapper-based commands;
-- add baseline and mixed REST scenarios;
+- add mixed REST traffic (for example mark-read) and the media control-plane
+  APIs;
 - add report-artifact instructions for CI;
 - evaluate SockJS/STOMP feasibility separately before adding chat-message
   scenarios.

@@ -1,6 +1,7 @@
 package com.hello.chatapp.performance.simulation;
 
 import com.hello.chatapp.performance.config.PerformanceTestConfig;
+import com.hello.chatapp.performance.scenario.ChatAppRequests;
 import com.hello.chatapp.performance.scenario.HttpSmokeScenario;
 import io.gatling.javaapi.core.Simulation;
 
@@ -19,7 +20,7 @@ public class ChatAppHttpSmokeSimulation extends Simulation {
         setUp(
                 HttpSmokeScenario.smoke()
                         .injectOpen(atOnceUsers(PerformanceTestConfig.smokeUsers()))
-        ).protocols(HttpSmokeScenario.httpProtocol())
+        ).protocols(ChatAppRequests.httpProtocol())
                 .assertions(
                         global().failedRequests().percent().lt(1.0),
                         global().responseTime().max().lt(5000)

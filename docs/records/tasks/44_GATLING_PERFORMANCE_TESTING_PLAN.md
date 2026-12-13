@@ -1,6 +1,6 @@
 # Gatling Performance Testing Plan
 
-> Status: draft
+> Status: in progress (Phase 1 done, Phase 2 in progress)
 
 ## Intro
 
@@ -15,7 +15,9 @@ models, response-time measurements, pass/fail assertions, and reports that can
 be archived by CI. Gatling is a good fit because the team can write and review
 the tests as Java code and run them through Maven.
 
-This document is a plan only. It does not add Gatling or change the application.
+This document is the plan and the implementation record. The Gatling project
+lives in `gatling/`; each phase below records what changed when it is
+implemented. No phase changes the application itself.
 
 ## Recommendation
 
@@ -673,10 +675,50 @@ scenarios, and establish a baseline before choosing harder targets.
   - report-artifact instructions are deferred to Phase 5, together with CI
     artifact retention.
 
-### Phase 2 - HTTP baseline and load scenarios
+### Phase 2 - HTTP baseline and load scenarios **In progress**
 
 - Add bootstrap, history, and mixed REST scenarios.
 - Correlate Gatling results with Prometheus/Grafana.
+
+Done so far:
+
+- What changed:
+  - added `ChatAppHttpBaselineSimulation`, an open-model simulation with two
+    populations that ramp up and then hold a steady arrival rate:
+    - `bootstrap`: login, session check, group list, and the latest history
+      page, back to back and timed as one journey;
+    - `history-readers`: the latest page, then older pages through the
+      `beforeTimestamp`/`beforeId` cursor with random think time, until a page
+      is not full or the page limit is reached;
+  - moved the request definitions into `ChatAppRequests`, shared by the smoke
+    and baseline scenarios; the smoke and baseline scenarios now pick a random
+    group that has messages instead of the first group;
+  - added a generated feeder over the seeded users `u1..u1000`;
+  - added environment variables for arrival rates, ramp/steady durations, and
+    history paging; the load profile is the same simulation at higher rates;
+  - added assertions from the starter answers: failed requests `< 1%`,
+    bootstrap journey p95 `< 2 s`, and every request p95 `< 1 s` and
+    p99 `< 1.5 s`.
+- Why it changed:
+  - bootstrap and history reading are the two most common HTTP journeys and
+    give a first regression baseline before WebSocket work starts;
+  - a random seeded user per virtual user avoids measuring many sessions of
+    one account.
+- Rollout, migration, or backward-compatibility notes:
+  - the smoke request `group-history` is now named `history-latest-page`;
+  - `MessageSeeder` must run so history readers have several pages to load;
+  - group history has a deliberate 500 ms demo delay
+    (`MessageController#fakeDelay`), so history requests cannot meet the
+    starter read-API target of p95 `< 500 ms`. The per-request assertion is
+    looser until Phase 0 agrees on real targets.
+  - a short local run (10 s ramp, 30 s steady, default rates) passed: 492
+    requests, 0 failures, bootstrap p95 930 ms, history p95 about 600 ms.
+
+Still to do:
+
+- mixed REST traffic with safe writes such as mark-read;
+- media control-plane APIs (prepare/complete metadata only);
+- a recorded run compared with the Prometheus/Grafana dashboards.
 
 ### Phase 3 - SockJS/STOMP feasibility proof
 
