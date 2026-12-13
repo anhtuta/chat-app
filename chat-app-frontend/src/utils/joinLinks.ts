@@ -12,6 +12,7 @@ export function getSafeInternalPath(value: string | null | undefined): string | 
 
   const normalized = value
     .trim()
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     .replace(/[\u0000-\u001F\u007F]/g, "")
     .replace(/\\/g, "/");
 

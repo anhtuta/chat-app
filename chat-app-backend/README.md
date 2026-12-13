@@ -34,8 +34,8 @@ Copy FE to Spring Boot static resources:
 
 ```bash
 cd chat-app-frontend
-npm install
-npm run build:spring
+pnpm install
+pnpm run build:spring
 cd ..
 ```
 
@@ -57,7 +57,7 @@ Stop all: `make stop`
 We can start only infra services (Postgres, Redis, RabbitMQ) in docker, and start Chat App from IDE or terminal for debugging:
 
 ```sh
-make start.deps
+make upd
 make run.local
 ```
 
@@ -68,7 +68,7 @@ Stop all: `make stop`
 ### Using docker for infra only, and run both FE + BE locally for development
 
 ```sh
-make start.deps
+make upd
 make run.be      # Terminal 1: start BE
 make run.fe      # Terminal 2: start FE
 ```

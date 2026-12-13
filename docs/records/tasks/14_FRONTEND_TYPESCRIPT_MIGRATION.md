@@ -1,4 +1,4 @@
-> Status: in progress (TypeScript phases 1–7 done; strictness, pnpm, Vite and Vitest phases 8–12 open)
+> Status: done
 
 ## Current Problem
 
@@ -224,162 +224,86 @@ Notes:
   - `tsc -p chat-app-frontend/tsconfig.json --noEmit` passes
   - `make test` passes (utils + components + App smoke test)
 
-### Phase 8: Tighten constraints
+### Phase 8: Tighten constraints — **Done** (landed with Phase 11)
 
-- Status: In progress. `strict` is still `false` and `allowJs` is still `true`.
-- `any` usage is already low (two matches for `any` annotations or `@ts-` comments in `src/`).
-- The remaining work depends on the toolchain, so it lands in later phases:
-  - Phase 10 deletes `src/setupProxy.js`.
-  - Phase 11 converts `src/setupTests.js`, upgrades TypeScript, enables `strict` and removes `allowJs`.
-- Remaining non-test errors reported by TypeScript 5.9 with `strict`:
-  - `src/components/ChatArea.tsx:800`: implicit `any` parameter
-  - `src/utils/groupMemberLimit.ts:22`: `maxMembers` is possibly null or undefined
+- Status: Implemented
+- `strict` is on and `allowJs` is removed. `src/` no longer contains JavaScript.
+- `ChatMessageComposer.tsx` passed `InputProps` to `TextField`. MUI 9 ignores that prop, so the send icon it added inside the message box was never shown. The block was deleted because the Send button beside the box does the same thing.
+- `ChatArea.tsx` hid a small memory leak behind an `any`: on unmount it passed pending messages instead of their attachments to `revokePreviewUrls`, so preview URLs of unsent media were never released. Fixed.
 
-Notes:
+### Phase 9: Adopt and enforce pnpm in `chat-app-frontend` — **Done**
 
-- Fixed: `ChatMessageComposer.tsx` also failed, even without `strict`, because it passed `InputProps` to `TextField`. MUI 9 ignores that prop, so the send icon it added inside the message box was never shown. The block was deleted because the Send button beside the box does the same thing.
-
-### Phase 9: Adopt and enforce pnpm in `chat-app-frontend`
-
-- Status: Planned
-- Goal: standardize on the same package manager already used by `e2e/`, and block accidental `npm` / `yarn` installs in this package.
-- Scope:
-  - Add `packageManager` to `chat-app-frontend/package.json` (align version with `e2e/package.json`).
-  - Replace `package-lock.json` with `pnpm-lock.yaml`.
-  - Generate the lockfile with `pnpm import` before deleting `package-lock.json`, so resolved versions do not change.
-  - Add `http-proxy-middleware` as a temporary dev dependency, using the version in the current lockfile. Phase 10 removes it.
-  - Block other package managers with `devEngines`:
-    - `"devEngines": { "packageManager": { "name": "pnpm", "onFail": "error" } }`
-    - `packageManager` only pins the pnpm version; it does not stop `npm install`
-  - Keep `chat-app-frontend/` as a **standalone package**. Do **not** add `pnpm-workspace.yaml` at repo root.
-  - Replace **all** `npm` usage in frontend tooling/docs with `pnpm`:
-    - `chat-app-frontend/Makefile` (`pnpm test`, `pnpm run …`)
-    - the nested `npm run copy-to-spring` in the `build:spring` script
-    - `chat-app-backend/Makefile` targets `start.all`, `build.fe`, `run.fe`, `test.fe`
-    - `e2e/playwright.config.ts` `webServer.command` (`npm start` -> `pnpm start`)
-    - `CLAUDE.md`, `docs/architecture.md`, `34_FRONTEND_COMPONENT_TESTING.md`
-    - `chat-app-backend/README.md`, `chat-app-frontend/README.md`, `REACT_APP_GUIDE.md`, embedding docs as needed
-  - Delete `chat-app-frontend/copy-to-spring.sh`. It is unused and copies to the wrong folder; the `copy-to-spring` package script does the real work.
-  - `react-scripts` may still exist **temporarily** in this phase only until Phase 10/11 land; it is not a long-term dependency.
-- Out of scope:
-  - Vite migration (Phase 10)
-  - removing `react-scripts` (Phases 10–11)
-  - repo-root workspace
-- Verification:
-  - `pnpm install`
-  - `npm install` in `chat-app-frontend/` fails with `EBADDEVENGINES`
-  - `pnpm start` still works, including API and WebSocket proxying, until Phase 10 replaces it with `pnpm dev`
-  - `pnpm run build:spring` still works until Phase 10 switches the build script
-  - `make test` in `chat-app-frontend` uses `pnpm`
+- Status: Implemented
+- What changed:
+  - `package.json` pins `pnpm@10.12.1` (same as `e2e/`) and blocks other package managers through `devEngines`. `packageManager` alone does not stop `npm install`.
+  - `pnpm-lock.yaml` replaces `package-lock.json`. It was generated with `pnpm import`, so resolved versions did not change.
+  - Added `http-proxy-middleware` as a temporary dev dependency for `src/setupProxy.js`: npm hoisted it, pnpm does not.
+  - Makefiles, `e2e/playwright.config.ts`, `CLAUDE.md` and the docs use `pnpm`.
+  - Deleted the unused `copy-to-spring.sh`, which copied to the wrong folder.
+  - Rewrote the frontend README, which was still the CRA template.
+- `chat-app-frontend/` stays a **standalone package**, with no repo-root `pnpm-workspace.yaml`.
+- Migration: delete the npm `node_modules/` once before the first `pnpm install`. `pnpm install` over it left npm folders behind, and the build failed with `Plugin "react" was conflicted`.
+- Verification: `pnpm install`, `pnpm run build`, `make test` (85 tests) and E2E against `pnpm start` (10 tests) pass. `npm install` fails with `EBADDEVENGINES`.
 
 Notes:
 
-- Prefer a dedicated PR that only changes lockfiles, enforcement, scripts, Makefiles, and docs references.
-- If MUI/Emotion peer resolution needs help under pnpm, add the smallest necessary `.npmrc` change and document why.
 - `only-allow` in a `preinstall` script also blocked npm, but only after npm had written `node_modules`, so `devEngines` is preferred.
 
-### Phase 10: Replace CRA dev/build with Vite
+### Phase 10: Replace CRA dev/build with Vite — **Done**
 
-- Status: Planned
-- Goal: replace `react-scripts start/build` with Vite while preserving current dev UX and Spring embed output.
-- Scope:
-  - Add `vite`, `@vitejs/plugin-react`, and `vite.config.ts`.
-  - Upgrade `@types/node` from 18 to 24 (Vite and Vitest peer dependency, and matches `.nvmrc`).
-  - Set `define: { global: "globalThis" }` for `sockjs-client`.
-  - Move CRA entry HTML to Vite root `index.html`, point it at `src/index.tsx`, and remove the `%PUBLIC_URL%` placeholders.
-  - Proxy only these paths to `http://localhost:9010`:
-    - `/ws` with WebSocket upgrade
-    - `/api` (auth calls already use `/api/auth/*`)
-  - Do **not** carry over `/auth`, `/login`, `/logout` and `/register` from `src/setupProxy.js`. `/login` and `/register` are SPA routes that Vite must serve itself.
-  - Delete `src/setupProxy.js`, the temporary `http-proxy-middleware` dependency and the `proxy` field in `package.json`.
-  - Replace scripts:
-    - remove `react-scripts start`
-    - `dev` -> `vite` (keep port 3000 if practical)
-    - `build` -> `vite build`
-    - `build:spring` -> `vite build && pnpm run copy-to-spring`
-    - add `lint` -> `eslint src`, with a standalone ESLint config that keeps the React hooks rules; remove `eslintConfig` from `package.json`
-  - Update callers of `pnpm start` (`run.fe`, `e2e/playwright.config.ts`, docs) to `pnpm dev`.
-  - Keep the build output in `build/` (`build.outDir`), so the copy step and `.gitignore` stay valid.
-  - Make `copy-to-spring` delete old generated files first: `static/static/`, `static/assets/` and `static/asset-manifest.json` under the backend resources. Keep `classic*.html`.
-  - Remove CRA dev/build dependency on `react-scripts` in this phase. If tests still rely on CRA Jest temporarily, keep the package only until Phase 11 deletes it.
-  - Update static asset handling for files under `public/`.
-  - Keep output compatible with Spring Boot static hosting (SPA fallback still served by backend routing).
-- Out of scope:
-  - test runner migration (Phase 11)
-  - deleting every leftover CRA file (Phase 12)
+- Status: Implemented
+- What changed:
+  - `vite.config.mts` replaces `react-scripts start/build`. It is `.mts` because Vite warns about ESM config in a package without `"type": "module"`.
+  - `define: { global: "globalThis" }` is set for `sockjs-client`; without it the app is a blank page.
+  - The dev server proxies only `/api` and `/ws` (with WebSocket upgrade). `/login` and `/register` are SPA routes that Vite serves itself. `src/setupProxy.js` and `http-proxy-middleware` are gone.
+  - The dev server uses port 3000 with `strictPort`, because the backend's `CorsConfig` only allows that port.
+  - `index.html` moved from `public/` to the package root.
+  - Scripts: `pnpm dev`, `pnpm run build`, `pnpm run build:spring`, `pnpm lint`.
+  - The build output stays in `build/`. Bundles are now under `assets/` instead of `static/`; Spring Security already allows that path.
+  - `copy-to-spring` deletes old bundles (`static/`, `assets/`, `asset-manifest.json`) before copying. `classic*.html` is kept.
+  - `eslint.config.mjs` replaces the ESLint run inside `react-scripts`. It fails on React hooks violations.
+  - `@types/node` went from 18 to 24. `browserslist` was removed because Vite does not read it.
+- Lint findings fixed: an `any` in `ChatArea.tsx`, plus documented suppressions in `WebSocketProvider.tsx` (connect once on mount) and `joinLinks.ts` (control characters are the point of that regex).
 - Verification:
-  - `pnpm dev` loads login/chat UI, including when opening `/login` directly
-  - `pnpm lint` runs and reports React hooks violations
-  - REST calls and SockJS/WebSocket work through the Vite proxy
-  - `pnpm run build:spring` produces working embedded frontend at `http://localhost:9010`
-  - Manual smoke: login, open group chat, send message, open image preview
+  - `pnpm lint`, `pnpm run build` and `make test` (85 tests) pass.
+  - E2E (10 tests) passes against the dev server and against the production build served by `vite preview`. STOMP frames went over a real WebSocket, not a SockJS fallback.
+  - `copy-to-spring` was tested on a scratch folder.
+  - The embedded Spring build and image preview were checked in Phase 12.
 
 Notes:
 
-- Vite fully replaces CRA for dev server and production bundling. There is no reason to keep `react-scripts` for `start`/`build` after this phase.
-- This codebase currently has no `REACT_APP_*` env usage, so env renames to `VITE_*` are likely minimal.
-- Vite writes bundles to `assets/` instead of `static/`. Spring Security already allows this path through `anyRequest().permitAll()`.
-- Old bundles were never cleaned up: `static/static/js` has over 400 entries.
-- ESLint already reports two issues to fix or suppress explicitly: `react-hooks/exhaustive-deps` in `WebSocketProvider.tsx` and `no-control-regex` in `joinLinks.ts`.
+- The main bundle is about 660 kB (197 kB gzipped), the same gzipped size as with CRA. Vite warns above 500 kB; see "Future Higher-Scale Path" for code-splitting.
 
-### Phase 11: Replace CRA tests with Vitest
+### Phase 11: Replace CRA tests with Vitest — **Done**
 
-- Status: Planned
-- Goal: remove the last reason to keep `react-scripts`, and get a working type check.
-- Scope:
-  - Add `vitest`, `@vitest/coverage-v8` (optional), and `jsdom` test environment.
-  - Add `vitest.config.ts` (or configure through `vite.config.ts`) with:
-    - `@testing-library/jest-dom` setup
-    - path aliases matching Vite/tsconfig
-    - test globs for `src/**/*.test.ts(x)`
-  - Replace scripts:
-    - `test` -> `vitest`
-    - add `test:run` -> `vitest run` for CI/one-shot runs
-  - Update `chat-app-frontend/Makefile` targets to call Vitest/`pnpm test:run` instead of CRA Jest flags.
-  - Port existing tests with minimal behavior changes:
-    - util tests under `src/utils/`
-    - component tests such as `ImagePreview.test.tsx`
-    - `App.test.tsx` smoke test
-  - Convert `src/setupTests.js` to `src/setupTests.ts` and import `@testing-library/jest-dom/vitest`, which adds the matcher types for Vitest.
-  - Remove `react-scripts` and `@types/jest` from `package.json` in this phase.
-  - Replace `src/react-app-env.d.ts` with `src/vite-env.d.ts` (`vite/client` types).
-  - Upgrade TypeScript to 5.x. `moduleResolution: "bundler"` then becomes valid.
-  - Add `typecheck` -> `tsc --noEmit`, fix the Phase 8 errors, then enable `strict` and remove `allowJs`.
-- Out of scope:
-  - Playwright E2E in `e2e/` (stays separate)
-- Verification:
-  - `pnpm test:run` passes full suite
-  - `pnpm typecheck` passes with `strict: true`
-  - `make test`, `make test.utils`, `make test.components`, `make test.app` pass
-  - watch mode (`pnpm test`) works for local development
-  - `pnpm why react-scripts` reports nothing after dependency cleanup
+- Status: Implemented
+- What changed:
+  - Vitest with `jsdom` replaces CRA's Jest, configured in the `test` block of `vite.config.mts`.
+  - Scripts: `pnpm test` (watch), `pnpm test:run` (once), `pnpm typecheck`. The Makefile targets keep their names.
+  - Tests keep their behavior; only `jest.*` calls became `vi.*`. Test globals stay enabled, so `describe`/`it`/`expect` need no import.
+  - `src/setupTests.ts` imports `@testing-library/jest-dom/vitest`.
+  - `src/vite-env.d.ts` replaces `src/react-app-env.d.ts`.
+  - Removed `react-scripts` and `@types/jest`.
+  - TypeScript went from 4.9 to 5.9, which makes `moduleResolution: "bundler"` valid, so `tsc` works again. `strict` is on (see Phase 8).
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm run build`, all `make test*` one-shot targets (85 tests) and E2E (10 tests) pass. `pnpm why react-scripts` reports nothing.
 
 Notes:
 
-- Vitest fully replaces CRA's Jest integration. After this phase, CRA is gone from runtime tooling.
-- Prefer `vi.mock` patterns over CRA-specific Jest hoisting surprises; keep mocks close to the tests that need them.
-- Revisit `@testing-library/user-event` version during this phase; Vitest pairs better with newer user-event APIs.
+- `@testing-library/user-event` stays on 13, because the current tests work with it.
+- Coverage was not added because nothing uses it yet.
 
-### Phase 12: Remove CRA leftovers and align repo integration
+### Phase 12: Remove CRA leftovers and align repo integration — **Done**
 
-- Status: Planned
-- Goal: finish the toolchain migration and update all repo entry points.
-- Scope:
-  - Remove remaining CRA-only config, such as `browserslist` and the `eject` script in `package.json`.
-  - Check that `chat-app-backend/Makefile` and `e2e/playwright.config.ts` use the new `pnpm` commands.
-  - Update docs that still describe CRA: `CLAUDE.md`, `docs/architecture.md`, `03_REACT_EMBEDDING_SOLUTIONS.md`, `34_FRONTEND_COMPONENT_TESTING.md`.
-  - Update frontend docs/README with the new commands (`pnpm dev`, `pnpm test:run`, `pnpm lint`, `pnpm typecheck`, `pnpm run build:spring`).
-  - CI is out of scope: the repo has no workflows yet.
-- Verification:
-  - clean clone -> `pnpm install` -> `pnpm dev` works
-  - `make build.fe` from backend works
-  - `make test` and backend `make test.fe` work
-  - repo search shows no remaining `npm install`, `npm start`, `npm test`, or `react-scripts` references in frontend docs/Makefiles/scripts
-
-Notes:
-
-- Treat this as the cleanup PR after Phases 10 and 11 are stable; avoid mixing with feature work.
-- Re-run E2E (`e2e/` Playwright) against both dev-proxy and embedded-static workflows once CRA is gone.
+- Status: Implemented
+- What changed:
+  - `03_REACT_EMBEDDING_SOLUTIONS.md` describes the current pnpm/Vite setup. Solution 2 (Maven plugin, not chosen) keeps its original npm example.
+  - Fixed the leftover CRA app name in `public/manifest.json`, old yarn/npm entries in `.gitignore`, and a stale file name in `34_FRONTEND_COMPONENT_TESTING.md`.
+  - `chat-app-backend/README.md` uses `pnpm` for the frontend build.
+  - CRA config, scripts and files were already removed in Phases 10 and 11.
+- Verification, in a clean clone:
+  - `pnpm install`, `make build.fe`, frontend `make test` and backend `make test.fe` pass.
+  - The embedded build served by Spring Boot passes E2E (10 tests), and image preview opens and closes.
+- Out of scope: CI, because the repo has no workflows yet.
 
 ## Rollout Notes
 
@@ -392,7 +316,7 @@ Notes:
 
 ## Tooling replacement summary
 
-| Concern | Today (CRA) | After migration |
+| Concern | Before (CRA) | Now |
 | --- | --- | --- |
 | Package manager | npm | pnpm (`devEngines` enforced) |
 | Dev server | `react-scripts start` | `pnpm dev` (Vite) |
@@ -401,7 +325,7 @@ Notes:
 | Dev proxy | `src/setupProxy.js` | `vite.config.ts` `server.proxy` (`/api`, `/ws`) |
 | Lint | ESLint inside `react-scripts` | `pnpm lint` |
 | Type check | none working (`tsc` fails on 4.9) | `pnpm typecheck` (TypeScript 5.x, `strict`) |
-| `react-scripts` | required | removed after Phase 11 |
+| `react-scripts` | required | removed |
 
 ## Future Higher-Scale Path
 

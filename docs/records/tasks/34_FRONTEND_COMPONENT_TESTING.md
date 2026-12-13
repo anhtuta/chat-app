@@ -15,7 +15,7 @@ This doc defines when to add component tests and how to run them. Individual com
 | ---------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | **Utils**                    | `src/utils/*.test.ts`          | Always, for pure functions and business rules                                                              |
 | **Components with behavior** | `src/components/**/*.test.tsx` | Keyboard handling, focus trap, open/close lifecycle, form validation, conditional UI driven by props/state |
-| **App smoke test**           | `src/App.test.js`              | One happy-path render for routing/auth shell                                                               |
+| **App smoke test**           | `src/App.test.tsx`             | One happy-path render for routing/auth shell                                                               |
 | **E2E**                      | `e2e/` (Playwright)            | Full login → chat flows; see [09_E2E_PLAYWRIGHT.md](09_E2E_PLAYWRIGHT.md)                                  |
 
 ### Prefer util tests when logic can live in a util
@@ -72,17 +72,17 @@ make test              # all tests once
 make test.utils        # src/utils/** only
 make test.components   # src/components/** only
 make test.app          # App smoke test only
-make test.watch        # interactive watch mode (press a for all)
+make test.watch        # interactive watch mode 
 make test.file FILE=ImagePreview
 ```
 
-Equivalent npm command for a one-shot full run:
+Equivalent pnpm command for a one-shot full run:
 
 ```bash
-CI=true npm test -- --watchAll=false
+pnpm test:run
 ```
 
-Note: bare `npm run test` starts watch mode and may only run tests related to recently changed files. Prefer `make test` before commits.
+Note: bare `pnpm test` starts watch mode. Prefer `make test` before commits.
 
 ## Backlog (add tests incrementally)
 

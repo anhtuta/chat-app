@@ -2,6 +2,13 @@
   "name": "chat-app-frontend",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "onFail": "error"
+    }
+  },
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
@@ -15,43 +22,32 @@
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "react-router-dom": "^6.26.0",
-    "react-scripts": "5.0.1",
     "sockjs-client": "^1.6.1",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "build:spring": "react-scripts build && npm run copy-to-spring",
-    "copy-to-spring": "cp -r build/* ../chat-app-backend/src/main/resources/static/",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
-  },
-  "proxy": "http://localhost:9010",
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+    "dev": "vite",
+    "build": "vite build",
+    "build:spring": "vite build && pnpm run copy-to-spring",
+    "copy-to-spring": "test -f build/index.html && S=../chat-app-backend/src/main/resources/static && rm -rf $S/static $S/assets $S/asset-manifest.json && cp -r build/* $S/",
+    "lint": "eslint src",
+    "typecheck": "tsc",
+    "test": "vitest",
+    "test:run": "vitest run"
   },
   "devDependencies": {
-    "@types/jest": "^30.0.0",
-    "@types/node": "^18.19.130",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/sockjs-client": "^1.5.4",
-    "typescript": "^4.9.5"
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jsdom": "^31.2.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }
