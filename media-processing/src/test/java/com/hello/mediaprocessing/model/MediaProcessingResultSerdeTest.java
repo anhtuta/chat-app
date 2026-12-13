@@ -37,6 +37,7 @@ class MediaProcessingResultSerdeTest {
                 Set.of(),
                 "input.mov",
                 "input.thumbnail.jpg",
+                null,
                 "input.transcoded.mp4",
                 80L,
                 false,

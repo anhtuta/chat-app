@@ -1,6 +1,7 @@
 package com.hello.chatapp.service;
 
 import com.hello.chatapp.constant.MediaStatus;
+import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.dto.MediaProcessingResultRequest;
 import com.hello.chatapp.dto.MediaProcessingVideoRenditionRequest;
 import com.hello.chatapp.dto.MediaProcessingVideoMetadataRequest;
@@ -69,20 +70,30 @@ public class MediaProcessingResultService {
         }
         validateSourceObject(media, request);
 
-        applyMetadata(media, request.videoMetadata());
+        boolean image = media.getMessage().getMessageType() == MessageType.IMAGE;
+        applyMetadata(media, request.videoMetadata(), image);
         applyPoster(media, request);
+        applyPreview(media, request);
         applyVideoRenditions(media, request);
         switch (request.status()) {
             case PROCESSING_IN_PROGRESS -> media.setStatus(MediaStatus.PROCESSING_IN_PROGRESS);
             case PROCESSING_FAILED -> media.setStatus(MediaStatus.PROCESSING_FAILED);
-            case MEDIA_READY -> applyReadyResult(media, request);
+            // An image keeps its original upload; only the derivatives above are added.
+            case MEDIA_READY -> {
+                if (image) {
+                    media.setStatus(MediaStatus.MEDIA_READY);
+                } else {
+                    applyReadyResult(media, request);
+                }
+            }
         }
         messageMediaRepository.save(media);
         schedulePendingOriginalCleanup(media);
 
         Long messageId = request.messageId();
+        Long mediaId = request.mediaId();
         AfterCommit.run(
-                () -> publishUpdatedMessage(messageId),
+                () -> publishUpdatedMessageUnlessOthersPending(messageId, mediaId),
                 "Failed to republish processed media messageId=" + messageId);
     }
 
@@ -106,15 +117,17 @@ public class MediaProcessingResultService {
     }
 
     /**
-     * Copies available technical metadata into the chat-owned media row.
+     * Copies available technical metadata into the chat-owned media row. Images have no duration.
      */
-    private void applyMetadata(MessageMedia media, MediaProcessingVideoMetadataRequest metadata) {
+    private void applyMetadata(MessageMedia media, MediaProcessingVideoMetadataRequest metadata, boolean image) {
         if (metadata == null) {
             return;
         }
         media.setWidth(metadata.width());
         media.setHeight(metadata.height());
-        media.setDurationMs(metadata.durationMillis());
+        if (!image) {
+            media.setDurationMs(metadata.durationMillis());
+        }
         media.setDetectedMimeType(metadata.detectedMimeType());
     }
 
@@ -131,6 +144,21 @@ public class MediaProcessingResultService {
             throw new BadRequestException("Poster media object does not exist");
         }
         media.setThumbnailObjectKey(thumbnailObjectKey);
+    }
+
+    /**
+     * Persists an available image preview after verifying the derived asset exists.
+     */
+    private void applyPreview(MessageMedia media, MediaProcessingResultRequest request) {
+        String previewObjectKey = request.previewObjectKey();
+        if (previewObjectKey == null || previewObjectKey.isBlank()) {
+            return;
+        }
+        ObjectStorageProvider provider = storageProviderRegistry.getProvider(media.getStorageProvider());
+        if (!provider.objectExists(previewObjectKey)) {
+            throw new BadRequestException("Preview media object does not exist");
+        }
+        media.setPreviewObjectKey(previewObjectKey);
     }
 
     /**
@@ -218,11 +246,25 @@ public class MediaProcessingResultService {
     }
 
     /**
-     * Maps and republishes the latest committed message state.
+     * Republishes the latest committed message state, unless another attachment of the same message is still
+     * processing. Runs after this callback's commit, so the callback that commits last sees every other attachment
+     * finished and republishes; two callbacks may both republish, which is harmless. An image batch therefore
+     * updates clients once instead of once per image. A single-attachment video always republishes.
+     *
+     * @param messageId message to republish
+     * @param mediaId attachment this callback updated
      */
-    private void publishUpdatedMessage(Long messageId) {
+    private void publishUpdatedMessageUnlessOthersPending(Long messageId, Long mediaId) {
         Message message = messageRepository.findWithMediaById(messageId)
                 .orElseThrow(() -> new NotFoundException("Message with id " + messageId + " not found"));
+        boolean othersPending = message.getAttachments().stream()
+                .filter(attachment -> !mediaId.equals(attachment.getId()))
+                .anyMatch(attachment -> attachment.getStatus() == MediaStatus.PROCESSING_PENDING
+                        || attachment.getStatus() == MediaStatus.PROCESSING_IN_PROGRESS);
+        if (othersPending) {
+            logger.debug("Deferring republish of messageId={} until its other attachments finish", messageId);
+            return;
+        }
         MessageResponse response = Objects.requireNonNull(messageResponseMapper.toResponse(message));
         if (message.getGroup() == null) {
             realtimeMessageDeliveryService.publishToPublic(response);

@@ -17,6 +17,7 @@ import io.minio.errors.ErrorResponseException;
 import io.minio.messages.CORSConfiguration;
 import io.minio.messages.Part;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -40,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Exercises the first executable object-storage contract slice against a disposable
- * S3-compatible container.
+ * S3-compatible container. The suite skips when Docker is not available.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ObjectStorageContractIntegrationTest {
@@ -56,6 +57,7 @@ class ObjectStorageContractIntegrationTest {
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private int s3Port;
     private int consolePort;
+    private boolean dockerAvailable;
 
     /**
      * Starts a disposable S3-compatible container through the local Docker CLI and
@@ -63,6 +65,8 @@ class ObjectStorageContractIntegrationTest {
      */
     @BeforeAll
     void startDisposableStorage() throws Exception {
+        Assumptions.assumeTrue(DockerAvailability.isAvailable(), "Docker is required for the storage contract suite");
+        dockerAvailable = true;
         stopContainerIfPresent();
         runCommand(List.of(
                 "docker", "run", "-d", "--rm",
@@ -84,11 +88,13 @@ class ObjectStorageContractIntegrationTest {
     }
 
     /**
-     * Removes the disposable storage container after the contract slice completes.
+     * Removes the disposable storage container if setup passed the Docker check.
      */
     @AfterAll
     void stopDisposableStorage() throws Exception {
-        stopContainerIfPresent();
+        if (dockerAvailable) {
+            stopContainerIfPresent();
+        }
     }
 
     /**

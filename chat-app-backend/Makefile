@@ -3,7 +3,7 @@
 .PHONY: stop restart restart.be2 logs clean status check.env check.env.local
 .PHONY: db.migrate db.info db.clean db.repair
 .PHONY: test.be test.be.ut test.be.it test.fe test.e2e
-.PHONY: storage.migration.up storage.migrate.local
+.PHONY: storage.migration.up storage.migrate.local storage.verify.local
 
 .DEFAULT_GOAL := help
 
@@ -45,6 +45,7 @@ help:
 	@echo "  make clean       - Remove stopped containers and volumes"
 	@echo "  make storage.migration.up    - Start local MinIO source + RustFS target for migration rehearsal"
 	@echo "  make storage.migrate.local   - Copy local MinIO objects into RustFS with the migration helper"
+	@echo "  make storage.verify.local    - Compare content and content types of local MinIO and RustFS"
 	@echo ""
 	@echo "Database Migration Commands:"
 	@echo "  make db.migrate  - Run Flyway migrations"
@@ -73,7 +74,7 @@ start: start.all
 start.all: check.env
 	@echo "🚀 Starting Chat App with Docker..."
 	@echo "🔨 Building frontend..."
-	@cd ../chat-app-frontend && npm run build:spring && cd ../chat-app-backend
+	@cd ../chat-app-frontend && pnpm run build:spring && cd ../chat-app-backend
 	@echo "🔨 Building and starting services..."
 	docker-compose --profile multi-instance up -d --build
 	@echo "✅ Services started!"
@@ -105,7 +106,7 @@ upbd.instance-2: check.env
 # Build FE and copy to BE static resources
 build.fe:
 	@echo "🔨 Building frontend and copying to Spring Boot..."
-	@cd ../chat-app-frontend && npm run build:spring && cd ../chat-app-backend
+	@cd ../chat-app-frontend && pnpm run build:spring && cd ../chat-app-backend
 	@echo "✅ Frontend built and copied to src/main/resources/static/"
 
 # Build FE, copy to BE static resources, and run BE
@@ -133,7 +134,7 @@ test.be.it:
 
 test.fe:
 	@echo "🚀 Running frontend tests..."
-	@cd ../chat-app-frontend && npm test
+	@cd ../chat-app-frontend && pnpm test
 
 # Used by Cursor "Debug Backend (make run.be)" launch config.
 # Ensures .env.local exists and compiles with the same env vars as make run.be.
@@ -145,7 +146,7 @@ debug.prepare: check.env.local
 run.fe:
 	@echo "🚀 Running React dev server (Terminal 2)..."
 	@echo "📝 API proxy configured to http://localhost:9010"
-	@cd ../chat-app-frontend && npm start
+	@cd ../chat-app-frontend && pnpm dev
 
 run.bot:
 	@echo "🚀 Running Bot simulator..."
@@ -161,6 +162,11 @@ storage.migrate.local: check.env
 	docker compose --profile local-migration up -d minio-migration-source rustfs rustfs-bootstrap
 	docker compose --profile local-migration run --rm --no-deps local-storage-migrator
 	@echo "✅ Local migration helper finished."
+
+storage.verify.local: check.env
+	@echo "🔎 Comparing local MinIO and RustFS buckets..."
+	docker compose --profile local-migration up -d minio-migration-source rustfs rustfs-bootstrap
+	docker compose --profile local-migration run --rm --no-deps local-storage-migrator verify
 
 test.e2e:
 	@echo "🚀 Running E2E tests..."

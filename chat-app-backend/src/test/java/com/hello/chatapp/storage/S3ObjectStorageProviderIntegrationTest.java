@@ -2,6 +2,7 @@ package com.hello.chatapp.storage;
 
 import com.hello.chatapp.config.MediaStorageProperties;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -23,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Verifies the AWS SDK v2 S3 provider implementation against a disposable S3-compatible container.
+ * The suite skips when Docker is not available.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class S3ObjectStorageProviderIntegrationTest {
@@ -39,12 +41,15 @@ class S3ObjectStorageProviderIntegrationTest {
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private int s3Port;
     private S3ObjectStorageProvider provider;
+    private boolean dockerAvailable;
 
     /**
      * Starts the disposable S3-compatible container and initializes the provider under test.
      */
     @BeforeAll
     void setUp() throws Exception {
+        Assumptions.assumeTrue(DockerAvailability.isAvailable(), "Docker is required for the S3 provider suite");
+        dockerAvailable = true;
         stopContainerIfPresent();
         runCommand(List.of(
                 "docker", "run", "-d", "--rm",
@@ -66,17 +71,20 @@ class S3ObjectStorageProviderIntegrationTest {
         properties.getS3().setBucket(BUCKET);
         properties.getS3().setRegion("us-east-1");
         properties.getS3().setEndpoint(endpoint());
+        properties.getS3().setPublicEndpoint("http://127.0.0.1:" + s3Port);
         properties.getS3().setPathStyleAccess(true);
         provider = new S3ObjectStorageProvider(properties);
         provider.ensureBucketExistsWhenActive();
     }
 
     /**
-     * Removes the disposable provider test container after the integration test suite finishes.
+     * Removes the disposable provider test container if setup passed the Docker check.
      */
     @AfterAll
     void tearDown() throws Exception {
-        stopContainerIfPresent();
+        if (dockerAvailable) {
+            stopContainerIfPresent();
+        }
     }
 
     /**

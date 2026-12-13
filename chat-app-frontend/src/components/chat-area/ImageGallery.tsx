@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import type { ChatAttachment } from "../../types/chat";
-import { getAttachmentDisplayUrl, MESSAGE_TYPES } from "./mediaUtils";
+import { getAttachmentDisplayUrl, getImageAspectRatio, getImageTileUrl, MESSAGE_TYPES } from "./mediaUtils";
 import ImagePreview, { type ImagePreviewItem } from "./ImagePreview";
 
 interface ImageGalleryProps {
   attachments: ChatAttachment[];
 }
 
+/** Lightbox URL: always the full original. */
 function resolvePreviewUrl(attachment: ChatAttachment): string | null {
   return (
     attachment.contentUrl
@@ -18,6 +19,7 @@ function resolvePreviewUrl(attachment: ChatAttachment): string | null {
 
 function ImageGallery({ attachments }: ImageGalleryProps) {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const inGrid = attachments.length > 1;
 
   const previewImages = useMemo(() => {
     const items: Array<ImagePreviewItem & { sourceIndex: number }> = [];
@@ -46,9 +48,9 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
 
   return (
     <div className="image-gallery-wrapper">
-      <Box className={`chat-message-image-gallery ${attachments.length > 1 ? "multi" : "single"}`}>
+      <Box className={`chat-message-image-gallery ${inGrid ? "multi" : "single"}`}>
         {attachments.map((attachment, index) => {
-          const imageUrl = getAttachmentDisplayUrl(MESSAGE_TYPES.IMAGE, attachment);
+          const imageUrl = getImageTileUrl(attachment, inGrid);
           const canPreview = Boolean(resolvePreviewUrl(attachment));
 
           return (
@@ -66,6 +68,7 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
                   src={imageUrl}
                   alt={attachment.originalFilename || `Image ${index + 1}`}
                   className="chat-message-image"
+                  style={{ aspectRatio: getImageAspectRatio(attachment) }}
                   loading="lazy"
                 />
               ) : (

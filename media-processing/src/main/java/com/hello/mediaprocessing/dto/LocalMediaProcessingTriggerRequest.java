@@ -1,5 +1,6 @@
 package com.hello.mediaprocessing.dto;
 
+import com.hello.mediaprocessing.constant.MediaProcessingMessageType;
 import com.hello.mediaprocessing.constant.ProcessingTarget;
 import io.micronaut.serde.annotation.Serdeable;
 import jakarta.validation.constraints.NotBlank;
@@ -15,6 +16,8 @@ import java.util.List;
  * @param jobId optional idempotency key; a random id is generated when omitted
  * @param messageId optional fake chat message id for the worker payload
  * @param mediaId optional fake media row id for the worker payload
+ * @param messageType {@code VIDEO} (default) or {@code IMAGE}; image jobs default to {@code image/jpeg} and
+ *        metadata, thumbnail and preview targets
  */
 @Serdeable
 public record LocalMediaProcessingTriggerRequest(
@@ -24,5 +27,6 @@ public record LocalMediaProcessingTriggerRequest(
         List<ProcessingTarget> processingTargets,
         String jobId,
         Long messageId,
-        Long mediaId) {
+        Long mediaId,
+        MediaProcessingMessageType messageType) {
 }

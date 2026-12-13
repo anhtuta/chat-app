@@ -62,6 +62,35 @@ public class RabbitMQConfig {
     }
 
     /**
+     * Declares the durable queue for image jobs, consumed separately from video jobs.
+     *
+     * @param properties media-processing topology settings
+     * @return durable image processing queue
+     */
+    @Bean
+    public Queue mediaProcessingImageQueue(MediaProcessingIntegrationProperties properties) {
+        return QueueBuilder.durable(properties.getImageQueue()).build();
+    }
+
+    /**
+     * Binds the image queue to the processing exchange with the image routing key.
+     *
+     * @param mediaProcessingImageQueue image processing queue
+     * @param mediaProcessingExchange processing exchange
+     * @param properties media-processing topology settings
+     * @return queue binding
+     */
+    @Bean
+    public Binding mediaProcessingImageBinding(
+            Queue mediaProcessingImageQueue,
+            DirectExchange mediaProcessingExchange,
+            MediaProcessingIntegrationProperties properties) {
+        return BindingBuilder.bind(mediaProcessingImageQueue)
+                .to(mediaProcessingExchange)
+                .with(properties.getImageRoutingKey());
+    }
+
+    /**
      * AmqpAdmin bean for managing RabbitMQ resources (queues, exchanges, bindings).
      * 
      * Used by: CustomRabbitMQBrokerHandler

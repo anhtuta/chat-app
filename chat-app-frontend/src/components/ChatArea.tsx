@@ -112,7 +112,7 @@ function ChatArea({
         task.canceled = true;
         task.abort?.();
       });
-      revokePreviewUrls(pendingMediaMessagesRef.current);
+      revokePreviewUrls(pendingMediaMessagesRef.current.flatMap((message) => message.attachments));
       revokePreviewUrls(selectedMediaRef.current);
     }
   ), []);
@@ -796,7 +796,7 @@ function buildChatKey(chatId: ChatRouteId): string {
   return chatId === "public" ? "public" : String(chatId);
 }
 
-function revokePreviewUrls(attachments?: any) {
+function revokePreviewUrls(attachments?: { localPreviewUrl?: string | null }[]) {
   (attachments || []).forEach((attachment) => {
     if (attachment?.localPreviewUrl) {
       URL.revokeObjectURL(attachment.localPreviewUrl);

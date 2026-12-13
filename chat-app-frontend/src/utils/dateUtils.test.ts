@@ -3,12 +3,12 @@ import { formatAbsoluteTimeVi, formatRelativeTime } from "./dateUtils";
 describe("dateUtils", () => {
   describe("formatRelativeTime", () => {
     beforeEach(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date("2026-07-30T12:00:00.000Z"));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-07-30T12:00:00.000Z"));
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it("returns just now for missing, invalid, future, or recent timestamps", () => {

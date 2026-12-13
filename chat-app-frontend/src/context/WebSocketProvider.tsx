@@ -211,6 +211,8 @@ export function WebSocketProvider({ children, username }: WebSocketProviderProps
       unsubscribeUserGroupUpdates();
       disconnectWebSocket();
     };
+    // Connect once on mount. resubscribeAll only reads refs, so a stale closure is safe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const value = useMemo<WebSocketContextValue>(

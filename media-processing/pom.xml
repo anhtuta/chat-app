@@ -19,6 +19,8 @@
     <jdk.version>25</jdk.version>
     <release.version>25</release.version>
     <micronaut.version>5.1.0</micronaut.version>
+    <!-- Keep in step with chat-app-backend. -->
+    <aws.sdk.version>2.26.21</aws.sdk.version>
     <micronaut.runtime>netty</micronaut.runtime>
     <micronaut.aot.enabled>false</micronaut.aot.enabled>
     <micronaut.aot.packageName>com.hello.mediaprocessing.aot.generated</micronaut.aot.packageName>
@@ -32,6 +34,18 @@
     </repository>
   </repositories>
 
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws.sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
 
@@ -53,18 +67,21 @@
       <scope>compile</scope>
     </dependency>
 
+    <!-- The worker uses only the synchronous client, so the Netty async client is excluded. -->
     <dependency>
-      <groupId>io.minio</groupId>
-      <artifactId>minio</artifactId>
-      <version>9.0.3</version>
-      <scope>compile</scope>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
 
-    <!-- MinIO 9 pulls okhttp 5, whose classes live in okhttp-jvm; needed for compilation. -->
     <dependency>
-      <groupId>com.squareup.okhttp3</groupId>
-      <artifactId>okhttp-jvm</artifactId>
-      <version>5.3.2</version>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
       <scope>compile</scope>
     </dependency>
 

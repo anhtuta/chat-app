@@ -19,7 +19,7 @@ export function isGroupAtOrOverMemberLimit(
   if (isUnlimitedMaxMembers(maxMembers)) {
     return false;
   }
-  return memberCount >= maxMembers;
+  return memberCount >= (maxMembers as number);
 }
 
 /**

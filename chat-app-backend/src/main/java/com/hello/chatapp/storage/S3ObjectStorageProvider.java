@@ -2,10 +2,13 @@ package com.hello.chatapp.storage;
 
 import com.hello.chatapp.config.MediaStorageProperties;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.regions.Region;
@@ -46,10 +49,24 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
 
     private static final Logger logger = LoggerFactory.getLogger(S3ObjectStorageProvider.class);
 
+    /**
+     * Historical application default that must not be used against a real bucket.
+     */
+    static final String PLACEHOLDER_ACCESS_KEY = "test-access-key";
+
+    /**
+     * Historical application default that must not be used against a real bucket.
+     */
+    static final String PLACEHOLDER_SECRET_KEY = "test-secret-key";
+
     private final MediaStorageProperties mediaStorageProperties;
+    private final MediaStorageProperties.S3 s3;
+    private volatile S3Client s3Client;
+    private volatile S3Presigner s3Presigner;
 
     public S3ObjectStorageProvider(MediaStorageProperties mediaStorageProperties) {
         this.mediaStorageProperties = mediaStorageProperties;
+        this.s3 = mediaStorageProperties.getS3();
     }
 
     /**
@@ -60,12 +77,14 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         if (mediaStorageProperties.getProvider() != ObjectStorageProviderType.S3) {
             return;
         }
+        warnIfPresignedEndpointIsInsecure();
+        rejectPlaceholderCredentials();
 
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
+        try {
+            s3Client().headBucket(HeadBucketRequest.builder().bucket(s3.getBucket()).build());
         } catch (NoSuchBucketException e) {
             createBucket(s3);
+            return;
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
                 createBucket(s3);
@@ -78,13 +97,27 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
+     * Closes the cached S3 client and presigner when the provider shuts down.
+     */
+    @PreDestroy
+    public void close() {
+        S3Client client = s3Client;
+        if (client != null) {
+            client.close();
+        }
+        S3Presigner presigner = s3Presigner;
+        if (presigner != null) {
+            presigner.close();
+        }
+    }
+
+    /**
      * Returns resolved connection metadata for the configured S3-compatible provider.
      *
      * @return storage provider descriptor used by the application
      */
     @Override
     public ObjectStorageProviderDescriptor describe() {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         return new ObjectStorageProviderDescriptor(
                 getType(),
                 s3.getBucket(),
@@ -112,19 +145,16 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String buildUploadUrl(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
                 .build();
-        try (S3Presigner presigner = buildPresigner()) {
-            return presigner.presignPutObject(PutObjectPresignRequest.builder()
-                            .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
-                            .putObjectRequest(request)
-                            .build())
-                    .url()
-                    .toString();
-        }
+        return presigner().presignPutObject(PutObjectPresignRequest.builder()
+                        .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
+                        .putObjectRequest(request)
+                        .build())
+                .url()
+                .toString();
     }
 
     /**
@@ -135,14 +165,11 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String createMultipartUpload(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            return s3Client.createMultipartUpload(CreateMultipartUploadRequest.builder()
-                            .bucket(s3.getBucket())
-                            .key(objectKey)
-                            .build())
-                    .uploadId();
-        }
+        return s3Client().createMultipartUpload(CreateMultipartUploadRequest.builder()
+                        .bucket(s3.getBucket())
+                        .key(objectKey)
+                        .build())
+                .uploadId();
     }
 
     /**
@@ -155,21 +182,18 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String buildMultipartUploadPartUrl(String objectKey, String multipartUploadId, int partNumber) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         UploadPartRequest request = UploadPartRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
                 .uploadId(multipartUploadId)
                 .partNumber(partNumber)
                 .build();
-        try (S3Presigner presigner = buildPresigner()) {
-            return presigner.presignUploadPart(UploadPartPresignRequest.builder()
-                            .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
-                            .uploadPartRequest(request)
-                            .build())
-                    .url()
-                    .toString();
-        }
+        return presigner().presignUploadPart(UploadPartPresignRequest.builder()
+                        .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
+                        .uploadPartRequest(request)
+                        .build())
+                .url()
+                .toString();
     }
 
     /**
@@ -184,7 +208,6 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             String objectKey,
             String multipartUploadId,
             List<ObjectStorageCompletedPart> parts) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         List<CompletedPart> completedParts = parts.stream()
                 .sorted(Comparator.comparingInt(ObjectStorageCompletedPart::partNumber))
                 .map(part -> CompletedPart.builder()
@@ -195,14 +218,12 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
         CompletedMultipartUpload completedUpload = CompletedMultipartUpload.builder()
                 .parts(completedParts)
                 .build();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.completeMultipartUpload(CompleteMultipartUploadRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .uploadId(multipartUploadId)
-                    .multipartUpload(completedUpload)
-                    .build());
-        }
+        s3Client().completeMultipartUpload(CompleteMultipartUploadRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .uploadId(multipartUploadId)
+                .multipartUpload(completedUpload)
+                .build());
     }
 
     /**
@@ -213,14 +234,11 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public void abortMultipartUpload(String objectKey, String multipartUploadId) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.abortMultipartUpload(AbortMultipartUploadRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .uploadId(multipartUploadId)
-                    .build());
-        }
+        s3Client().abortMultipartUpload(AbortMultipartUploadRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .uploadId(multipartUploadId)
+                .build());
     }
 
     /**
@@ -231,19 +249,16 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public String buildReadUrl(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
         GetObjectRequest request = GetObjectRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
                 .build();
-        try (S3Presigner presigner = buildPresigner()) {
-            return presigner.presignGetObject(GetObjectPresignRequest.builder()
-                            .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getReadUrlTtlMinutes()))
-                            .getObjectRequest(request)
-                            .build())
-                    .url()
-                    .toString();
-        }
+        return presigner().presignGetObject(GetObjectPresignRequest.builder()
+                        .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getReadUrlTtlMinutes()))
+                        .getObjectRequest(request)
+                        .build())
+                .url()
+                .toString();
     }
 
     /**
@@ -254,9 +269,8 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public boolean objectExists(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.headObject(HeadObjectRequest.builder()
+        try {
+            s3Client().headObject(HeadObjectRequest.builder()
                     .bucket(s3.getBucket())
                     .key(objectKey)
                     .build());
@@ -278,13 +292,10 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     @Override
     public void deleteObject(String objectKey) {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        try (S3Client s3Client = buildS3Client()) {
-            s3Client.deleteObject(DeleteObjectRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .build());
-        }
+        s3Client().deleteObject(DeleteObjectRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .build());
     }
 
     /**
@@ -293,7 +304,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @param s3 resolved S3 configuration
      */
     private void createBucket(MediaStorageProperties.S3 s3) {
-        try (S3Client s3Client = buildS3Client()) {
+        try {
             CreateBucketRequest.Builder request = CreateBucketRequest.builder()
                     .bucket(s3.getBucket());
             if ((s3.getEndpoint() == null || s3.getEndpoint().isBlank()) && !"us-east-1".equals(s3.getRegion())) {
@@ -301,7 +312,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                         .locationConstraint(BucketLocationConstraint.fromValue(s3.getRegion()))
                         .build());
             }
-            s3Client.createBucket(request.build());
+            s3Client().createBucket(request.build());
             logger.info("Created S3 bucket {}", s3.getBucket());
         } catch (S3Exception e) {
             String errorCode = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
@@ -309,6 +320,24 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 return;
             }
             throw new IllegalStateException("Failed to create S3 bucket", e);
+        }
+    }
+
+    /**
+     * Returns the shared S3 client, creating it on the first S3 operation.
+     *
+     * @return cached S3 client
+     */
+    private S3Client s3Client() {
+        S3Client existing = s3Client;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (s3Client == null) {
+                s3Client = buildS3Client();
+            }
+            return s3Client;
         }
     }
 
@@ -330,7 +359,25 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Builds an S3 presigner with the same endpoint and signing settings as the synchronous client.
+     * Returns the shared S3 presigner, creating it on the first presign call.
+     *
+     * @return cached S3 presigner
+     */
+    private S3Presigner presigner() {
+        S3Presigner existing = s3Presigner;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (s3Presigner == null) {
+                s3Presigner = buildPresigner();
+            }
+            return s3Presigner;
+        }
+    }
+
+    /**
+     * Builds an S3 presigner using the public endpoint when configured.
      *
      * @return configured S3 presigner
      */
@@ -339,7 +386,10 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .region(resolveRegion())
                 .credentialsProvider(resolveCredentialsProvider())
                 .serviceConfiguration(resolveS3Configuration());
-        URI endpoint = resolveEndpointOverride();
+        String publicEndpoint = s3.getPublicEndpoint();
+        URI endpoint = publicEndpoint == null || publicEndpoint.isEmpty()
+                ? resolveEndpointOverride()
+                : parseEndpoint(publicEndpoint);
         if (endpoint != null) {
             builder.endpointOverride(endpoint);
         }
@@ -352,19 +402,27 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @return AWS SDK region object
      */
     private Region resolveRegion() {
-        return Region.of(mediaStorageProperties.getS3().getRegion());
+        return Region.of(s3.getRegion());
     }
 
     /**
-     * Returns the configured static access-key credential provider.
+     * Returns static credentials when both keys are set, otherwise the AWS default chain.
      *
-     * @return static credential provider
+     * @return credential provider for the S3 client and presigner
      */
-    private StaticCredentialsProvider resolveCredentialsProvider() {
-        MediaStorageProperties.S3 s3 = mediaStorageProperties.getS3();
-        return StaticCredentialsProvider.create(AwsBasicCredentials.create(
-                s3.getAccessKey(),
-                s3.getSecretKey()));
+    private AwsCredentialsProvider resolveCredentialsProvider() {
+        String accessKey = s3.getAccessKey();
+        String secretKey = s3.getSecretKey();
+        boolean hasAccessKey = accessKey != null && !accessKey.isBlank();
+        boolean hasSecretKey = secretKey != null && !secretKey.isBlank();
+        if (hasAccessKey && hasSecretKey) {
+            return StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey));
+        }
+        if (hasAccessKey || hasSecretKey) {
+            throw new IllegalStateException(
+                    "S3 access key and secret key must both be set, or both be omitted to use the AWS default credential chain");
+        }
+        return DefaultCredentialsProvider.create();
     }
 
     /**
@@ -373,11 +431,60 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      * @return custom endpoint URI or {@code null} for the AWS default endpoint resolution
      */
     private URI resolveEndpointOverride() {
-        String endpoint = mediaStorageProperties.getS3().getEndpoint();
-        if (endpoint == null || endpoint.isBlank()) {
+        String endpoint = s3.getEndpoint();
+        if (endpoint == null || endpoint.isEmpty()) {
             return null;
         }
-        return URI.create(endpoint);
+        return parseEndpoint(endpoint);
+    }
+
+    /**
+     * Rejects the built-in placeholder keys so an unset production config fails before calling S3.
+     */
+    private void rejectPlaceholderCredentials() {
+        if (PLACEHOLDER_ACCESS_KEY.equals(s3.getAccessKey()) || PLACEHOLDER_SECRET_KEY.equals(s3.getSecretKey())) {
+            throw new IllegalStateException(
+                    "S3 credentials still use placeholder defaults. Set CHAT_MEDIA_S3_ACCESS_KEY and "
+                            + "CHAT_MEDIA_S3_SECRET_KEY, or leave both blank to use the AWS default credential chain.");
+        }
+    }
+
+    /**
+     * Warns when browser presigned URLs would be served over HTTP.
+     */
+    private void warnIfPresignedEndpointIsInsecure() {
+        String publicEndpoint = s3.getPublicEndpoint();
+        String presignEndpoint = publicEndpoint == null || publicEndpoint.isBlank()
+                ? s3.getEndpoint()
+                : publicEndpoint;
+        if (presignEndpoint == null || presignEndpoint.isBlank()) {
+            return;
+        }
+        if ("http".equalsIgnoreCase(parseEndpoint(presignEndpoint).getScheme())) {
+            logger.warn(
+                    "S3 presigned URLs use HTTP ({}). Use an HTTPS public endpoint outside local development.",
+                    presignEndpoint);
+        }
+    }
+
+    /**
+     * Parses one configured S3 endpoint and requires an absolute URL with a scheme and host.
+     *
+     * @param endpoint configured endpoint
+     * @return parsed endpoint URI
+     */
+    private URI parseEndpoint(String endpoint) {
+        URI uri;
+        try {
+            uri = URI.create(endpoint);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Invalid S3 endpoint: " + endpoint, e);
+        }
+        if (endpoint.isBlank() || uri.getScheme() == null || uri.getScheme().isBlank()
+                || uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new IllegalStateException("Invalid S3 endpoint: " + endpoint);
+        }
+        return uri;
     }
 
     /**
@@ -387,7 +494,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
      */
     private S3Configuration resolveS3Configuration() {
         return S3Configuration.builder()
-                .pathStyleAccessEnabled(mediaStorageProperties.getS3().isPathStyleAccess())
+                .pathStyleAccessEnabled(s3.isPathStyleAccess())
                 .build();
     }
 

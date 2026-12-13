@@ -1,0 +1,50 @@
+# Sidebar and unread counts
+
+The left sidebar lists the user's groups, each with its latest message preview and an unread badge. It updates in realtime while the user is in another chat, and unread counts survive logout.
+
+## What users see
+
+- Groups sorted by latest activity, each showing the latest message, its sender and time.
+- A per-group unread badge and a total unread count.
+- Changes to their groups as they happen: new messages, members joining or leaving, renames, their own role changing, or being removed from a group.
+
+## How it works
+
+**Initial load.** `GET /api/groups` returns each group with its latest-message fields and `unreadCount`. The server computes all unread counts with one query (`findUnreadCountRowsByUserId`).
+
+**Latest message.** The `groups` table stores the latest message's preview, sender and time. A new message updates them with a conditional `UPDATE` that only succeeds when the incoming message is newer, by timestamp and then by id. Concurrent senders therefore never overwrite a newer preview, without locking the row. Editing or deleting the latest message refreshes the preview after the moderation transaction commits (`refreshGroupLatestMessage`).
+
+**Realtime updates.** Each user subscribes once to `/topic/user.{username}.group-updates` and receives `GroupSummaryUpdate` payloads from `GroupSummaryUpdatePublisher`. There are two delivery modes:
+
+| Mode | Used for | Timing |
+|------|----------|--------|
+| Fan-out to members | New messages, membership system events, name or description changes | Buffered 3 s per group; only the latest update in that window is sent |
+| Direct to one user | Being kicked, banned or leaving (`removed=true`); own role changes | Immediate |
+
+Fan-out skips members who have no open `group-updates` subscription anywhere in the cluster, using a per-user counter in Redis. The client ignores updates older than what it already shows, so updates arriving out of order are harmless.
+
+**Unread counts.** Each membership row stores a read cursor, `group_participants.last_read_message_id`. Unread is the number of messages in the group newer than the cursor. When the user views a group, the client sends `POST /api/groups/{groupId}/read` with the latest visible message id and clears the badge locally. For groups the user is not viewing, the client increments the badge itself when a summary update arrives; `GroupSummaryUpdate` does not carry an unread count.
+
+## API
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/groups` | Groups with latest message and `unreadCount` |
+| `POST /api/groups/{groupId}/read` | Move the read cursor (`lastReadMessageId` must belong to the group) |
+| STOMP `/topic/user.{username}.group-updates` | Realtime `GroupSummaryUpdate` payloads |
+
+Every event that publishes a `GroupSummaryUpdate`, with example payloads: [38](../records/tasks/38_GROUP_SUMMARY_UPDATE.md).
+
+## Known gaps
+
+- Mark-read writes once per call, and a busy group can trigger many calls. Batching on the client and keeping the cursor from moving backwards are planned in [41](../records/tasks/41_READ_CURSOR_WRITE_SCALING.md) (draft).
+- The fan-out still loops over all members and reads their usernames on each flush; only the publish is skipped for offline users.
+
+## Records
+
+- [05 Group latest message update strategy](../records/tasks/05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md)
+- [06 Realtime group sidebar update strategy](../records/tasks/06_REALTIME_GROUP_SIDEBAR_UPDATE_STRATEGY.md)
+- [07 Unread messages and notifications](../records/tasks/07_UNREAD_MESSAGES_NOTIFICATION_STRATEGY.md)
+- [11 Group summary update fan-out scaling](../records/tasks/11_GROUP_SUMMARY_UPDATE_FANOUT_SCALING.md): 3 s buffering and online-only fan-out
+- [38 `GroupSummaryUpdate` payload](../records/tasks/38_GROUP_SUMMARY_UPDATE.md)
+- [41 Read cursor write scaling](../records/tasks/41_READ_CURSOR_WRITE_SCALING.md)

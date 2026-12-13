@@ -6,11 +6,13 @@ import com.hello.mediaprocessing.constant.MediaProcessingJobStatus;
 import com.hello.mediaprocessing.constant.MediaProcessingMessageType;
 import com.hello.mediaprocessing.constant.ProcessingTarget;
 import com.hello.mediaprocessing.constant.VideoTranscodeMode;
+import com.hello.mediaprocessing.exception.ImageProcessingException;
 import com.hello.mediaprocessing.exception.MediaProcessingSourceLoadException;
 import com.hello.mediaprocessing.exception.VideoMetadataExtractionException;
 import com.hello.mediaprocessing.exception.VideoPosterGenerationException;
 import com.hello.mediaprocessing.exception.VideoRenditionGenerationException;
 import com.hello.mediaprocessing.exception.VideoTranscodeException;
+import com.hello.mediaprocessing.model.ImageDerivativeOutcome;
 import com.hello.mediaprocessing.model.MediaProcessingJobMessage;
 import com.hello.mediaprocessing.model.MediaProcessingResult;
 import com.hello.mediaprocessing.model.ObjectStorageUploadResult;
@@ -35,7 +37,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Validates, deduplicates, and advances processing jobs through metadata extraction, poster generation, and video transcode.
+ * Validates, deduplicates, and advances processing jobs through metadata extraction, poster generation, and video transcode,
+ * or through the image thumbnail and preview pipeline.
  */
 @Singleton
 public class MediaProcessingJobHandler {
@@ -49,6 +52,7 @@ public class MediaProcessingJobHandler {
     private final VideoPosterGenerator videoPosterGenerator;
     private final VideoTranscoder videoTranscoder;
     private final VideoMobileRenditionGenerator videoMobileRenditionGenerator;
+    private final ImageDerivativeProcessor imageDerivativeProcessor;
     private final ObjectStorageUploaderRegistry uploaderRegistry;
     private final MediaProcessingResultSink resultSink;
     private final Validator validator;
@@ -61,6 +65,7 @@ public class MediaProcessingJobHandler {
             VideoPosterGenerator videoPosterGenerator,
             VideoTranscoder videoTranscoder,
             VideoMobileRenditionGenerator videoMobileRenditionGenerator,
+            ImageDerivativeProcessor imageDerivativeProcessor,
             ObjectStorageUploaderRegistry uploaderRegistry,
             MediaProcessingResultSink resultSink,
             Validator validator) {
@@ -71,6 +76,7 @@ public class MediaProcessingJobHandler {
         this.videoPosterGenerator = videoPosterGenerator;
         this.videoTranscoder = videoTranscoder;
         this.videoMobileRenditionGenerator = videoMobileRenditionGenerator;
+        this.imageDerivativeProcessor = imageDerivativeProcessor;
         this.uploaderRegistry = uploaderRegistry;
         this.resultSink = resultSink;
         this.validator = validator;
@@ -107,7 +113,7 @@ public class MediaProcessingJobHandler {
         boolean terminalSuccess = false;
         try {
             try (LoadedMediaSource source = sourceLoader.load(job)) {
-                Set<ProcessingTarget> implementedTargets = resolveImplementedTargets();
+                Set<ProcessingTarget> implementedTargets = resolveImplementedTargets(job.messageType());
                 Set<ProcessingTarget> actionableTargets = EnumSet.copyOf(enabledTargets);
                 actionableTargets.retainAll(implementedTargets);
 
@@ -129,6 +135,7 @@ public class MediaProcessingJobHandler {
                             null,
                             null,
                             null,
+                            null,
                             false,
                             List.of()));
                     return MediaProcessingJobStatus.PROCESSING_IN_PROGRESS;
@@ -139,6 +146,15 @@ public class MediaProcessingJobHandler {
                         job,
                         "handoff=" + workerProperties.getHandoff() + ", localSource=" + source.getLocalFile() + ", contentType=" +
                                 source.getContentType() + ", bytes=" + source.getObjectSize());
+
+                if (job.messageType() == MediaProcessingMessageType.IMAGE) {
+                    MediaProcessingJobStatus imageStatus = handleImage(job, source, enabledTargets, actionableTargets);
+                    if (imageStatus == MediaProcessingJobStatus.MEDIA_READY) {
+                        deduplicationStore.markCompleted(job.jobId());
+                        terminalSuccess = true;
+                    }
+                    return imageStatus;
+                }
 
                 Set<ProcessingTarget> completedTargets = EnumSet.noneOf(ProcessingTarget.class);
                 VideoMetadata videoMetadata = null;
@@ -221,6 +237,7 @@ public class MediaProcessingJobHandler {
                         Set.copyOf(pendingTargets),
                         job.objectKey(),
                         thumbnailObjectKey,
+                        null,
                         transcodedObjectKey,
                         canonicalObjectSize,
                         reusedOriginalObject,
@@ -242,6 +259,7 @@ public class MediaProcessingJobHandler {
                 | VideoMetadataExtractionException
                 | VideoPosterGenerationException
                 | VideoTranscodeException
+                | ImageProcessingException
                 | ObjectStorageUploadException e) {
             logTransition(
                     MediaProcessingJobStatus.PROCESSING_FAILED,
@@ -259,6 +277,7 @@ public class MediaProcessingJobHandler {
                     null,
                     null,
                     null,
+                    null,
                     false,
                     List.of()));
             return MediaProcessingJobStatus.PROCESSING_FAILED;
@@ -270,11 +289,62 @@ public class MediaProcessingJobHandler {
     }
 
     /**
-     * Returns the processing targets currently implemented by this worker phase.
+     * Runs the image pipeline and reports its result. Targets the pipeline skips (small or unsupported images)
+     * still count as completed, because there is nothing left to do for them.
      *
+     * @param job image job being handled
+     * @param source downloaded original
+     * @param enabledTargets targets enabled by feature flags
+     * @param actionableTargets enabled targets this worker implements
+     * @return {@code MEDIA_READY}, or {@code PROCESSING_IN_PROGRESS} when an enabled target is not implemented
+     */
+    private MediaProcessingJobStatus handleImage(
+            MediaProcessingJobMessage job,
+            LoadedMediaSource source,
+            Set<ProcessingTarget> enabledTargets,
+            Set<ProcessingTarget> actionableTargets) {
+        logTransition(MediaProcessingJobStatus.PROCESSING_IN_PROGRESS, job, "actionableTargets=" + actionableTargets);
+        ImageDerivativeOutcome outcome = imageDerivativeProcessor.process(job, source, actionableTargets);
+
+        Set<ProcessingTarget> pendingTargets = EnumSet.copyOf(enabledTargets);
+        pendingTargets.removeAll(actionableTargets);
+        MediaProcessingJobStatus status = pendingTargets.isEmpty()
+                ? MediaProcessingJobStatus.MEDIA_READY
+                : MediaProcessingJobStatus.PROCESSING_IN_PROGRESS;
+        resultSink.accept(new MediaProcessingResult(
+                job.jobId(),
+                job.messageId(),
+                job.mediaId(),
+                status,
+                outcome.metadata() == null ? null : outcome.metadata().toVideoMetadata(),
+                Set.copyOf(actionableTargets),
+                Set.copyOf(pendingTargets),
+                job.objectKey(),
+                outcome.thumbnailObjectKey(),
+                outcome.previewObjectKey(),
+                null,
+                null,
+                false,
+                List.of()));
+        logTransition(
+                status,
+                job,
+                "completedTargets=" + actionableTargets + "; pendingTargets=" + pendingTargets
+                        + "; thumbnailObjectKey=" + outcome.thumbnailObjectKey()
+                        + "; previewObjectKey=" + outcome.previewObjectKey());
+        return status;
+    }
+
+    /**
+     * Returns the processing targets this worker implements for the given media type.
+     *
+     * @param messageType media type of the job
      * @return targets that can be completed during the current handler execution
      */
-    private Set<ProcessingTarget> resolveImplementedTargets() {
+    private Set<ProcessingTarget> resolveImplementedTargets(MediaProcessingMessageType messageType) {
+        if (messageType == MediaProcessingMessageType.IMAGE) {
+            return EnumSet.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.PREVIEW);
+        }
         return EnumSet.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.TRANSCODE);
     }
 
@@ -310,7 +380,11 @@ public class MediaProcessingJobHandler {
             ProcessingTarget target,
             MediaProcessingWorkerProperties.FeatureFlags flags) {
         return switch (target) {
-            case METADATA -> messageType == MediaProcessingMessageType.VIDEO && flags.isVideoMetadata();
+            case METADATA -> switch (messageType) {
+                case VIDEO -> flags.isVideoMetadata();
+                case IMAGE -> flags.isImageProcessing();
+                default -> false;
+            };
             case THUMBNAIL, PREVIEW -> switch (messageType) {
                 case VIDEO -> flags.isVideoPoster();
                 case IMAGE -> flags.isImageProcessing();
@@ -408,6 +482,9 @@ public class MediaProcessingJobHandler {
         }
         if (exception instanceof VideoPosterGenerationException posterGenerationException) {
             return posterGenerationException.getFailureReason().name();
+        }
+        if (exception instanceof ImageProcessingException imageProcessingException) {
+            return imageProcessingException.getFailureReason().name();
         }
         if (exception instanceof ObjectStorageUploadException uploadException) {
             return uploadException.getFailureReason().name();

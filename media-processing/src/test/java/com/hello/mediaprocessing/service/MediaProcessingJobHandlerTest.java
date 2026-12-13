@@ -1,5 +1,6 @@
 package com.hello.mediaprocessing.service;
 
+import com.hello.mediaprocessing.config.MediaProcessingImageDerivativeProperties;
 import com.hello.mediaprocessing.config.MediaProcessingStorageProperties;
 import com.hello.mediaprocessing.config.MediaProcessingWorkerProperties;
 import com.hello.mediaprocessing.constant.MediaProcessingFailureReason;
@@ -8,9 +9,11 @@ import com.hello.mediaprocessing.constant.MediaProcessingMessageType;
 import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import com.hello.mediaprocessing.constant.ProcessingTarget;
 import com.hello.mediaprocessing.constant.VideoTranscodeMode;
+import com.hello.mediaprocessing.exception.ImageProcessingException;
 import com.hello.mediaprocessing.exception.MediaProcessingSourceLoadException;
 import com.hello.mediaprocessing.exception.VideoPosterGenerationException;
 import com.hello.mediaprocessing.exception.VideoTranscodeException;
+import com.hello.mediaprocessing.model.ImageMetadata;
 import com.hello.mediaprocessing.model.MediaProcessingJobMessage;
 import com.hello.mediaprocessing.model.MediaProcessingResult;
 import com.hello.mediaprocessing.model.ObjectStorageUploadResult;
@@ -24,6 +27,7 @@ import java.util.Objects;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.hibernate.validator.HibernateValidator;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.Test;
@@ -62,6 +66,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -84,6 +89,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -108,6 +114,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -133,6 +140,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -161,6 +169,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(uploader),
                 resultSink,
                 validator);
@@ -194,6 +203,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -218,6 +228,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -229,6 +240,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -256,6 +268,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -281,6 +294,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 resultSink,
                 validator);
@@ -311,6 +325,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(uploader),
                 resultSink,
                 validator);
@@ -341,6 +356,7 @@ class MediaProcessingJobHandlerTest {
                 new FailingPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -352,6 +368,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -379,6 +396,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(uploader),
                 resultSink,
                 validator);
@@ -412,6 +430,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReencodeTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(uploader),
                 resultSink,
                 validator);
@@ -445,6 +464,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReencodeTranscoder(),
                 new SuccessfulMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(uploader),
                 resultSink,
                 validator);
@@ -483,6 +503,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReencodeTranscoder(),
                 new FailingMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(uploader),
                 resultSink,
                 validator);
@@ -512,6 +533,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new FailingTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -523,6 +545,7 @@ class MediaProcessingJobHandlerTest {
                 new SuccessfulPosterGenerator(),
                 new ReuseOriginalTranscoder(),
                 new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
                 minioUploaderRegistry(),
                 new NoopResultSink(),
                 validator);
@@ -531,6 +554,224 @@ class MediaProcessingJobHandlerTest {
 
         assertThat(failingHandler.handle(job)).isEqualTo(MediaProcessingJobStatus.PROCESSING_FAILED);
         assertThat(successfulHandler.handle(job)).isEqualTo(MediaProcessingJobStatus.MEDIA_READY);
+    }
+
+    /**
+     * Verifies that a large JPEG gets both derivatives uploaded and reported with its display size.
+     */
+    @Test
+    void handle_largeImage_uploadsThumbnailAndPreview() {
+        CapturingResultSink resultSink = new CapturingResultSink();
+        RecordingUploader uploader = new RecordingUploader();
+        MediaProcessingJobHandler handler = imageHandler(
+                new FixedImageMetadataExtractor(new ImageMetadata(3000, 4000, "mjpeg", "image/jpeg", "jpeg_pipe")),
+                new SuccessfulImageDerivativeGenerator(),
+                uploader,
+                resultSink);
+
+        MediaProcessingJobStatus status = handler.handle(buildImageJob("job-image"));
+
+        assertThat(status).isEqualTo(MediaProcessingJobStatus.MEDIA_READY);
+        MediaProcessingResult result = resultSink.lastResult();
+        assertThat(result.thumbnailObjectKey()).isEqualTo("media/7/image/photo.thumbnail.jpg");
+        assertThat(result.previewObjectKey()).isEqualTo("media/7/image/photo.preview.jpg");
+        assertThat(result.transcodedObjectKey()).isNull();
+        assertThat(result.videoMetadata().width()).isEqualTo(3000);
+        assertThat(result.videoMetadata().height()).isEqualTo(4000);
+        assertThat(result.videoMetadata().detectedMimeType()).isEqualTo("image/jpeg");
+        assertThat(result.pendingTargets()).isEmpty();
+        assertThat(uploader.uploadedObjectKeys())
+                .containsExactly("media/7/image/photo.thumbnail.jpg", "media/7/image/photo.preview.jpg");
+        assertThat(uploader.uploadedContentTypes()).containsOnly("image/jpeg");
+    }
+
+    /**
+     * Verifies that an image smaller than the thumbnail size gets no derivatives but is still ready.
+     */
+    @Test
+    void handle_smallImage_skipsDerivativesAndMarksReady() {
+        CapturingResultSink resultSink = new CapturingResultSink();
+        RecordingUploader uploader = new RecordingUploader();
+        MediaProcessingJobHandler handler = imageHandler(
+                new FixedImageMetadataExtractor(new ImageMetadata(200, 100, "png", "image/png", "png_pipe")),
+                new SuccessfulImageDerivativeGenerator(),
+                uploader,
+                resultSink);
+
+        MediaProcessingJobStatus status = handler.handle(buildImageJob("job-small-image"));
+
+        assertThat(status).isEqualTo(MediaProcessingJobStatus.MEDIA_READY);
+        assertThat(resultSink.lastResult().thumbnailObjectKey()).isNull();
+        assertThat(resultSink.lastResult().previewObjectKey()).isNull();
+        assertThat(resultSink.lastResult().videoMetadata().width()).isEqualTo(200);
+        assertThat(uploader.uploadedObjectKeys()).isEmpty();
+    }
+
+    /**
+     * Verifies that an image between the thumbnail and preview sizes gets only a thumbnail.
+     */
+    @Test
+    void handle_mediumImage_uploadsThumbnailOnly() {
+        CapturingResultSink resultSink = new CapturingResultSink();
+        MediaProcessingJobHandler handler = imageHandler(
+                new FixedImageMetadataExtractor(new ImageMetadata(1000, 800, "webp", "image/webp", "webp_pipe")),
+                new SuccessfulImageDerivativeGenerator(),
+                new RecordingUploader(),
+                resultSink);
+
+        handler.handle(buildImageJob("job-medium-image"));
+
+        assertThat(resultSink.lastResult().thumbnailObjectKey()).isEqualTo("media/7/image/photo.thumbnail.jpg");
+        assertThat(resultSink.lastResult().previewObjectKey()).isNull();
+    }
+
+    /**
+     * Verifies that a GIF keeps only its original: a still frame would drop the animation.
+     */
+    @Test
+    void handle_unsupportedImageCodec_keepsOriginalAndMarksReady() {
+        CapturingResultSink resultSink = new CapturingResultSink();
+        RecordingUploader uploader = new RecordingUploader();
+        MediaProcessingJobHandler handler = imageHandler(
+                new FixedImageMetadataExtractor(new ImageMetadata(2000, 1000, "gif", "image/gif", "gif")),
+                new SuccessfulImageDerivativeGenerator(),
+                uploader,
+                resultSink);
+
+        MediaProcessingJobStatus status = handler.handle(buildImageJob("job-gif"));
+
+        assertThat(status).isEqualTo(MediaProcessingJobStatus.MEDIA_READY);
+        assertThat(resultSink.lastResult().thumbnailObjectKey()).isNull();
+        assertThat(resultSink.lastResult().videoMetadata().width()).isEqualTo(2000);
+        assertThat(uploader.uploadedObjectKeys()).isEmpty();
+    }
+
+    /**
+     * Verifies that a file ffprobe cannot read keeps only its original instead of failing.
+     */
+    @Test
+    void handle_unreadableImage_keepsOriginalAndMarksReady() {
+        CapturingResultSink resultSink = new CapturingResultSink();
+        MediaProcessingJobHandler handler = imageHandler(
+                new FailingImageMetadataExtractor(),
+                new SuccessfulImageDerivativeGenerator(),
+                new RecordingUploader(),
+                resultSink);
+
+        MediaProcessingJobStatus status = handler.handle(buildImageJob("job-unreadable"));
+
+        assertThat(status).isEqualTo(MediaProcessingJobStatus.MEDIA_READY);
+        assertThat(resultSink.lastResult().videoMetadata()).isNull();
+        assertThat(resultSink.lastResult().thumbnailObjectKey()).isNull();
+    }
+
+    /**
+     * Verifies that a resize failure marks the job failed and allows a retry.
+     */
+    @Test
+    void handle_imageDerivativeFailure_marksProcessingFailedAndAllowsRetry() {
+        CapturingResultSink resultSink = new CapturingResultSink();
+        MediaProcessingJobHandler handler = imageHandler(
+                new FixedImageMetadataExtractor(new ImageMetadata(3000, 4000, "mjpeg", "image/jpeg", "jpeg_pipe")),
+                new FailingImageDerivativeGenerator(),
+                new RecordingUploader(),
+                resultSink);
+        MediaProcessingJobMessage job = buildImageJob("job-image-fail");
+
+        assertThat(handler.handle(job)).isEqualTo(MediaProcessingJobStatus.PROCESSING_FAILED);
+        assertThat(resultSink.lastResult().status()).isEqualTo(MediaProcessingJobStatus.PROCESSING_FAILED);
+        assertThat(handler.handle(job)).isEqualTo(MediaProcessingJobStatus.PROCESSING_FAILED);
+    }
+
+    /**
+     * Verifies that image jobs defer while the image-processing flag is off.
+     */
+    @Test
+    void handle_imageProcessingDisabled_defersJob() {
+        MediaProcessingWorkerProperties properties = new MediaProcessingWorkerProperties();
+        properties.getFeatureFlags().setImageProcessing(false);
+        MediaProcessingJobHandler handler = new MediaProcessingJobHandler(
+                properties,
+                new InMemoryMediaProcessingJobDeduplicationStore(),
+                new SuccessfulSourceLoader(),
+                new SuccessfulVideoMetadataExtractor(),
+                new SuccessfulPosterGenerator(),
+                new ReuseOriginalTranscoder(),
+                new NoopMobileRenditionGenerator(),
+                unusedImageProcessor(),
+                minioUploaderRegistry(),
+                new NoopResultSink(),
+                validator);
+
+        assertThat(handler.handle(buildImageJob("job-image-off")))
+                .isEqualTo(MediaProcessingJobStatus.DEFERRED_NO_ENABLED_TARGETS);
+    }
+
+    /**
+     * Builds a handler with image processing enabled around the given image collaborators.
+     *
+     * @param extractor image probe double
+     * @param generator resize double
+     * @param uploader uploader recording derivative uploads
+     * @param resultSink sink capturing the reported result
+     * @return handler under test
+     */
+    private MediaProcessingJobHandler imageHandler(
+            ImageMetadataExtractor extractor,
+            ImageDerivativeGenerator generator,
+            RecordingUploader uploader,
+            MediaProcessingResultSink resultSink) {
+        MediaProcessingWorkerProperties properties = new MediaProcessingWorkerProperties();
+        properties.getFeatureFlags().setImageProcessing(true);
+        ObjectStorageUploaderRegistry uploaderRegistry = minioUploaderRegistry(uploader);
+        return new MediaProcessingJobHandler(
+                properties,
+                new InMemoryMediaProcessingJobDeduplicationStore(),
+                new SuccessfulSourceLoader(),
+                new SuccessfulVideoMetadataExtractor(),
+                new SuccessfulPosterGenerator(),
+                new ReuseOriginalTranscoder(),
+                new NoopMobileRenditionGenerator(),
+                new ImageDerivativeProcessor(
+                        extractor,
+                        generator,
+                        new MediaProcessingImageDerivativeProperties(),
+                        uploaderRegistry),
+                uploaderRegistry,
+                resultSink,
+                validator);
+    }
+
+    /**
+     * Builds an image processor for video tests, which never reach it.
+     *
+     * @return image processor whose collaborators fail if called
+     */
+    private ImageDerivativeProcessor unusedImageProcessor() {
+        return new ImageDerivativeProcessor(
+                new FailingImageMetadataExtractor(),
+                new FailingImageDerivativeGenerator(),
+                new MediaProcessingImageDerivativeProperties(),
+                minioUploaderRegistry());
+    }
+
+    /**
+     * Builds an image job requesting the targets the backend sends for images.
+     *
+     * @param jobId idempotency key to embed in the payload
+     * @return image processing job payload
+     */
+    private MediaProcessingJobMessage buildImageJob(String jobId) {
+        return new MediaProcessingJobMessage(
+                jobId,
+                100L,
+                201L,
+                MediaProcessingMessageType.IMAGE,
+                ObjectStorageProviderType.MINIO,
+                "chat-media",
+                "media/7/image/photo.jpg",
+                "image/jpeg",
+                List.of(ProcessingTarget.METADATA, ProcessingTarget.THUMBNAIL, ProcessingTarget.PREVIEW));
     }
 
     /**
@@ -935,6 +1176,93 @@ class MediaProcessingJobHandlerTest {
          */
         private MediaProcessingResult lastResult() {
             return lastResult;
+        }
+    }
+
+    /**
+     * Image probe double returning fixed metadata.
+     */
+    private static final class FixedImageMetadataExtractor implements ImageMetadataExtractor {
+
+        private final ImageMetadata metadata;
+
+        private FixedImageMetadataExtractor(ImageMetadata metadata) {
+            this.metadata = metadata;
+        }
+
+        /**
+         * Returns the configured metadata.
+         *
+         * @param localFile ignored
+         * @param fallbackMimeType ignored
+         * @return fixed metadata
+         */
+        @Override
+        public ImageMetadata extract(Path localFile, String fallbackMimeType) {
+            return metadata;
+        }
+    }
+
+    /**
+     * Image probe double that behaves like ffprobe on an unreadable file.
+     */
+    private static final class FailingImageMetadataExtractor implements ImageMetadataExtractor {
+
+        /**
+         * Always fails.
+         *
+         * @param localFile ignored
+         * @param fallbackMimeType ignored
+         * @return never returns
+         */
+        @Override
+        public ImageMetadata extract(Path localFile, String fallbackMimeType) {
+            throw new ImageProcessingException(
+                    MediaProcessingFailureReason.IMAGE_METADATA_EXTRACTION_FAILED,
+                    "ffprobe failed");
+        }
+    }
+
+    /**
+     * Resize double that applies the real skip rule without running ffmpeg.
+     */
+    private static final class SuccessfulImageDerivativeGenerator implements ImageDerivativeGenerator {
+
+        /**
+         * Returns the output path, or empty when the source already fits.
+         *
+         * @param sourceFile ignored
+         * @param outputFile path returned as the generated file
+         * @param metadata source dimensions
+         * @param maxEdge longest edge of the derivative
+         * @return output path, or empty when skipped
+         */
+        @Override
+        public Optional<Path> generate(Path sourceFile, Path outputFile, ImageMetadata metadata, int maxEdge) {
+            if (Math.max(metadata.width(), metadata.height()) <= maxEdge) {
+                return Optional.empty();
+            }
+            return Optional.of(outputFile);
+        }
+    }
+
+    /**
+     * Resize double that behaves like a failing ffmpeg run.
+     */
+    private static final class FailingImageDerivativeGenerator implements ImageDerivativeGenerator {
+
+        /**
+         * Always fails.
+         *
+         * @param sourceFile ignored
+         * @param outputFile ignored
+         * @param metadata ignored
+         * @param maxEdge ignored
+         * @return never returns
+         */
+        @Override
+        public Optional<Path> generate(Path sourceFile, Path outputFile, ImageMetadata metadata, int maxEdge) {
+            throw new ImageProcessingException(MediaProcessingFailureReason.IMAGE_DERIVATIVE_FAILED, "ffmpeg failed");
         }
     }
 

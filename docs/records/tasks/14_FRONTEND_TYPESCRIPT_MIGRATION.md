@@ -1,0 +1,338 @@
+> Status: done
+
+## Current Problem
+
+`chat-app-frontend` is still written in plain JavaScript even though the app is already growing in scope and complexity.
+
+The current frontend includes:
+
+- Page-level orchestration in `src/pages/ChatPage.js`
+- Shared runtime state in `src/context/WebSocketProvider.js`
+- API and WebSocket boundary code in `src/services/`
+- A growing set of presentational and feature components in `src/components/`
+
+We want TypeScript primarily to improve maintainability and refactoring safety, not to block feature delivery with a full rewrite.
+
+## Possible Solutions
+
+### 1. Big-bang conversion of the entire frontend
+
+- How it works: rename most or all frontend files to `.ts` / `.tsx`, add TypeScript config, and fix all compile issues in one migration.
+- Pros: fast arrival at a fully typed codebase; one migration story.
+- Cons: high risk, large diff, easy to stall feature work, harder to review, harder to debug if build/test issues appear.
+- Recommendation for our problem: No
+
+### 2. Incremental migration with `allowJs`
+
+- How it works: add TypeScript tooling and config first, keep JavaScript files working, then convert modules in a planned order over multiple small PRs.
+- Pros: low-risk rollout, easier review, preserves velocity, lets us prioritize the highest-value files first.
+- Cons: temporary mixed JS/TS codebase; some duplication while shared types settle.
+- Recommendation for our problem: Yes
+
+### 3. Combine TypeScript migration with a bundler migration
+
+- How it works: move from CRA / `react-scripts` to another toolchain such as Vite while also converting the codebase to TypeScript.
+- Pros: could modernize tooling and TypeScript support in one project.
+- Cons: mixes two large changes together; harder to isolate regressions; larger review and rollback surface.
+- Recommendation for our problem: No
+- When I'd use it (only if NOT recommended): only after TypeScript is established, or if we intentionally schedule a dedicated frontend platform migration.
+
+## High level Architecture/Design
+
+```text
+React Pages / Components
+        |
+        v
+Typed hooks / context providers
+        |
+        v
+Typed service layer (`api.ts`, `websocket.ts`)
+        |
+        v
+Backend REST + WebSocket contracts
+
+Shared `src/types/*` sits across the frontend layers and defines
+stable shapes for messages, groups, auth, theme, and websocket events.
+```
+
+## Recommendation
+
+Recommendation path:
+
+1. Phase 1: Add TypeScript support to the existing CRA frontend without changing runtime behavior.
+2. Phase 2: Introduce shared domain types for auth, messages, groups, themes, and websocket contracts.
+3. Phase 3: Convert app-shell and boundary files first (`index`, `App`, services, basic utilities).
+4. Phase 4: Convert service boundaries (`api`, `websocket`, shared media helpers).
+5. Phase 5: Convert shared runtime state (`WebSocketProvider`).
+6. Phase 6: Convert page-level orchestration (`ChatPage`, auth pages).
+7. Phase 7: Convert presentational components and tests.
+8. Phase 8: Tighten TypeScript rules gradually and remove `allowJs` when the remaining JavaScript surface is small.
+9. Phase 9: Adopt and enforce `pnpm` in `chat-app-frontend` (standalone package, no repo-root workspace).
+10. Phase 10: Replace CRA dev/build with Vite and remove `react-scripts` from those paths.
+11. Phase 11: Replace CRA test runner with Vitest, remove `react-scripts` entirely, upgrade to TypeScript 5.x and enable `strict`.
+12. Phase 12: Remove remaining CRA files, and update repo docs.
+
+### Recorded Decision
+
+- TypeScript comes first.
+- `pnpm` and Vite come **after** the TypeScript migration phases above, as separate tooling migrations.
+- Do **not** combine TypeScript file conversion with bundler migration in the same PR unless the change is purely tooling/config.
+- We will **not** introduce a repo-root pnpm workspace. `chat-app-frontend/` and `e2e/` stay separate packages with their own lockfiles and install commands.
+- We will **not** keep `react-scripts` after the Vite/Vitest migration. Vite replaces CRA dev/build; Vitest replaces CRA tests. Any overlap is only a short bridge between Phase 9 and Phase 11 PRs.
+- After Phase 9, frontend docs and Makefiles must use **`pnpm` only** — no `npm` or `yarn` commands in project scripts, Makefiles, or contributor docs.
+- We will keep the app as a React SPA for now and will not move to Next.js in this migration.
+- We should only revisit Next.js if future requirements demand SSR, SSG, or a React-owned server layer that Spring Boot does not already cover.
+- `e2e/` already uses `pnpm`; aligning `chat-app-frontend` on `pnpm` reduces package-manager drift across the repo.
+
+### Plan Review (2026-12-13)
+
+Phases 9–12 were tried on a scratch copy (pnpm 10.33, Vite 8.4, Vitest 5.1, TypeScript 5.9). The Vite build worked and all 85 tests passed under Vitest. Login, WebSocket traffic through the Vite proxy, and the embedded Spring build were **not** tried. The phases below include these findings:
+
+| Finding | Handled in |
+| --- | --- |
+| `src/setupProxy.js` requires `http-proxy-middleware`, which is not in `package.json`. npm hoists it; pnpm does not, so `pnpm start` would fail. | Phase 9 |
+| `packageManager` alone does not block `npm install` (npm 11). `devEngines.packageManager` does, before anything is installed. | Phase 9 |
+| `sockjs-client` needs a `global` variable. Without it the Vite app is a blank page in dev and production. | Phase 10 |
+| Proxying `/login` and `/register` would serve the backend's embedded page on port 3000, including to E2E. | Phase 10 |
+| CRA runs ESLint during the build; Vite runs neither ESLint nor type checks. | Phases 10 and 11 |
+| `tsc` fails today: `moduleResolution: "bundler"` needs TypeScript 5, but 4.9 is installed. | Phase 11 |
+| `ChatMessageComposer.tsx` passed `InputProps`, which MUI 9 `TextField` no longer supports. | Fixed: block deleted |
+
+## Chosen Solution + Implementation
+
+Chosen path: **incremental migration with `allowJs`**, keeping runtime behavior stable while improving type coverage in reviewable slices.
+
+Planned implementation phases:
+
+### Phase 1: Tooling bootstrap
+
+- Status: Implemented
+- Added `typescript` and React/Jest/Node/SockJS type packages to `chat-app-frontend`.
+- Pinned `typescript` to `4.9.5` for compatibility with `react-scripts@5`.
+- Added a `tsconfig.json` suitable for CRA.
+- Started with pragmatic settings such as:
+  - `allowJs: true`
+  - `checkJs: false`
+  - `noEmit: true`
+  - `strict: false` initially
+- Kept the existing JavaScript source files unchanged in this phase so TypeScript support can land without mixing in conversion work.
+- Verification:
+  - `npm run build` passes
+  - `CI=true npm test -- --watchAll=false --runInBand` passes
+  - the old CRA starter test was replaced with a small app smoke test because it no longer matched the real UI
+
+Notes:
+
+- Phase 1 is intentionally only a tooling/bootstrap step.
+- File conversion to `.ts` / `.tsx` starts in later phases.
+- Remaining frontend ESLint warnings seen during build are pre-existing and are not introduced by this phase.
+
+### Phase 2: Shared types foundation
+
+- Status: Implemented
+- Created `src/types/` for stable frontend contracts.
+- Added:
+  - `src/types/auth.ts`
+  - `src/types/chat.ts`
+  - `src/types/groups.ts`
+  - `src/types/theme.ts`
+  - `src/types/websocket.ts`
+  - `src/types/index.ts`
+- Kept the first-pass types close to current frontend usage so later `.ts` / `.tsx` file conversions can adopt them incrementally.
+- Added a small TODO in the group update types where the backend contract is not fully settled yet.
+
+Notes:
+
+- These types are additive only in this phase; existing JavaScript files were not converted yet.
+- Media upload session shapes were included in `src/types/chat.ts` because that is already part of the current chat message flow.
+- If backend payloads become stricter later, we should refine these interfaces at the service layer instead of spreading shape assumptions across components.
+- `@types/node` was pinned to a TypeScript-4-compatible version because `react-scripts@5` currently keeps us on `typescript@4.9.x`; newer `@types/node` releases use syntax that this compiler version cannot parse. This pin is intentional and should be revisited when the frontend toolchain moves beyond CRA.
+
+### Phase 3: Convert low-risk entry points
+
+- Status: Implemented
+- Renamed and converted:
+  - `src/index.js` -> `src/index.tsx`
+  - `src/App.js` -> `src/App.tsx`
+  - `src/reportWebVitals.js` -> `src/reportWebVitals.ts`
+- Wired `App.tsx` to shared types from Phase 2 (`AuthState`, `ThemeId`, `ResolvedTheme`).
+- Added a null check for the root DOM element in `index.tsx`.
+- Left page, service, and component files in JavaScript for later phases.
+
+Notes:
+
+- `App.test.js` still imported `./App` and continued to work without changes in this phase (converted in Phase 7).
+- `theme/tokens.js` remained JavaScript until Phase 7.
+- Verification:
+  - `tsc -p chat-app-frontend/tsconfig.json --noEmit` passes
+  - `npm run build` passes
+  - `CI=true npm test -- --watchAll=false --runInBand` passes
+
+### Phase 4: Convert service boundaries
+
+- Status: Implemented
+- Renamed and converted:
+  - `src/services/api.js` -> `src/services/api.ts`
+  - `src/services/websocket.js` -> `src/services/websocket.ts`
+  - `src/components/chat-area/mediaUtils.js` -> `src/components/chat-area/mediaUtils.ts`
+- Wired API and WebSocket functions to shared types from Phase 2.
+- Added `SelectableUser` to `src/types/groups.ts` for group-related API responses.
+- Added typed upload helpers (`UploadHandle`, `UploadProgressOptions`) in `api.ts`.
+- Made `subscribeToTopic` generic so topic callbacks can be typed at call sites.
+
+### Phase 5: Convert shared runtime state
+
+- Status: Implemented
+- Renamed and converted:
+  - `src/context/WebSocketProvider.js` -> `src/context/WebSocketProvider.tsx`
+- Typed:
+  - `WebSocketContextValue` context default and provider value
+  - `ChatTopicSubscriptionEntry` for the active chat topic subscription
+  - `PersonalSubscriptionEntry<GroupSummaryUpdate>` for persistent personal-queue subscriptions
+  - `subscribeSingleGroup` callbacks as `ChatMessage`
+  - `subscribeGroupUpdates` callbacks as `GroupSummaryUpdate`
+  - `useWebSocket()` return type
+- Extracted shared personal-subscription release logic into `releasePersonalSubscription` without changing reconnect/cleanup behavior.
+
+### Phase 6: Convert page-level orchestration
+
+- Status: Implemented
+- Renamed and converted:
+  - `src/pages/ChatPage.js` -> `src/pages/ChatPage.tsx`
+  - `src/pages/LoginPage.js` -> `src/pages/LoginPage.tsx`
+  - `src/pages/RegisterPage.js` -> `src/pages/RegisterPage.tsx`
+- Typed page props, route params, chat/group state, message pagination cursor, and handler contracts.
+- Introduced local page types such as `ChatRouteId` (`"public" | number`) and `GroupMessageCursor` in `ChatPage.tsx`.
+- Wired pages to shared types (`ChatMessage`, `ChatGroup`, `ThemeId`, `ThemeOption`, `Unsubscribe`).
+
+### Phase 7: Convert presentational components and tests
+
+- Status: Implemented
+- Renamed and converted (minimal typing for rename-friendly diffs):
+  - `src/components/Sidebar.js` -> `src/components/Sidebar.tsx`
+  - `src/components/CreateGroupModal.js` -> `src/components/CreateGroupModal.tsx`
+  - `src/components/ChatArea.js` -> `src/components/ChatArea.tsx`
+  - chat-area presentational files under `src/components/chat-area/` (header, composer, list, and related media UI)
+  - group-details components under `src/components/group-details/`
+  - `src/theme/tokens.js` -> `src/theme/tokens.ts` (wired to shared theme types)
+  - `src/App.test.js` -> `src/App.test.tsx` (typed mocks; fixed `checkAuth` mock shape)
+- Intentionally left in JavaScript for now (CRA/tooling bootstrap only):
+  - `src/setupTests.js`
+  - `src/setupProxy.js`
+- Prefer filesystem rename + small type annotations so git rename detection stays high.
+- Verification:
+  - `tsc -p chat-app-frontend/tsconfig.json --noEmit` passes
+  - `make test` passes (utils + components + App smoke test)
+
+### Phase 8: Tighten constraints — **Done** (landed with Phase 11)
+
+- Status: Implemented
+- `strict` is on and `allowJs` is removed. `src/` no longer contains JavaScript.
+- `ChatMessageComposer.tsx` passed `InputProps` to `TextField`. MUI 9 ignores that prop, so the send icon it added inside the message box was never shown. The block was deleted because the Send button beside the box does the same thing.
+- `ChatArea.tsx` hid a small memory leak behind an `any`: on unmount it passed pending messages instead of their attachments to `revokePreviewUrls`, so preview URLs of unsent media were never released. Fixed.
+
+### Phase 9: Adopt and enforce pnpm in `chat-app-frontend` — **Done**
+
+- Status: Implemented
+- What changed:
+  - `package.json` pins `pnpm@10.12.1` (same as `e2e/`) and blocks other package managers through `devEngines`. `packageManager` alone does not stop `npm install`.
+  - `pnpm-lock.yaml` replaces `package-lock.json`. It was generated with `pnpm import`, so resolved versions did not change.
+  - Added `http-proxy-middleware` as a temporary dev dependency for `src/setupProxy.js`: npm hoisted it, pnpm does not.
+  - Makefiles, `e2e/playwright.config.ts`, `CLAUDE.md` and the docs use `pnpm`.
+  - Deleted the unused `copy-to-spring.sh`, which copied to the wrong folder.
+  - Rewrote the frontend README, which was still the CRA template.
+- `chat-app-frontend/` stays a **standalone package**, with no repo-root `pnpm-workspace.yaml`.
+- Migration: delete the npm `node_modules/` once before the first `pnpm install`. `pnpm install` over it left npm folders behind, and the build failed with `Plugin "react" was conflicted`.
+- Verification: `pnpm install`, `pnpm run build`, `make test` (85 tests) and E2E against `pnpm start` (10 tests) pass. `npm install` fails with `EBADDEVENGINES`.
+
+Notes:
+
+- `only-allow` in a `preinstall` script also blocked npm, but only after npm had written `node_modules`, so `devEngines` is preferred.
+
+### Phase 10: Replace CRA dev/build with Vite — **Done**
+
+- Status: Implemented
+- What changed:
+  - `vite.config.mts` replaces `react-scripts start/build`. It is `.mts` because Vite warns about ESM config in a package without `"type": "module"`.
+  - `define: { global: "globalThis" }` is set for `sockjs-client`; without it the app is a blank page.
+  - The dev server proxies only `/api` and `/ws` (with WebSocket upgrade). `/login` and `/register` are SPA routes that Vite serves itself. `src/setupProxy.js` and `http-proxy-middleware` are gone.
+  - The dev server uses port 3000 with `strictPort`, because the backend's `CorsConfig` only allows that port.
+  - `index.html` moved from `public/` to the package root.
+  - Scripts: `pnpm dev`, `pnpm run build`, `pnpm run build:spring`, `pnpm lint`.
+  - The build output stays in `build/`. Bundles are now under `assets/` instead of `static/`; Spring Security already allows that path.
+  - `copy-to-spring` deletes old bundles (`static/`, `assets/`, `asset-manifest.json`) before copying. `classic*.html` is kept.
+  - `eslint.config.mjs` replaces the ESLint run inside `react-scripts`. It fails on React hooks violations.
+  - `@types/node` went from 18 to 24. `browserslist` was removed because Vite does not read it.
+- Lint findings fixed: an `any` in `ChatArea.tsx`, plus documented suppressions in `WebSocketProvider.tsx` (connect once on mount) and `joinLinks.ts` (control characters are the point of that regex).
+- Verification:
+  - `pnpm lint`, `pnpm run build` and `make test` (85 tests) pass.
+  - E2E (10 tests) passes against the dev server and against the production build served by `vite preview`. STOMP frames went over a real WebSocket, not a SockJS fallback.
+  - `copy-to-spring` was tested on a scratch folder.
+  - The embedded Spring build and image preview were checked in Phase 12.
+
+Notes:
+
+- The main bundle is about 660 kB (197 kB gzipped), the same gzipped size as with CRA. Vite warns above 500 kB; see "Future Higher-Scale Path" for code-splitting.
+
+### Phase 11: Replace CRA tests with Vitest — **Done**
+
+- Status: Implemented
+- What changed:
+  - Vitest with `jsdom` replaces CRA's Jest, configured in the `test` block of `vite.config.mts`.
+  - Scripts: `pnpm test` (watch), `pnpm test:run` (once), `pnpm typecheck`. The Makefile targets keep their names.
+  - Tests keep their behavior; only `jest.*` calls became `vi.*`. Test globals stay enabled, so `describe`/`it`/`expect` need no import.
+  - `src/setupTests.ts` imports `@testing-library/jest-dom/vitest`.
+  - `src/vite-env.d.ts` replaces `src/react-app-env.d.ts`.
+  - Removed `react-scripts` and `@types/jest`.
+  - TypeScript went from 4.9 to 5.9, which makes `moduleResolution: "bundler"` valid, so `tsc` works again. `strict` is on (see Phase 8).
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm run build`, all `make test*` one-shot targets (85 tests) and E2E (10 tests) pass. `pnpm why react-scripts` reports nothing.
+
+Notes:
+
+- `@testing-library/user-event` stays on 13, because the current tests work with it.
+- Coverage was not added because nothing uses it yet.
+
+### Phase 12: Remove CRA leftovers and align repo integration — **Done**
+
+- Status: Implemented
+- What changed:
+  - `03_REACT_EMBEDDING_SOLUTIONS.md` describes the current pnpm/Vite setup. Solution 2 (Maven plugin, not chosen) keeps its original npm example.
+  - Fixed the leftover CRA app name in `public/manifest.json`, old yarn/npm entries in `.gitignore`, and a stale file name in `34_FRONTEND_COMPONENT_TESTING.md`.
+  - `chat-app-backend/README.md` uses `pnpm` for the frontend build.
+  - CRA config, scripts and files were already removed in Phases 10 and 11.
+- Verification, in a clean clone:
+  - `pnpm install`, `make build.fe`, frontend `make test` and backend `make test.fe` pass.
+  - The embedded build served by Spring Boot passes E2E (10 tests), and image preview opens and closes.
+- Out of scope: CI, because the repo has no workflows yet.
+
+## Rollout Notes
+
+- Prefer small PRs grouped by concern, not by file extension alone.
+- Avoid mixing TypeScript migration with unrelated frontend behavior changes.
+- Keep each phase buildable and testable before moving to the next one.
+- If a file has unclear data contracts, add explicit TODOs rather than guessing field shapes silently.
+- For Phases 9–12, keep package-manager, bundler, test-runner, and cleanup changes in separate reviewable PRs where possible.
+- After Phase 9, treat `pnpm` as the only supported package manager for `chat-app-frontend/`.
+
+## Tooling replacement summary
+
+| Concern | Before (CRA) | Now |
+| --- | --- | --- |
+| Package manager | npm | pnpm (`devEngines` enforced) |
+| Dev server | `react-scripts start` | `pnpm dev` (Vite) |
+| Production build | `react-scripts build` | `pnpm run build` (Vite) |
+| Unit tests | `react-scripts test` | `pnpm test` / `pnpm test:run` (Vitest) |
+| Dev proxy | `src/setupProxy.js` | `vite.config.ts` `server.proxy` (`/api`, `/ws`) |
+| Lint | ESLint inside `react-scripts` | `pnpm lint` |
+| Type check | none working (`tsc` fails on 4.9) | `pnpm typecheck` (TypeScript 5.x, `strict`) |
+| `react-scripts` | required | removed |
+
+## Future Higher-Scale Path
+
+- Extract domain-oriented hooks after type contracts settle, for example:
+  - `useAuth`
+  - `useGroups`
+  - `useMessages`
+  - `useChatSubscriptions`
+- Generate shared API types from backend contracts if the project later adopts OpenAPI or another schema source.
+- Revisit bundle analysis and code-splitting once Vite is in place (route-based chunks, lazy-loaded group-details dialogs, etc.).

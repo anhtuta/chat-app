@@ -1,19 +1,20 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import type { MockedFunction } from "vitest";
 import App from "./App";
 import { checkAuth } from "./services/api";
 import type { AuthCheckResponse } from "./types/auth";
 
-jest.mock("./services/api", () => ({
-  checkAuth: jest.fn(),
-  logout: jest.fn(),
+vi.mock("./services/api", () => ({
+  checkAuth: vi.fn(),
+  logout: vi.fn(),
 }));
 
-jest.mock("./context/WebSocketProvider", () => ({
+vi.mock("./context/WebSocketProvider", () => ({
   WebSocketProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-const mockCheckAuth = checkAuth as jest.MockedFunction<typeof checkAuth>;
+const mockCheckAuth = checkAuth as MockedFunction<typeof checkAuth>;
 
 beforeEach(() => {
   mockCheckAuth.mockResolvedValue({

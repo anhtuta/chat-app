@@ -27,6 +27,9 @@ public class MediaProcessingWorkerProperties {
     @NotBlank
     private String queue = "media.processing.jobs";
 
+    @NotBlank
+    private String imageQueue = "media.processing.image.jobs";
+
     @Min(1)
     private int consumerConcurrency = 1;
 
