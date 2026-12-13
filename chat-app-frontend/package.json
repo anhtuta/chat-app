@@ -29,7 +29,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:spring": "vite build && pnpm run copy-to-spring",
-    "copy-to-spring": "S=../chat-app-backend/src/main/resources/static && rm -rf $S/static $S/assets $S/asset-manifest.json && cp -r build/* $S/",
+    "copy-to-spring": "test -f build/index.html && S=../chat-app-backend/src/main/resources/static && rm -rf $S/static $S/assets $S/asset-manifest.json && cp -r build/* $S/",
     "lint": "eslint src",
     "typecheck": "tsc",
     "test": "vitest",
