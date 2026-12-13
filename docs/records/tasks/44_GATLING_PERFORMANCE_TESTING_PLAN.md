@@ -1,6 +1,6 @@
 # Gatling Performance Testing Plan
 
-> Status: in progress (Phase 1 done, Phase 2 in progress)
+> Status: in progress (Phases 1 and 3 done, Phase 2 in progress)
 
 ## Intro
 
@@ -720,7 +720,7 @@ Still to do:
 - media control-plane APIs (prepare/complete metadata only);
 - a recorded run compared with the Prometheus/Grafana dashboards.
 
-### Phase 3 - SockJS/STOMP feasibility proof
+### Phase 3 - SockJS/STOMP feasibility proof **Done**
 
 - Implement the minimum connection and STOMP handshake.
 - Verify cookies, heartbeats, subscription, one correlated send/receive, and
@@ -728,6 +728,65 @@ Still to do:
 - Compare behavior with browser traffic and `bot-simulator/`.
 - Stop and reassess Gatling for chat traffic if protocol fidelity or
   maintainability is poor.
+
+- What changed:
+  - added `protocol/StompOverSockJs`, about 60 lines, which wraps STOMP text
+    frames in SockJS's JSON-array framing for Gatling's raw WebSocket;
+  - added `StompPocScenario` and `ChatAppStompPocSimulation`. Each virtual user
+    logs in, calls `GET /ws/info`, opens
+    `/ws/{server-id}/{session-id}/websocket`, waits for the SockJS `o` frame,
+    sends STOMP `CONNECT`, subscribes to `/topic/group.{id}` and
+    `/topic/user.{username}.group-updates`, sends one group message tagged
+    `gatling run=<runId> corr=<uuid>`, waits for the broadcast with that
+    correlation id, holds the connection, then sends `DISCONNECT` with a
+    receipt and closes;
+  - the shared protocol now sets a WebSocket base URL derived from
+    `GATLING_BASE_URL`; new variables `GATLING_STOMP_USERS` and
+    `GATLING_STOMP_HOLD_SECONDS`;
+  - assertions: zero failed requests, SockJS open p95 `< 3 s`, send-to-receive
+    p95 `< 1 s`.
+- Why it changed:
+  - Phases 4 and later depend on whether Gatling can speak this app's real
+    transport; this proves it before any load profile is built on it.
+- Findings:
+  - **Cookies:** the `CHATAPP_SESSION` cookie from the HTTP login is sent with
+    the WebSocket handshake by Gatling's shared cookie jar. `CONNECT` succeeds,
+    which only happens when the handshake interceptor found the session user.
+    `/ws/info` also needs that session (it returns 401 without one).
+  - **Transport fidelity:** the path is the one `sockjs-client` takes with the
+    WebSocket transport (info request, then `/{server}/{session}/websocket`),
+    and the same one `bot-simulator/`'s `SockJsClient` takes. The HTTP
+    fallback transports (XHR streaming, polling) are not modelled; browsers
+    that can open a WebSocket do not use them.
+  - **Heartbeats:** the server answers `heart-beat:0,0`, because the simple
+    broker has no task scheduler. STOMP heartbeats are therefore never active,
+    neither for the frontend (which offers `4000,4000`) nor the bot simulator
+    (`10000,10000`). Connections are kept alive by the SockJS `h` frame that
+    the server sends every 25 s. A 30 s hold passed with those frames arriving
+    between the checks. The scenario still sends STOMP heartbeats if the
+    server ever asks for them.
+  - **Correlation:** the broadcast is matched by correlation id, so messages
+    from other users in the same group are ignored. Gatling records the time
+    from the `SEND` to the matching frame as `stomp-send-receive`.
+  - **Receipts:** the server sends a `RECEIPT` for `DISCONNECT`, so the clean
+    disconnect is checked. `SUBSCRIBE` is not acknowledged by the simple
+    broker, so the scenario cannot wait for a subscription to be registered.
+    In the runs the broadcast was always received, but under load a `SEND`
+    right after `SUBSCRIBE` could in theory overtake it.
+  - Local runs (one backend instance): 1, 3 and 5 users, all requests OK,
+    SockJS open p95 6 to 29 ms, send-to-receive p95 about 270 ms.
+- Decision: continue with Gatling for chat traffic (Phase 4). Against the
+  decision criteria below, the transport path, framing and correlation pass,
+  and the adapter is small. Client-side resource use was not measured at this
+  scale.
+- Rollout, migration, or backward-compatibility notes:
+  - every run saves one real group message per virtual user; their content
+    starts with `gatling run=`, so they can be found and deleted;
+  - TODO: measure load-generator CPU and memory at Phase 4 connection counts
+    before trusting Gatling's connection-capacity results;
+  - TODO: decide whether Phase 4 needs a way to know a subscription is active
+    before sending (for example a warm-up message per subscriber), or whether
+    the race is acceptable.
 
 ### Phase 4 - Connection and messaging profiles
 

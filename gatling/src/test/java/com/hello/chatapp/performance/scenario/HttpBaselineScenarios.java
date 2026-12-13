@@ -62,7 +62,7 @@ public final class HttpBaselineScenarios {
      * Endless feeder over the seeded users {@code u1..uN}, picked at random so
      * concurrent virtual users rarely share an account.
      */
-    private static Iterator<Map<String, Object>> seededUsers() {
+    static Iterator<Map<String, Object>> seededUsers() {
         int userCount = PerformanceTestConfig.seedUserCount();
         String password = PerformanceTestConfig.userPassword();
         return Stream.generate(() -> Map.<String, Object>of(

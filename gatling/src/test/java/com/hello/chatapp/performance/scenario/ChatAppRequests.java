@@ -27,11 +27,12 @@ public final class ChatAppRequests {
     }
 
     /**
-     * Shared HTTP protocol setup for the HTTP simulations.
+     * Shared HTTP and WebSocket protocol setup for the simulations.
      */
     public static HttpProtocolBuilder httpProtocol() {
         return http
                 .baseUrl(PerformanceTestConfig.baseUrl())
+                .wsBaseUrl(PerformanceTestConfig.wsBaseUrl())
                 .acceptHeader("application/json")
                 .contentTypeHeader("application/json")
                 .userAgentHeader("chat-app-gatling");

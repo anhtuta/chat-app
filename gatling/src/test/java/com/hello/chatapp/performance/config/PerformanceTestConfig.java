@@ -19,6 +19,8 @@ public final class PerformanceTestConfig {
     private static final int DEFAULT_STEADY_SECONDS = 120;
     private static final int DEFAULT_HISTORY_PAGE_SIZE = 20;
     private static final int DEFAULT_HISTORY_PAGES = 5;
+    private static final int DEFAULT_STOMP_USERS = 1;
+    private static final int DEFAULT_STOMP_HOLD_SECONDS = 10;
 
     private PerformanceTestConfig() {
     }
@@ -84,6 +86,27 @@ public final class PerformanceTestConfig {
      */
     public static String baseUrl() {
         return envOrDefault("GATLING_BASE_URL", DEFAULT_BASE_URL);
+    }
+
+    /**
+     * Returns the WebSocket base URL, derived from {@link #baseUrl()} ({@code http} to {@code ws}).
+     */
+    public static String wsBaseUrl() {
+        return baseUrl().replaceFirst("^http", "ws");
+    }
+
+    /**
+     * Returns the number of virtual users for the SockJS/STOMP proof of concept.
+     */
+    public static int stompUsers() {
+        return intEnvOrDefault("GATLING_STOMP_USERS", DEFAULT_STOMP_USERS);
+    }
+
+    /**
+     * Returns how long a STOMP client stays connected, sending heartbeats, before disconnecting.
+     */
+    public static int stompHoldSeconds() {
+        return intEnvOrDefault("GATLING_STOMP_HOLD_SECONDS", DEFAULT_STOMP_HOLD_SECONDS);
     }
 
     /**

@@ -9,15 +9,16 @@ dependencies, reports, feeders, and future scenarios isolated from
 
 ## Current scope
 
-HTTP only (Phases 1 and 2 of the
-[plan record](../docs/records/tasks/44_GATLING_PERFORMANCE_TESTING_PLAN.md)):
+Phases 1 to 3 of the
+[plan record](../docs/records/tasks/44_GATLING_PERFORMANCE_TESTING_PLAN.md):
 
 | Simulation | Purpose |
 | --- | --- |
 | `ChatAppHttpSmokeSimulation` | Tests the test suite: one pass through login, session check, groups and history |
 | `ChatAppHttpBaselineSimulation` | Baseline and load profiles: bootstrap users and history readers at a steady arrival rate |
+| `ChatAppStompPocSimulation` | SockJS/STOMP proof of concept: connect, subscribe, one correlated send/receive, disconnect |
 
-SockJS/STOMP performance testing is not implemented yet.
+Connection-capacity and messaging load profiles are not implemented yet.
 
 ## Folder shape
 
@@ -28,6 +29,7 @@ gatling/
 └── src/test/
     ├── java/com/hello/chatapp/performance/
     │   ├── config/
+    │   ├── protocol/
     │   ├── scenario/
     │   └── simulation/
     └── resources/
@@ -74,6 +76,31 @@ the starter answers in the plan record:
 - every request p95 `< 1 s` and p99 `< 1.5 s`. This is looser than the starter
   read-API target because group history has a deliberate 500 ms demo delay.
 
+## What the STOMP proof of concept does
+
+Gatling has no SockJS or STOMP support, so `protocol/StompOverSockJs` builds
+the frames by hand: STOMP text frames wrapped in SockJS's JSON-array framing
+over Gatling's raw WebSocket. Each virtual user follows the frontend's path:
+
+1. log in and pick a random group that has messages;
+2. `GET /ws/info`, as `sockjs-client` does first;
+3. open the SockJS WebSocket transport
+   `/ws/{server-id}/{session-id}/websocket` (the session cookie from the login
+   is sent with the handshake) and wait for the SockJS `o` frame;
+4. STOMP `CONNECT`, wait for `CONNECTED`;
+5. subscribe to `/topic/group.{groupId}` and
+   `/topic/user.{username}.group-updates`;
+6. send a group message whose content holds the run id and a correlation id,
+   then wait for the broadcast with that correlation id. The wait is recorded
+   as `stomp-send-receive`, the send-to-receive latency;
+7. stay connected for `GATLING_STOMP_HOLD_SECONDS`, sending STOMP heartbeats if
+   the server asked for them;
+8. `DISCONNECT` with a receipt, wait for `RECEIPT`, close the WebSocket.
+
+Assertions: no failed requests, SockJS open p95 `< 3 s`, send-to-receive p95
+`< 1 s`. The sent messages are saved like normal messages; their content starts
+with `gatling run=<runId>`.
+
 ## Prerequisites
 
 - Java 25
@@ -103,6 +130,9 @@ mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulat
 # load profile: the same simulation at higher arrival rates
 GATLING_BOOTSTRAP_USERS_PER_SEC=5 GATLING_HISTORY_READERS_PER_SEC=3 GATLING_STEADY_SECONDS=300 \
   mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppHttpBaselineSimulation
+
+# SockJS/STOMP proof of concept
+mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppStompPocSimulation
 ```
 
 Reports are written to `target/gatling/<simulation>-<timestamp>/index.html`.
@@ -115,17 +145,19 @@ All optional:
 
 | Variable | Default | Used by |
 | --- | --- | --- |
-| `GATLING_BASE_URL` | `http://localhost:9010` | all |
+| `GATLING_BASE_URL` | `http://localhost:9010` | all; the WebSocket URL is derived from it (`http` to `ws`) |
 | `GATLING_PAUSE_MILLIS` | `1000` | smoke pause; minimum history think time (maximum is twice this) |
 | `GATLING_SMOKE_USERS` | `1` | smoke |
-| `GATLING_SEED_USER_COUNT` | `1000` | baseline feeder (`u1..uN`) |
-| `GATLING_USER_PASSWORD` | `5555` | baseline feeder |
+| `GATLING_SEED_USER_COUNT` | `1000` | baseline and STOMP feeder (`u1..uN`) |
+| `GATLING_USER_PASSWORD` | `5555` | baseline and STOMP feeder |
 | `GATLING_BOOTSTRAP_USERS_PER_SEC` | `2` | baseline |
 | `GATLING_HISTORY_READERS_PER_SEC` | `1` | baseline |
 | `GATLING_RAMP_SECONDS` | `30` | baseline |
 | `GATLING_STEADY_SECONDS` | `120` | baseline |
 | `GATLING_HISTORY_PAGE_SIZE` | `20` | smoke and baseline |
 | `GATLING_HISTORY_PAGES` | `5` | baseline: most pages per history reader, including the latest |
+| `GATLING_STOMP_USERS` | `1` | STOMP proof of concept |
+| `GATLING_STOMP_HOLD_SECONDS` | `10` | STOMP proof of concept: connected time before `DISCONNECT` |
 
 ## Next steps
 
@@ -133,5 +165,5 @@ All optional:
 - add mixed REST traffic (for example mark-read) and the media control-plane
   APIs;
 - add report-artifact instructions for CI;
-- evaluate SockJS/STOMP feasibility separately before adding chat-message
-  scenarios.
+- add connection-capacity and messaging profiles on top of the STOMP proof of
+  concept, with missing/duplicate message checks.
