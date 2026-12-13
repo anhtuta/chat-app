@@ -10,14 +10,12 @@
       "Read(**/src/main/resources/application-local.*)",
       "Read(**/src/main/resources/application-prod.*)",
       "Read(**/.specstory/**)",
-      "Read(/chat-app.code-workspace)",
       "Read(**/node_modules/**)",
       "Read(**/.pnpm-store/**)",
       "Read(**/node/**)",
       "Read(**/npm/**)",
       "Read(**/out/**)",
-      "Read(/chat-app-backend/cursor.md)",
-      "Read(/chat-app-backend/README.md)"
+      "Read(/chat-app-backend/cursor.md)"
     ]
   }
 }
