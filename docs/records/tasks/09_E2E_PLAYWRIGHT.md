@@ -46,7 +46,7 @@ Added a Playwright project under `e2e/` (not at repo root):
 
 Same as bot-simulator — seed data must exist:
 
-1. `make start.deps && make db.migrate` (in `chat-app-backend`)
+1. `make upd && make db.migrate` (in `chat-app-backend`)
 2. Run `UserSeeder` then `GroupSeeder` once
 3. Start the app using one of:
    - **Dev proxy:** `make run.be` + `make run.fe` → set `E2E_BASE_URL=http://localhost:3000` (Playwright can auto-start FE)
