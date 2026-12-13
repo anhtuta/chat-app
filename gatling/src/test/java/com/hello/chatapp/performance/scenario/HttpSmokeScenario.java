@@ -4,7 +4,10 @@ import com.hello.chatapp.performance.config.PerformanceTestConfig;
 import io.gatling.javaapi.core.ScenarioBuilder;
 import io.gatling.javaapi.http.HttpProtocolBuilder;
 
+import java.time.Duration;
+
 import static io.gatling.javaapi.core.CoreDsl.csv;
+import static io.gatling.javaapi.core.CoreDsl.jsonPath;
 import static io.gatling.javaapi.core.CoreDsl.pause;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
 import static io.gatling.javaapi.core.CoreDsl.StringBody;
@@ -42,15 +45,16 @@ public final class HttpSmokeScenario {
                         .post("/api/auth/login")
                         .body(StringBody("{\"username\":\"#{username}\",\"password\":\"#{password}\"}"))
                         .check(status().is(200)))
-                .pause(PerformanceTestConfig.pauseMillis())
+                .pause(Duration.ofMillis(PerformanceTestConfig.pauseMillis()))
                 .exec(http("auth-check")
                         .get("/api/auth/check")
-                        .check(status().is(200)))
-                .pause(PerformanceTestConfig.pauseMillis())
+                        // The endpoint returns 200 even without a session, so check the body.
+                        .check(status().is(200), jsonPath("$.authenticated").ofBoolean().is(true)))
+                .pause(Duration.ofMillis(PerformanceTestConfig.pauseMillis()))
                 .exec(http("groups-list")
                         .get("/api/groups")
                         .check(status().is(200)))
-                .pause(PerformanceTestConfig.pauseMillis())
+                .pause(Duration.ofMillis(PerformanceTestConfig.pauseMillis()))
                 .exec(http("group-history")
                         .get("/api/messages/groups/#{groupId}")
                         .check(status().is(200)));
