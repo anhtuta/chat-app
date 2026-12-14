@@ -9,7 +9,7 @@ dependencies, reports, feeders, and future scenarios isolated from
 
 ## Current scope
 
-Phases 1 to 3 of the
+Phases 1 to 3, and Phase 4 in part, of the
 [plan record](../docs/records/tasks/44_GATLING_PERFORMANCE_TESTING_PLAN.md):
 
 | Simulation | Purpose |
@@ -17,8 +17,10 @@ Phases 1 to 3 of the
 | `ChatAppHttpSmokeSimulation` | Tests the test suite: one pass through login, session check, groups and history |
 | `ChatAppHttpBaselineSimulation` | Baseline and load profiles: bootstrap users, history readers and mixed REST users at a steady arrival rate |
 | `ChatAppStompPocSimulation` | SockJS/STOMP proof of concept: connect, subscribe, one correlated send/receive, disconnect |
+| `ChatAppStompConnectionSimulation` | Connection capacity and connect spike: many users connected together, no sends |
+| `ChatAppStompFanoutSimulation` | Group fanout: correlated messages in small, medium and large groups, with missing/duplicate checks |
 
-Connection-capacity and messaging load profiles are not implemented yet.
+Stress (stepped load) and mixed-traffic simulations are not implemented yet.
 
 ## Folder shape
 
@@ -31,7 +33,8 @@ gatling/
     │   ├── config/
     │   ├── protocol/
     │   ├── scenario/
-    │   └── simulation/
+    │   ├── simulation/
+    │   └── support/
     └── resources/
         └── feeders/
 ```
@@ -108,6 +111,53 @@ Assertions: no failed requests, SockJS WebSocket connect (`sockjs-open`, handsha
 `< 1 s`. The sent messages are saved like normal messages; their content starts
 with `gatling run=<runId>`.
 
+## What the connection simulation does
+
+`GATLING_CONNECT_USERS` distinct users (`u1` upwards) log in, open the SockJS
+transport, `CONNECT`, and subscribe to a group and their sidebar updates, as in
+an open chat. They arrive over `GATLING_RAMP_SECONDS`; `0` starts them all at
+once (the spike profile). Then all of them stay connected together for
+`GATLING_CONNECT_HOLD_SECONDS`, and disconnect.
+
+Assertions: failed requests `< 1%`, SockJS open and STOMP `CONNECTED` p95
+`< 3 s`.
+
+## What the fanout simulation does
+
+It needs the fanout fixture from `PerformanceGroupSeeder`: five small groups
+(10 members), three medium (50) and one large (200), with members
+`u601..u1000` and no user in two of them. Each virtual user, from `u601`
+upwards:
+
+1. logs in and finds its `Perf <class> <n>` group;
+2. connects and subscribes like the connection simulation;
+3. sends one untracked warm-up message and waits for it. The broker does not
+   acknowledge `SUBSCRIBE`, so receiving the warm-up is how a user knows its
+   subscription is active. Only then does it count as a receiver;
+4. waits until every user has had time to connect (`GATLING_RAMP_SECONDS` +
+   `GATLING_FANOUT_SETTLE_SECONDS`), then sends tracked messages for
+   `GATLING_STEADY_SECONDS`. All users send, at random intervals that add up to
+   `GATLING_FANOUT_MESSAGES_PER_SEC` in total;
+5. keeps receiving for `GATLING_FANOUT_DRAIN_SECONDS`, then runs the
+   `fanout-delivery-check` and disconnects.
+
+Every second each user hands the frames it received to a shared tracker
+(`support/DeliveryTracker`), which matches them to the sends by correlation id.
+The `fanout-delivery-check` request exists only to carry three checks into
+Gatling's stats: this receiver has no missing message, no duplicate, and a
+receive latency p95 `< 1 s`. Its failures appear in the report's error table
+as `missing messages`, `duplicate messages` or `receive latency p95 ms`. The
+run fails on any failed request.
+
+Tracked messages are sent without waiting for their echo. While Gatling waits
+on a WebSocket check it drops every frame that does not match it, so a sender
+that waited would lose other users' messages. The sender's own copy is
+counted by the tracker like everyone else's.
+
+At the end the run prints a per-class summary (sent, expected and delivered
+receptions, latency percentiles) and the load generator's CPU and heap use. The
+connection simulation prints the load-generator line too.
+
 ## Prerequisites
 
 - Java 25
@@ -119,6 +169,7 @@ with `gatling run=<runId>`.
   - `MessageSeeder` (so history readers have several pages to load; it also
     fills each group's latest-message summary, which the scenarios use to pick
     a group with messages)
+  - `PerformanceGroupSeeder` (fanout simulation only)
 
 The smoke feeder uses `u1` and `u2`; the baseline picks from `u1..u1000`. Both
 use password `5555`, which matches the current seed documentation.
@@ -142,6 +193,16 @@ GATLING_BOOTSTRAP_USERS_PER_SEC=5 GATLING_HISTORY_READERS_PER_SEC=3 GATLING_STEA
 
 # SockJS/STOMP proof of concept
 mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppStompPocSimulation
+
+# connection capacity (defaults: 100 users over 30 s, then 60 s all connected)
+mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppStompConnectionSimulation
+
+# connect spike: all users at once
+GATLING_RAMP_SECONDS=0 GATLING_CONNECT_USERS=250 \
+  mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppStompConnectionSimulation
+
+# fanout (defaults: 400 fixture users over 30 s, 5 messages/s for 120 s)
+mvn gatling:test -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppStompFanoutSimulation
 ```
 
 Reports are written to `target/gatling/<simulation>-<timestamp>/index.html`.
@@ -163,17 +224,22 @@ All optional:
 | `GATLING_HISTORY_READERS_PER_SEC` | `1` | baseline |
 | `GATLING_MIXED_USERS_PER_SEC` | `1` | baseline |
 | `GATLING_MIXED_ACTIONS` | `10` | baseline: actions per mixed REST user after the first chat |
-| `GATLING_RAMP_SECONDS` | `30` | baseline |
-| `GATLING_STEADY_SECONDS` | `120` | baseline |
+| `GATLING_RAMP_SECONDS` | `30` | baseline; connection and fanout: time over which users connect (`0` = all at once) |
+| `GATLING_STEADY_SECONDS` | `120` | baseline; fanout: sending time |
 | `GATLING_HISTORY_PAGE_SIZE` | `20` | smoke and baseline; `1..100`, the backend maximum |
 | `GATLING_HISTORY_PAGES` | `5` | baseline: most pages per history reader, including the latest |
 | `GATLING_STOMP_USERS` | `1` | STOMP proof of concept |
 | `GATLING_STOMP_HOLD_SECONDS` | `10` | STOMP proof of concept: connected time before `DISCONNECT` |
+| `GATLING_CONNECT_USERS` | `100` | connection: distinct users `u1..uN` |
+| `GATLING_CONNECT_HOLD_SECONDS` | `60` | connection: time all users stay connected together after the ramp |
+| `GATLING_FANOUT_USERS` | `400` | fanout: fixture users `u601` upwards; `400` covers every fixture group |
+| `GATLING_FANOUT_MESSAGES_PER_SEC` | `5` | fanout: total send rate across all users |
+| `GATLING_FANOUT_SETTLE_SECONDS` | `5` | fanout: wait after the ramp before the first tracked send |
+| `GATLING_FANOUT_DRAIN_SECONDS` | `5` | fanout: receiving time after the last send |
 
 ## Next steps
 
 - add Maven Wrapper if the team wants wrapper-based commands;
 - add the media control-plane APIs;
 - add report-artifact instructions for CI;
-- add connection-capacity and messaging profiles on top of the STOMP proof of
-  concept, with missing/duplicate message checks.
+- add a stepped stress profile and the mixed-traffic simulation (Phase 4).

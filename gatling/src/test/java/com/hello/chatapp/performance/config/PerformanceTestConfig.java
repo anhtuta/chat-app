@@ -25,6 +25,12 @@ public final class PerformanceTestConfig {
     private static final int MAX_HISTORY_PAGE_SIZE = 100;
     private static final int DEFAULT_STOMP_USERS = 1;
     private static final int DEFAULT_STOMP_HOLD_SECONDS = 10;
+    private static final int DEFAULT_CONNECT_USERS = 100;
+    private static final int DEFAULT_CONNECT_HOLD_SECONDS = 60;
+    private static final int DEFAULT_FANOUT_USERS = 400;
+    private static final double DEFAULT_FANOUT_MESSAGES_PER_SEC = 5.0;
+    private static final int DEFAULT_FANOUT_SETTLE_SECONDS = 5;
+    private static final int DEFAULT_FANOUT_DRAIN_SECONDS = 5;
 
     private PerformanceTestConfig() {
     }
@@ -132,6 +138,48 @@ public final class PerformanceTestConfig {
      */
     public static int stompHoldSeconds() {
         return intEnvOrDefault("GATLING_STOMP_HOLD_SECONDS", DEFAULT_STOMP_HOLD_SECONDS);
+    }
+
+    /**
+     * Returns how many distinct users the connection-capacity simulation connects.
+     */
+    public static int connectUsers() {
+        return intEnvOrDefault("GATLING_CONNECT_USERS", DEFAULT_CONNECT_USERS);
+    }
+
+    /**
+     * Returns how long all connection-capacity users stay connected together after the ramp.
+     */
+    public static int connectHoldSeconds() {
+        return intEnvOrDefault("GATLING_CONNECT_HOLD_SECONDS", DEFAULT_CONNECT_HOLD_SECONDS);
+    }
+
+    /**
+     * Returns how many fanout-fixture users ({@code u601} upwards) the fanout simulation connects.
+     */
+    public static int fanoutUsers() {
+        return intEnvOrDefault("GATLING_FANOUT_USERS", DEFAULT_FANOUT_USERS);
+    }
+
+    /**
+     * Returns the total message rate of the fanout simulation, spread over all connected users.
+     */
+    public static double fanoutMessagesPerSec() {
+        return doubleEnvOrDefault("GATLING_FANOUT_MESSAGES_PER_SEC", DEFAULT_FANOUT_MESSAGES_PER_SEC);
+    }
+
+    /**
+     * Returns the wait between the end of the connection ramp and the first timed message.
+     */
+    public static int fanoutSettleSeconds() {
+        return intEnvOrDefault("GATLING_FANOUT_SETTLE_SECONDS", DEFAULT_FANOUT_SETTLE_SECONDS);
+    }
+
+    /**
+     * Returns how long receivers keep collecting messages after the last send.
+     */
+    public static int fanoutDrainSeconds() {
+        return intEnvOrDefault("GATLING_FANOUT_DRAIN_SECONDS", DEFAULT_FANOUT_DRAIN_SECONDS);
     }
 
     /**

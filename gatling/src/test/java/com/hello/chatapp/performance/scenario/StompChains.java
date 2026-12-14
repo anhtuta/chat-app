@@ -1,0 +1,115 @@
+package com.hello.chatapp.performance.scenario;
+
+import com.hello.chatapp.performance.config.PerformanceTestConfig;
+import com.hello.chatapp.performance.protocol.StompOverSockJs;
+import io.gatling.javaapi.core.ChainBuilder;
+
+import java.time.Duration;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
+
+import static io.gatling.javaapi.core.CoreDsl.doIf;
+import static io.gatling.javaapi.core.CoreDsl.exec;
+import static io.gatling.javaapi.core.CoreDsl.jsonPath;
+import static io.gatling.javaapi.core.CoreDsl.regex;
+import static io.gatling.javaapi.http.HttpDsl.http;
+import static io.gatling.javaapi.http.HttpDsl.status;
+import static io.gatling.javaapi.http.HttpDsl.ws;
+
+/**
+ * SockJS/STOMP steps shared by the STOMP scenarios. They expect a logged-in session.
+ */
+public final class StompChains {
+
+    /** Name of the SockJS WebSocket connect request; its response time covers the handshake. */
+    static final String SOCKJS_CONNECT = "sockjs-open";
+
+    /** Identifies the messages of one Gatling run so they can be found and deleted. */
+    public static final String RUN_ID = UUID.randomUUID().toString().substring(0, 8);
+
+    /** The interval the frontend offers for outgoing and incoming STOMP heartbeats. */
+    static final long CLIENT_HEARTBEAT_MILLIS = 4000L;
+
+    static final Duration AWAIT_TIMEOUT = Duration.ofSeconds(5);
+
+    private StompChains() {
+    }
+
+    /**
+     * Endless feeder over the seeded users from {@code u<first>} upwards, one each, wrapping after the last seeded
+     * user, so concurrent connections belong to distinct users.
+     */
+    static Iterator<Map<String, Object>> usersInOrderFrom(int first) {
+        int userCount = PerformanceTestConfig.seedUserCount();
+        String password = PerformanceTestConfig.userPassword();
+        return Stream.iterate(first, user -> user % userCount + 1)
+                .map(user -> Map.<String, Object>of("username", "u" + user, "password", password))
+                .iterator();
+    }
+
+    /**
+     * Follows sockjs-client's WebSocket transport: the info request, then the transport URL, waiting for the
+     * SockJS {@code o} frame (recorded as {@code sockjs-open-frame}). Saves {@code sockJsSessionId}.
+     */
+    static ChainBuilder openSockJs() {
+        return exec(session -> session
+                // sockjs-client uses a 3-digit server id and a random session id in the transport URL.
+                .set("sockJsServerId", String.format("%03d", ThreadLocalRandom.current().nextInt(1000)))
+                .set("sockJsSessionId", UUID.randomUUID().toString().replace("-", "")))
+                .exec(http("sockjs-info")
+                        .get("/ws/info")
+                        .check(status().is(200), jsonPath("$.websocket").ofBoolean().is(true)))
+                .exec(ws(SOCKJS_CONNECT)
+                        .connect("/ws/#{sockJsServerId}/#{sockJsSessionId}/websocket")
+                        .await(AWAIT_TIMEOUT).on(ws.checkTextMessage("sockjs-open-frame")
+                                .check(regex(StompOverSockJs.SOCKJS_OPEN).exists())));
+    }
+
+    /**
+     * Sends CONNECT and saves how often the server wants client heartbeats ({@code 0} means never).
+     */
+    static ChainBuilder connect() {
+        return exec(ws("stomp-connect")
+                .sendText(StompOverSockJs.frame("CONNECT", "",
+                        "accept-version:1.2,1.1,1.0",
+                        "heart-beat:" + CLIENT_HEARTBEAT_MILLIS + "," + CLIENT_HEARTBEAT_MILLIS))
+                .await(AWAIT_TIMEOUT).on(ws.checkTextMessage("stomp-connected")
+                        .matching(regex(StompOverSockJs.inboundCommand("CONNECTED")).exists())
+                        .check(regex("heart-beat:[0-9]+,([0-9]+)").saveAs("serverHeartbeatMillis"))));
+    }
+
+    /**
+     * Subscribes to {@code /topic/group.{groupId}} and the user's sidebar updates, as the frontend does in a chat.
+     */
+    static ChainBuilder subscribeGroupAndUpdates() {
+        return exec(ws("stomp-subscribe-group").sendText(StompOverSockJs.frame("SUBSCRIBE", "",
+                "id:sub-0",
+                "destination:/topic/group.#{groupId}")))
+                .exec(ws("stomp-subscribe-updates").sendText(StompOverSockJs.frame("SUBSCRIBE", "",
+                        "id:sub-1",
+                        "destination:/topic/user.#{username}.group-updates")));
+    }
+
+    /**
+     * Sends a STOMP heartbeat if the server asked for them at CONNECT.
+     */
+    static ChainBuilder heartbeatIfAsked() {
+        return doIf(session -> session.getLong("serverHeartbeatMillis") > 0).then(
+                exec(ws("stomp-heartbeat").sendText(StompOverSockJs.HEARTBEAT)));
+    }
+
+    /**
+     * Sends DISCONNECT with a receipt, waits for the RECEIPT, then closes the WebSocket.
+     */
+    static ChainBuilder disconnect() {
+        return exec(ws("stomp-disconnect")
+                .sendText(StompOverSockJs.frame("DISCONNECT", "", "receipt:disconnect-#{sockJsSessionId}"))
+                .await(AWAIT_TIMEOUT).on(ws.checkTextMessage("stomp-receipt")
+                        .matching(regex(StompOverSockJs.inboundCommand("RECEIPT")).exists())
+                        .check(regex("receipt-id:disconnect-#{sockJsSessionId}").exists())))
+                .exec(ws("sockjs-close").close());
+    }
+}
