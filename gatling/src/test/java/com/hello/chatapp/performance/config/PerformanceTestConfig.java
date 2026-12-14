@@ -15,6 +15,8 @@ public final class PerformanceTestConfig {
     private static final String DEFAULT_USER_PASSWORD = "5555";
     private static final double DEFAULT_BOOTSTRAP_USERS_PER_SEC = 2.0;
     private static final double DEFAULT_HISTORY_READERS_PER_SEC = 1.0;
+    private static final double DEFAULT_MIXED_USERS_PER_SEC = 1.0;
+    private static final int DEFAULT_MIXED_ACTIONS = 10;
     private static final int DEFAULT_RAMP_SECONDS = 30;
     private static final int DEFAULT_STEADY_SECONDS = 120;
     private static final int DEFAULT_HISTORY_PAGE_SIZE = 20;
@@ -51,6 +53,20 @@ public final class PerformanceTestConfig {
      */
     public static double historyReadersPerSec() {
         return doubleEnvOrDefault("GATLING_HISTORY_READERS_PER_SEC", DEFAULT_HISTORY_READERS_PER_SEC);
+    }
+
+    /**
+     * Returns the steady arrival rate of the mixed REST population (new users per second).
+     */
+    public static double mixedUsersPerSec() {
+        return doubleEnvOrDefault("GATLING_MIXED_USERS_PER_SEC", DEFAULT_MIXED_USERS_PER_SEC);
+    }
+
+    /**
+     * Returns how many actions a mixed REST user performs after opening the first chat.
+     */
+    public static int mixedActions() {
+        return intEnvOrDefault("GATLING_MIXED_ACTIONS", DEFAULT_MIXED_ACTIONS);
     }
 
     /**

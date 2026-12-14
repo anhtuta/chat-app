@@ -70,13 +70,35 @@ public final class ChatAppRequests {
     }
 
     /**
-     * Loads the latest history page of {@code groupId} and saves the cursor for older pages.
+     * Loads the details of {@code groupId}, as the group details dialog does.
+     */
+    public static ChainBuilder groupDetails() {
+        return exec(http("group-details")
+                .get("/api/groups/#{groupId}")
+                .check(status().is(200)));
+    }
+
+    /**
+     * Loads the latest history page of {@code groupId}, saves the cursor for older pages
+     * and the newest message id as {@code latestMessageId}.
      */
     public static ChainBuilder latestHistoryPage() {
         return exec(http("history-latest-page")
                 .get("/api/messages/groups/#{groupId}")
                 .queryParam("size", PerformanceTestConfig.historyPageSize())
-                .check(historyPageChecks()));
+                .check(historyPageChecks())
+                // Oldest first, so the last element is the newest message.
+                .check(jsonPath("$[-1:].id").optional().saveAs("latestMessageId")));
+    }
+
+    /**
+     * Marks {@code groupId} as read up to {@code latestMessageId}, as the frontend does after opening a chat.
+     */
+    public static ChainBuilder markGroupRead() {
+        return exec(http("mark-read")
+                .post("/api/groups/#{groupId}/read")
+                .body(StringBody("{\"lastReadMessageId\":#{latestMessageId}}"))
+                .check(status().is(200)));
     }
 
     /**

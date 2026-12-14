@@ -1,6 +1,7 @@
 package com.hello.chatapp.performance.scenario;
 
 import com.hello.chatapp.performance.config.PerformanceTestConfig;
+import io.gatling.javaapi.core.ChainBuilder;
 import io.gatling.javaapi.core.ScenarioBuilder;
 
 import java.time.Duration;
@@ -10,8 +11,11 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 import static io.gatling.javaapi.core.CoreDsl.doIf;
+import static io.gatling.javaapi.core.CoreDsl.exec;
 import static io.gatling.javaapi.core.CoreDsl.group;
 import static io.gatling.javaapi.core.CoreDsl.pause;
+import static io.gatling.javaapi.core.CoreDsl.percent;
+import static io.gatling.javaapi.core.CoreDsl.randomSwitch;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
 
 /**
@@ -56,6 +60,39 @@ public final class HttpBaselineScenarios {
                         doIf(session -> session.getInt(ChatAppRequests.HISTORY_PAGE_COUNT) >= pageSize).then(
                                 pause(minThink, minThink.multipliedBy(2)),
                                 ChatAppRequests.olderHistoryPage()));
+    }
+
+    /**
+     * A user who stays in the app and moves around: mostly reads, with mark-read as the safe write.
+     *
+     * <p>After login the user opens a chat, then performs {@code GATLING_MIXED_ACTIONS} actions with
+     * think time between them, picked at random:
+     * <ul>
+     *   <li>40% switch chat: refresh the group list (picks another group), load the latest page, mark it read;</li>
+     *   <li>40% scroll back one page in the current chat, while older pages remain;</li>
+     *   <li>20% open the current group's details.</li>
+     * </ul>
+     */
+    public static ScenarioBuilder mixedRest() {
+        int pageSize = PerformanceTestConfig.historyPageSize();
+        Duration minThink = Duration.ofMillis(PerformanceTestConfig.pauseMillis());
+        ChainBuilder switchChat = exec(
+                ChatAppRequests.listGroups(),
+                ChatAppRequests.latestHistoryPage(),
+                ChatAppRequests.markGroupRead());
+        return scenario("mixed-rest")
+                .feed(seededUsers())
+                .exec(ChatAppRequests.login())
+                .exec(switchChat)
+                .repeat(PerformanceTestConfig.mixedActions()).on(
+                        pause(minThink, minThink.multipliedBy(2)),
+                        randomSwitch().on(
+                                percent(40.0).then(switchChat),
+                                percent(40.0).then(
+                                        // A page shorter than pageSize means the start of history was reached.
+                                        doIf(session -> session.getInt(ChatAppRequests.HISTORY_PAGE_COUNT) >= pageSize)
+                                                .then(ChatAppRequests.olderHistoryPage())),
+                                percent(20.0).then(ChatAppRequests.groupDetails())));
     }
 
     /**

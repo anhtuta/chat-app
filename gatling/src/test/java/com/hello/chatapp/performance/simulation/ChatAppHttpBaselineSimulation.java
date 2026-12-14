@@ -13,7 +13,7 @@ import static io.gatling.javaapi.core.CoreDsl.global;
 import static io.gatling.javaapi.core.CoreDsl.rampUsersPerSec;
 
 /**
- * HTTP baseline: bootstrap users and history readers arrive at a steady rate (open model).
+ * HTTP baseline: bootstrap users, history readers and mixed REST users arrive at a steady rate (open model).
  *
  * <p>The defaults are the "baseline" starter workload from the plan record. Raise
  * the arrival rates through environment variables to run the "load" profile; see
@@ -26,7 +26,9 @@ public class ChatAppHttpBaselineSimulation extends Simulation {
                 HttpBaselineScenarios.bootstrap()
                         .injectOpen(rampThenHold(PerformanceTestConfig.bootstrapUsersPerSec())),
                 HttpBaselineScenarios.historyReaders()
-                        .injectOpen(rampThenHold(PerformanceTestConfig.historyReadersPerSec()))
+                        .injectOpen(rampThenHold(PerformanceTestConfig.historyReadersPerSec())),
+                HttpBaselineScenarios.mixedRest()
+                        .injectOpen(rampThenHold(PerformanceTestConfig.mixedUsersPerSec()))
         ).protocols(ChatAppRequests.httpProtocol())
                 .assertions(
                         global().failedRequests().percent().lt(1.0),

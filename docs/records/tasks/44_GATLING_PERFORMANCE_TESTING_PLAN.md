@@ -713,10 +713,31 @@ Done so far:
     looser until Phase 0 agrees on real targets.
   - a short local run (10 s ramp, 30 s steady, default rates) passed: 492
     requests, 0 failures, bootstrap p95 930 ms, history p95 about 600 ms.
+- What changed (mixed REST traffic):
+  - added a third population, `mixed-rest`, to
+    `ChatAppHttpBaselineSimulation`. Each user logs in, opens a chat (group
+    list, latest page, `mark-read`), then performs `GATLING_MIXED_ACTIONS`
+    random actions with think time: 40% switch chat, 40% scroll back one page,
+    20% `group-details` (`GET /api/groups/{id}`);
+  - `mark-read` posts the newest message id of the latest page to
+    `POST /api/groups/{id}/read`, as the frontend does after opening a chat;
+  - new variables `GATLING_MIXED_USERS_PER_SEC` (default `1`) and
+    `GATLING_MIXED_ACTIONS` (default `10`). The new requests fall under the
+    existing assertions.
+- Why it changed:
+  - a user who stays in the app is the commonest HTTP load after bootstrap, and
+    `mark-read` is the only frequent REST write that creates no data.
+- Rollout, migration, or backward-compatibility notes:
+  - baseline results before and after this change are not comparable: the
+    default workload now includes the mixed population;
+  - `mark-read` changes seeded users' read positions (and so their unread
+    counts) but adds no rows, so it needs no cleanup;
+  - a short local run (10 s ramp, 30 s steady; 0.5 bootstrap/s, 0.5 history
+    readers/s, 1 mixed user/s, 5 actions) passed: 620 requests, 0 failures,
+    `mark-read` p95 53 ms, `group-details` p95 66 ms.
 
 Still to do:
 
-- mixed REST traffic with safe writes such as mark-read;
 - media control-plane APIs (prepare/complete metadata only);
 - a recorded run compared with the Prometheus/Grafana dashboards.
 
