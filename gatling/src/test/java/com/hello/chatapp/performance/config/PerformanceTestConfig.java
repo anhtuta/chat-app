@@ -21,6 +21,8 @@ public final class PerformanceTestConfig {
     private static final int DEFAULT_STEADY_SECONDS = 120;
     private static final int DEFAULT_HISTORY_PAGE_SIZE = 20;
     private static final int DEFAULT_HISTORY_PAGES = 5;
+    /** The backend caps a history page at this size (MessageController#getGroupMessages). */
+    private static final int MAX_HISTORY_PAGE_SIZE = 100;
     private static final int DEFAULT_STOMP_USERS = 1;
     private static final int DEFAULT_STOMP_HOLD_SECONDS = 10;
 
@@ -84,10 +86,17 @@ public final class PerformanceTestConfig {
     }
 
     /**
-     * Returns the number of messages requested per history page.
+     * Returns the number of messages requested per history page, which must be within the backend's
+     * {@code 1..100}: a larger value would be capped by the server and stop the "page is full" checks
+     * from ever loading older pages.
      */
     public static int historyPageSize() {
-        return intEnvOrDefault("GATLING_HISTORY_PAGE_SIZE", DEFAULT_HISTORY_PAGE_SIZE);
+        int pageSize = intEnvOrDefault("GATLING_HISTORY_PAGE_SIZE", DEFAULT_HISTORY_PAGE_SIZE);
+        if (pageSize < 1 || pageSize > MAX_HISTORY_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "GATLING_HISTORY_PAGE_SIZE must be between 1 and " + MAX_HISTORY_PAGE_SIZE + ", got " + pageSize);
+        }
+        return pageSize;
     }
 
     /**

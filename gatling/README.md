@@ -165,7 +165,7 @@ All optional:
 | `GATLING_MIXED_ACTIONS` | `10` | baseline: actions per mixed REST user after the first chat |
 | `GATLING_RAMP_SECONDS` | `30` | baseline |
 | `GATLING_STEADY_SECONDS` | `120` | baseline |
-| `GATLING_HISTORY_PAGE_SIZE` | `20` | smoke and baseline |
+| `GATLING_HISTORY_PAGE_SIZE` | `20` | smoke and baseline; `1..100`, the backend maximum |
 | `GATLING_HISTORY_PAGES` | `5` | baseline: most pages per history reader, including the latest |
 | `GATLING_STOMP_USERS` | `1` | STOMP proof of concept |
 | `GATLING_STOMP_HOLD_SECONDS` | `10` | STOMP proof of concept: connected time before `DISCONNECT` |
