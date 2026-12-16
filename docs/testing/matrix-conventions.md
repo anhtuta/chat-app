@@ -64,7 +64,7 @@ Rules for `done`:
 
 ```csv
 id,title,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes
-AUTH-001,Login with a seed account lands on public chat,authentication,P0,browser E2E,Playwright,be,,PR CI,@smoke,login.spec.ts > logs in with seed account and lands on public chat,partial,The @smoke tag is added in Phase 2
-MSG-001,Sent message appears in public chat,messaging,P0,browser E2E,Playwright,be,,ephemeral stack,@mutate,chat.spec.ts > sends a message in public chat,partial,Needs the @mutate gate and an ephemeral-stack run (Phases 2-3)
+AUTH-001,Login with a seed account lands on public chat,authentication,P0,browser E2E,Playwright,be,,PR CI,@smoke,login.spec.ts > logs in with seed account and lands on public chat,done,
+MSG-001,Sent message appears in public chat,messaging,P0,browser E2E,Playwright,be,,ephemeral stack,@mutate,chat.spec.ts > sends a message in public chat,partial,Needs a green ephemeral-stack run (Phase 3)
 SIDE-001,Group summary keeps the newest message under parallel writes,sidebar-and-unread,P0,api,JUnit,,,PR CI,,MessageServiceIntegrationTest#saveGroupMessage_keepsGroupSummaryOnNewestMessageUnderParallelWrites,done,
 ```

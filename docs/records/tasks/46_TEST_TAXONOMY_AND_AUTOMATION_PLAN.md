@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phase 1 done)
+> Status: in progress (Phases 1 and 2 done)
 
 ## Intro
 
@@ -192,6 +192,12 @@ No code changes.
 - Link `docs/testing/` from `CLAUDE.md` and `docs/README.md`.
 
 ### Phase 2 — Tags and safety gates
+
+> Done. The default run (`make test.e2e`) now skips the two send-message tests;
+> `make test.e2e.mutate` runs them. Opening a chat calls
+> `POST /api/groups/{id}/read`, so even the read-only chat tests move the seed
+> user's read cursor. Such writes caused only by viewing (session, read
+> cursor) do not make a test `@mutate`; the taxonomy says so.
 
 - `e2e/helpers/gates.ts`: `skipUnlessMutationAllowed()` and
   `skipUnlessMultiInstance()`.

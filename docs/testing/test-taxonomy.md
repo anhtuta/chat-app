@@ -94,9 +94,15 @@ or STOMP vs REST. Use `test_level`, `environment`, `tags` or `notes`.
 - **`@smoke`**: a small, fast confidence subset. Selection only: it permits no
   writes and no extra infrastructure.
 - **`@mutate`**: the browser test successfully writes app data (sends a message,
-  creates a group, uploads media). Ephemeral stack only.
+  creates a group, uploads media). Ephemeral stack only. Writes that only
+  viewing causes do not count: the login session, and the read cursor that
+  `POST /api/groups/{id}/read` moves when a chat is opened. Otherwise every
+  chat page test would be `@mutate`.
 - **`@multi_instance`**: needs two or more backend instances (cross-instance
   realtime through RabbitMQ). Ephemeral stack only.
+
+Apply a tag with Playwright's `tag` option on the test or describe
+(`test("…", { tag: "@smoke" }, …)`), not in the title.
 
 `@mutate` and `@multi_instance` are independent. Tags are for Playwright only:
 never tag a JUnit test `@mutate`, because the tag means a *browser* test wrote

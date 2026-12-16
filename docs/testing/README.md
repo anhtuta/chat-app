@@ -40,11 +40,16 @@ make test
 E2E (backend running on `:9010`, from `chat-app-backend/`):
 
 ```sh
-make test.e2e            # all Playwright specs
+make test.e2e            # all specs except @mutate and @multi_instance
+make test.e2e.smoke      # @smoke only
+make test.e2e.mutate     # also @mutate: writes to the database behind :9010
 ```
 
-> `make test.e2e` currently also runs specs that write data (e.g. sending a
-> message) against your local database. Tag-based targets (`test.e2e.smoke`,
-> `test.e2e.mutate.ephemeral`, …) come with Phases 2 and 3.
+From `e2e/`, the same selection works with `pnpm test --grep @smoke` or
+`E2E_ALLOW_MUTATION=1 pnpm test`.
+
+> `@mutate` belongs on an ephemeral stack. Until `test.e2e.mutate.ephemeral`
+> lands (Phase 3), run `make test.e2e.mutate` only against a disposable
+> database.
 
 Performance (from `gatling/`): see [gatling/README.md](../../gatling/README.md).

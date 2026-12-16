@@ -2,7 +2,7 @@
 .PHONY: build.fe run.local run.be debug.prepare run.fe run.bot
 .PHONY: stop restart restart.be2 logs clean status check.env check.env.local
 .PHONY: db.migrate db.info db.clean db.repair
-.PHONY: test.be test.be.ut test.be.it test.fe test.e2e
+.PHONY: test.be test.be.ut test.be.it test.fe test.e2e test.e2e.smoke test.e2e.mutate
 .PHONY: storage.migration.up storage.migrate.local storage.verify.local
 
 .DEFAULT_GOAL := help
@@ -57,6 +57,11 @@ help:
 	@echo "  make test.be              - Run all backend tests (unit + integration)"
 	@echo "  make test.be.ut           - Run unit tests only (fast, no Spring context)"
 	@echo "  make test.be.it           - Run integration tests only (@DataJpaTest, @SpringBootTest)"
+	@echo ""
+	@echo "E2E Test Commands (backend on :9010; see docs/testing/execution-policy.md):"
+	@echo "  make test.e2e             - Run E2E tests, excluding @mutate and @multi_instance"
+	@echo "  make test.e2e.smoke       - Run @smoke E2E tests only"
+	@echo "  make test.e2e.mutate      - Also run @mutate tests (writes data; use a disposable database)"
 	@echo ""
 	@echo "  make help        - Show this help message"
 	@echo ""
@@ -169,8 +174,18 @@ storage.verify.local: check.env
 	docker compose --profile local-migration run --rm --no-deps local-storage-migrator verify
 
 test.e2e:
-	@echo "🚀 Running E2E tests..."
+	@echo "🚀 Running E2E tests (excluding @mutate and @multi_instance)..."
 	@cd ../e2e && E2E_BASE_URL=http://localhost:9010 E2E_SKIP_WEBSERVER=1 pnpm test
+
+test.e2e.smoke:
+	@echo "🚀 Running @smoke E2E tests..."
+	@cd ../e2e && E2E_BASE_URL=http://localhost:9010 E2E_SKIP_WEBSERVER=1 pnpm test --grep @smoke
+
+# Writes app data to the backend's database. Policy: ephemeral stack only
+# (Phase 3 of docs/records/tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md adds it).
+test.e2e.mutate:
+	@echo "⚠️  Running E2E tests including @mutate: this writes to the database behind :9010"
+	@cd ../e2e && E2E_BASE_URL=http://localhost:9010 E2E_SKIP_WEBSERVER=1 E2E_ALLOW_MUTATION=1 pnpm test
 
 stop:
 	@echo "🛑 Stopping Chat App with Docker..."

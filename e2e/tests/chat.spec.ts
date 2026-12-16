@@ -5,6 +5,7 @@ import {
   sendChatMessage,
   waitForWebSocketConnected,
 } from "../helpers/chat";
+import { skipUnlessMutationAllowed } from "../helpers/gates";
 
 test.describe("Chat page", () => {
   test.beforeEach(async ({ page }) => {
@@ -12,7 +13,7 @@ test.describe("Chat page", () => {
     await waitForWebSocketConnected(page);
   });
 
-  test("shows sidebar with public chat and seeded groups", async ({ page }) => {
+  test("shows sidebar with public chat and seeded groups", { tag: "@smoke" }, async ({ page }) => {
     await expect(page.getByRole("heading", { name: /💬 Chats/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Public Chat Everyone" })).toBeVisible();
     await expect(page.getByText("Everyone")).toBeVisible();
@@ -23,28 +24,32 @@ test.describe("Chat page", () => {
     });
   });
 
-  test("shows chat area with composer on public chat", async ({ page }) => {
+  test("shows chat area with composer on public chat", { tag: "@smoke" }, async ({ page }) => {
     await expect(page.getByText("Public Chat").first()).toBeVisible();
     await expect(page.getByPlaceholder("Type a message...")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
   });
 
-  test("sends a message in public chat", async ({ page }) => {
-    const message = `e2e-public-${Date.now()}`;
+  test.describe("sending messages", { tag: "@mutate" }, () => {
+    skipUnlessMutationAllowed();
 
-    await sendChatMessage(page, message);
-    await expectMessageVisible(page, message);
-  });
+    test("sends a message in public chat", async ({ page }) => {
+      const message = `e2e-public-${Date.now()}`;
 
-  test("switchToChat via sidebar navigates to a group and sends a message", async ({ page }) => {
-    await page.getByText(SEED_GROUP_NAME, { exact: true }).click();
+      await sendChatMessage(page, message);
+      await expectMessageVisible(page, message);
+    });
 
-    await expect(page).toHaveURL(/\/group\/1/);
-    await expect(page.getByText(SEED_GROUP_NAME).first()).toBeVisible();
+    test("switchToChat via sidebar navigates to a group and sends a message", async ({ page }) => {
+      await page.getByText(SEED_GROUP_NAME, { exact: true }).click();
 
-    const message = `e2e-group-${Date.now()}`;
-    await sendChatMessage(page, message);
-    await expectMessageVisible(page, message);
+      await expect(page).toHaveURL(/\/group\/1/);
+      await expect(page.getByText(SEED_GROUP_NAME).first()).toBeVisible();
+
+      const message = `e2e-group-${Date.now()}`;
+      await sendChatMessage(page, message);
+      await expectMessageVisible(page, message);
+    });
   });
 
   test("switchToChat via URL param loads the correct group", async ({ page }) => {
