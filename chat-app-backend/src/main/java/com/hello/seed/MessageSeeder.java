@@ -58,8 +58,39 @@ public class MessageSeeder {
             }
         }
 
+        int groupsSummarized = updateGroupSummaries(connection);
+
         System.out.println("\nSummary:");
         System.out.println("Total messages inserted: " + totalMessagesInserted);
+        System.out.println("Groups with latest-message summary updated: " + groupsSummarized);
+    }
+
+    /**
+     * Copies each seeded group's newest message into its latest-message summary, as sending a
+     * message does, so the group list shows previews and clients can tell which groups have messages.
+     *
+     * @return the number of groups updated
+     */
+    private static int updateGroupSummaries(Connection connection) throws SQLException {
+        // Same preview rule as MessageService#buildLatestMessagePreview: trimmed, at most 255 characters.
+        String updateSummarySql = """
+                UPDATE groups g
+                SET latest_message = LEFT(BTRIM(newest.content), 255),
+                    latest_message_sender = u.username,
+                    latest_message_at = newest.timestamp
+                FROM (
+                    SELECT DISTINCT ON (group_id) group_id, user_id, content, timestamp
+                    FROM messages
+                    WHERE group_id <= ?
+                    ORDER BY group_id, timestamp DESC, id DESC
+                ) newest
+                JOIN users u ON u.id = newest.user_id
+                WHERE g.id = newest.group_id
+                """;
+        try (PreparedStatement updateSummaryStmt = connection.prepareStatement(updateSummarySql)) {
+            updateSummaryStmt.setLong(1, GROUPS_TO_SEED);
+            return updateSummaryStmt.executeUpdate();
+        }
     }
 
     private static int insertMessagesForGroup(Connection connection, long groupId, PreparedStatement insertStmt) throws SQLException {

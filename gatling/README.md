@@ -116,7 +116,9 @@ with `gatling run=<runId>`.
 - seed data created:
   - `UserSeeder`
   - `GroupSeeder`
-  - `MessageSeeder` (so history readers have several pages to load)
+  - `MessageSeeder` (so history readers have several pages to load; it also
+    fills each group's latest-message summary, which the scenarios use to pick
+    a group with messages)
 
 The smoke feeder uses `u1` and `u2`; the baseline picks from `u1..u1000`. Both
 use password `5555`, which matches the current seed documentation.
