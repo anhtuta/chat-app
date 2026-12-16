@@ -1,0 +1,17 @@
+---
+paths:
+  - "e2e/**"
+  - "gatling/**"
+  - "**/*Test.java"
+  - "**/*.test.{ts,tsx}"
+  - "docs/testing/**"
+---
+
+# Testing taxonomy
+
+Before adding or classifying a test or a traceability-matrix row, read `docs/testing/test-taxonomy.md` and follow its classification checklist. Where tests may run is in `docs/testing/execution-policy.md`; matrix columns and statuses are in `docs/testing/matrix-conventions.md`.
+
+- Use only the defined values: test level (`unit`, `api`, `component`, `browser E2E`, `external integration`, `performance`, `manual`), runner (`JUnit`, `Vitest`, `Playwright`, `Gatling`), wiring (`be`, `be_stub`, empty), environment (`PR CI`, `local`, `ephemeral stack`, `staging`), tags (`@smoke`, `@mutate`, `@multi_instance`). Add a new `stub` value to the taxonomy's table instead of inventing a wiring value.
+- A Playwright test that successfully writes app data is `@mutate` and runs only on an ephemeral stack, never against the shared local database, PR CI or staging. A test needing several backend instances is `@multi_instance`.
+- Tags are for Playwright only. `FooTest` / `FooIntegrationTest` decide Surefire vs Failsafe, not the test level.
+- When a test is added for a feature that has a matrix in `docs/testing/matrix/`, update its row (`test_id`, `automation_status`). Don't mark a row `done` from a weaker substitute.

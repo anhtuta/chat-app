@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: planned (no phase implemented yet)
+> Status: in progress (Phase 1 done)
 
 ## Intro
 
@@ -177,6 +177,9 @@ Dropped from the source convention: the QC test-case CSV, categories A–F,
 ## Phases
 
 ### Phase 1 — Reference docs and rule
+
+> Done. The docs mark Phases 2–4 features (tags, gates, ephemeral stack, CI)
+> as planned until those phases land.
 
 No code changes.
 
