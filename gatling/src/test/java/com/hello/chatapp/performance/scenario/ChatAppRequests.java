@@ -24,6 +24,9 @@ public final class ChatAppRequests {
     /** Session key holding the number of messages in the last history page. */
     public static final String HISTORY_PAGE_COUNT = "historyPageCount";
 
+    /** Session key holding the id of the newest message in the latest history page. */
+    public static final String LATEST_MESSAGE_ID = "latestMessageId";
+
     private ChatAppRequests() {
     }
 
@@ -91,7 +94,7 @@ public final class ChatAppRequests {
                 .queryParam("size", PerformanceTestConfig.historyPageSize())
                 .check(historyPageChecks())
                 // Oldest first, so the last element is the newest message.
-                .check(jsonPath("$[-1:].id").optional().saveAs("latestMessageId")));
+                .check(jsonPath("$[-1:].id").optional().saveAs(LATEST_MESSAGE_ID)));
     }
 
     /**

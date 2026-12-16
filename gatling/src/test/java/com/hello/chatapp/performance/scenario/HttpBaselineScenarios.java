@@ -77,9 +77,13 @@ public final class HttpBaselineScenarios {
         int pageSize = PerformanceTestConfig.historyPageSize();
         Duration minThink = Duration.ofMillis(PerformanceTestConfig.pauseMillis());
         ChainBuilder switchChat = exec(
+                // Forget the previous group's newest message, so a failed or empty history page
+                // skips mark-read instead of sending that id to the new group.
+                exec(session -> session.remove(ChatAppRequests.LATEST_MESSAGE_ID)),
                 ChatAppRequests.listGroups(),
                 ChatAppRequests.latestHistoryPage(),
-                ChatAppRequests.markGroupRead());
+                doIf(session -> session.contains(ChatAppRequests.LATEST_MESSAGE_ID))
+                        .then(ChatAppRequests.markGroupRead()));
         return scenario("mixed-rest")
                 .feed(seededUsers())
                 .exec(ChatAppRequests.login())
