@@ -1,5 +1,7 @@
 package com.hello.chatapp.performance.protocol;
 
+import com.hello.chatapp.performance.util.JsonStrings;
+
 /**
  * Builds STOMP frames as they travel over the SockJS WebSocket transport.
  *
@@ -40,31 +42,6 @@ public final class StompOverSockJs {
             frame.append(header).append('\n');
         }
         frame.append('\n').append(body).append('\0');
-        return "[\"" + jsonEscape(frame.toString()) + "\"]";
-    }
-
-    /**
-     * Returns {@code value} escaped for use inside a JSON string literal: quotes, backslashes
-     * and control characters are escaped; everything else, including Gatling EL, is kept.
-     */
-    private static String jsonEscape(String value) {
-        StringBuilder escaped = new StringBuilder(value.length() + 16);
-        for (char c : value.toCharArray()) {
-            switch (c) {
-                case '"' -> escaped.append("\\\"");
-                case '\\' -> escaped.append("\\\\");
-                case '\n' -> escaped.append("\\n");
-                case '\r' -> escaped.append("\\r");
-                case '\t' -> escaped.append("\\t");
-                default -> {
-                    if (c < 0x20) {
-                        escaped.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        escaped.append(c);
-                    }
-                }
-            }
-        }
-        return escaped.toString();
+        return "[\"" + JsonStrings.escape(frame.toString()) + "\"]";
     }
 }

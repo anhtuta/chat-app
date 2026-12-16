@@ -1,6 +1,7 @@
 package com.hello.chatapp.performance.scenario;
 
 import com.hello.chatapp.performance.config.PerformanceTestConfig;
+import com.hello.chatapp.performance.util.JsonStrings;
 import io.gatling.javaapi.core.ChainBuilder;
 import io.gatling.javaapi.core.CheckBuilder;
 import io.gatling.javaapi.http.HttpProtocolBuilder;
@@ -44,7 +45,9 @@ public final class ChatAppRequests {
     public static ChainBuilder login() {
         return exec(http("auth-login")
                 .post("/api/auth/login")
-                .body(StringBody("{\"username\":\"#{username}\",\"password\":\"#{password}\"}"))
+                // Built in code, not EL, so quotes or backslashes in the credentials stay valid JSON.
+                .body(StringBody(session -> "{\"username\":\"" + JsonStrings.escape(session.getString("username"))
+                        + "\",\"password\":\"" + JsonStrings.escape(session.getString("password")) + "\"}"))
                 .check(status().is(200)));
     }
 
