@@ -43,6 +43,10 @@ public final class StompOverSockJs {
         return "[\"" + jsonEscape(frame.toString()) + "\"]";
     }
 
+    /**
+     * Returns {@code value} escaped for use inside a JSON string literal: quotes, backslashes
+     * and control characters are escaped; everything else, including Gatling EL, is kept.
+     */
     private static String jsonEscape(String value) {
         StringBuilder escaped = new StringBuilder(value.length() + 16);
         for (char c : value.toCharArray()) {
