@@ -53,3 +53,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 43 | [Object storage replacement](./tasks/43_OBJECT_STORAGE_REPLACEMENT.md) ([confirmation questions](./tasks/43__CONFIRMATION_QUESTIONS.md)) | optimization | media-messages |
 | 44 | [Gatling performance testing plan](./tasks/44_GATLING_PERFORMANCE_TESTING_PLAN.md) | tooling | |
 | 45 | [Database writes after commit](./bugs/45_AFTER_COMMIT_DATABASE_WRITES.md) | bug | |
+| 46 | [Test taxonomy and automation plan](./tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md) | tooling | |
