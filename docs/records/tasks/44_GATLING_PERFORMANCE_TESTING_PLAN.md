@@ -805,7 +805,9 @@ Still to do:
     starts with `gatling run=`, so they can be found and deleted;
   - load-generator CPU and memory are now measured in Phase 4 (see below);
   - Phase 4 resolves the subscription race with a warm-up message per
-    subscriber (see below).
+    subscriber (see below). The proof of concept now does the same before its
+    measured send: it sends silent readiness probes, up to 5 with a 1 s wait
+    each, until one's broadcast arrives, so the race no longer fails a run.
 
 ### Phase 4 - Connection and messaging profiles **In progress**
 

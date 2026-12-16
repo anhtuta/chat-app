@@ -100,16 +100,20 @@ over Gatling's raw WebSocket. Each virtual user follows the frontend's path:
 4. STOMP `CONNECT`, wait for `CONNECTED`;
 5. subscribe to `/topic/group.{groupId}` and
    `/topic/user.{username}.group-updates`;
-6. send a group message whose content holds the run id and a correlation id,
+6. send probe messages, up to 5, until one's broadcast arrives within 1 s. The
+   broker does not acknowledge `SUBSCRIBE`, so this is how the user knows its
+   group subscription is registered before the measured send. Probe checks are
+   silent: they are not in the report and a missed probe is not a failure;
+7. send a group message whose content holds the run id and a correlation id,
    then wait for the broadcast with that correlation id. The wait is recorded
    as `stomp-send-receive`, the send-to-receive latency;
-7. stay connected for `GATLING_STOMP_HOLD_SECONDS`, sending STOMP heartbeats if
+8. stay connected for `GATLING_STOMP_HOLD_SECONDS`, sending STOMP heartbeats if
    the server asked for them;
-8. `DISCONNECT` with a receipt, wait for `RECEIPT`, close the WebSocket.
+9. `DISCONNECT` with a receipt, wait for `RECEIPT`, close the WebSocket.
 
 Assertions: no failed requests, SockJS WebSocket connect (`sockjs-open`, handshake included) p95 `< 3 s`, send-to-receive p95
-`< 1 s`. The sent messages are saved like normal messages; their content starts
-with `gatling run=<runId>`.
+`< 1 s`. The sent messages, probes included, are saved like normal messages;
+their content starts with `gatling run=<runId>`.
 
 ## What the connection simulation does
 
