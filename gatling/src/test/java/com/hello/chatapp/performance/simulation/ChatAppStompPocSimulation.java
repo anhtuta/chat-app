@@ -25,7 +25,8 @@ public class ChatAppStompPocSimulation extends Simulation {
                 .assertions(
                         global().failedRequests().count().is(0L),
                         // Starter SLOs: WebSocket connect p95 < 3 s, send-to-receive p95 < 1 s.
-                        details("sockjs-open-frame").responseTime().percentile(95.0).lt(3000),
+                        // "sockjs-open" is the WebSocket connect request, so it includes the handshake.
+                        details(StompPocScenario.SOCKJS_CONNECT).responseTime().percentile(95.0).lt(3000),
                         details(StompPocScenario.SEND_RECEIVE).responseTime().percentile(95.0).lt(1000)
                 );
     }

@@ -104,7 +104,7 @@ over Gatling's raw WebSocket. Each virtual user follows the frontend's path:
    the server asked for them;
 8. `DISCONNECT` with a receipt, wait for `RECEIPT`, close the WebSocket.
 
-Assertions: no failed requests, SockJS open p95 `< 3 s`, send-to-receive p95
+Assertions: no failed requests, SockJS WebSocket connect (`sockjs-open`, handshake included) p95 `< 3 s`, send-to-receive p95
 `< 1 s`. The sent messages are saved like normal messages; their content starts
 with `gatling run=<runId>`.
 

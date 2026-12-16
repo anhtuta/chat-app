@@ -37,6 +37,9 @@ public final class StompPocScenario {
      */
     public static final String SEND_RECEIVE = "stomp-send-receive";
 
+    /** Name of the SockJS WebSocket connect request; its response time covers the handshake. */
+    public static final String SOCKJS_CONNECT = "sockjs-open";
+
     /** Identifies the messages of one Gatling run so they can be found and deleted. */
     public static final String RUN_ID = UUID.randomUUID().toString().substring(0, 8);
 
@@ -64,7 +67,7 @@ public final class StompPocScenario {
                 .exec(http("sockjs-info")
                         .get("/ws/info")
                         .check(status().is(200), jsonPath("$.websocket").ofBoolean().is(true)))
-                .exec(ws("sockjs-open")
+                .exec(ws(SOCKJS_CONNECT)
                         .connect("/ws/#{sockJsServerId}/#{sockJsSessionId}/websocket")
                         .await(AWAIT_TIMEOUT).on(ws.checkTextMessage("sockjs-open-frame")
                                 .check(regex(StompOverSockJs.SOCKJS_OPEN).exists())))
