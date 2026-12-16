@@ -39,6 +39,7 @@ reference docs it produces live in a new `docs/testing/` folder.
 | PR CI scope | Backend unit and H2 tests, `media-processing` tests, frontend checks, `@smoke` E2E. Docker-backed backend integration tests (RustFS) run weekly only. |
 | Weekly scope | `@mutate`, `@multi_instance`, Docker-backed backend integration tests, Gatling smoke profile. |
 | Branch protection | Not now; the PR workflow is not a required check. |
+| Failure reporting | A failed weekly run opens a GitHub issue labelled `weekly-e2e`, or comments on the open one. |
 
 ## The five axes
 
@@ -230,7 +231,7 @@ No code changes.
 - `staging.yml` stub (manual dispatch, disabled until the staging server
   exists): read-only `@smoke` against staging with the seed accounts.
 - Upload Playwright report and Surefire / Failsafe reports as artifacts.
-- Failure reporting for scheduled runs: on failure, open a GitHub issue
+- Failure reporting for the weekly run: on failure, open a GitHub issue
   labelled `weekly-e2e` with a link to the run, or comment on the open one if
   it exists. GitHub's default email to the workflow's last editor stays on.
 
@@ -243,9 +244,4 @@ No code changes.
 
 ## Open questions
 
-All earlier questions are answered; see [Decisions](#decisions).
-
-Still open:
-
-- Failure reporting for the weekly run: confirm the proposed GitHub issue
-  (Phase 4), or pick another channel.
+None. All questions are answered; see [Decisions](#decisions).
