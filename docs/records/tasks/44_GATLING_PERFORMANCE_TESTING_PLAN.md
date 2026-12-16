@@ -1,6 +1,6 @@
 # Gatling Performance Testing Plan
 
-> Status: draft
+> Status: in progress (Phases 1 and 3 done, Phase 2 in progress)
 
 ## Intro
 
@@ -15,7 +15,9 @@ models, response-time measurements, pass/fail assertions, and reports that can
 be archived by CI. Gatling is a good fit because the team can write and review
 the tests as Java code and run them through Maven.
 
-This document is a plan only. It does not add Gatling or change the application.
+This document is the plan and the implementation record. The Gatling project
+lives in `gatling/`; each phase below records what changed when it is
+implemented. No phase changes the application itself.
 
 ## Recommendation
 
@@ -673,12 +675,73 @@ scenarios, and establish a baseline before choosing harder targets.
   - report-artifact instructions are deferred to Phase 5, together with CI
     artifact retention.
 
-### Phase 2 - HTTP baseline and load scenarios
+### Phase 2 - HTTP baseline and load scenarios **In progress**
 
 - Add bootstrap, history, and mixed REST scenarios.
 - Correlate Gatling results with Prometheus/Grafana.
 
-### Phase 3 - SockJS/STOMP feasibility proof
+Done so far:
+
+- What changed:
+  - added `ChatAppHttpBaselineSimulation`, an open-model simulation with two
+    populations that ramp up and then hold a steady arrival rate:
+    - `bootstrap`: login, session check, group list, and the latest history
+      page, back to back and timed as one journey;
+    - `history-readers`: the latest page, then older pages through the
+      `beforeTimestamp`/`beforeId` cursor with random think time, until a page
+      is not full or the page limit is reached;
+  - moved the request definitions into `ChatAppRequests`, shared by the smoke
+    and baseline scenarios; the smoke and baseline scenarios now pick a random
+    group that has messages instead of the first group;
+  - added a generated feeder over the seeded users `u1..u1000`;
+  - added environment variables for arrival rates, ramp/steady durations, and
+    history paging; the load profile is the same simulation at higher rates;
+  - added assertions from the starter answers: failed requests `< 1%`,
+    bootstrap journey p95 `< 2 s`, and every request p95 `< 1 s` and
+    p99 `< 1.5 s`.
+- Why it changed:
+  - bootstrap and history reading are the two most common HTTP journeys and
+    give a first regression baseline before WebSocket work starts;
+  - a random seeded user per virtual user avoids measuring many sessions of
+    one account.
+- Rollout, migration, or backward-compatibility notes:
+  - the smoke request `group-history` is now named `history-latest-page`;
+  - `MessageSeeder` must run so history readers have several pages to load;
+  - group history has a deliberate 500 ms demo delay
+    (`MessageController#fakeDelay`), so history requests cannot meet the
+    starter read-API target of p95 `< 500 ms`. The per-request assertion is
+    looser until Phase 0 agrees on real targets.
+  - a short local run (10 s ramp, 30 s steady, default rates) passed: 492
+    requests, 0 failures, bootstrap p95 930 ms, history p95 about 600 ms.
+- What changed (mixed REST traffic):
+  - added a third population, `mixed-rest`, to
+    `ChatAppHttpBaselineSimulation`. Each user logs in, opens a chat (group
+    list, latest page, `mark-read`), then performs `GATLING_MIXED_ACTIONS`
+    random actions with think time: 40% switch chat, 40% scroll back one page,
+    20% `group-details` (`GET /api/groups/{id}`);
+  - `mark-read` posts the newest message id of the latest page to
+    `POST /api/groups/{id}/read`, as the frontend does after opening a chat;
+  - new variables `GATLING_MIXED_USERS_PER_SEC` (default `1`) and
+    `GATLING_MIXED_ACTIONS` (default `10`). The new requests fall under the
+    existing assertions.
+- Why it changed:
+  - a user who stays in the app is the commonest HTTP load after bootstrap, and
+    `mark-read` is the only frequent REST write that creates no data.
+- Rollout, migration, or backward-compatibility notes:
+  - baseline results before and after this change are not comparable: the
+    default workload now includes the mixed population;
+  - `mark-read` changes seeded users' read positions (and so their unread
+    counts) but adds no rows, so it needs no cleanup;
+  - a short local run (10 s ramp, 30 s steady; 0.5 bootstrap/s, 0.5 history
+    readers/s, 1 mixed user/s, 5 actions) passed: 620 requests, 0 failures,
+    `mark-read` p95 53 ms, `group-details` p95 66 ms.
+
+Still to do:
+
+- media control-plane APIs (prepare/complete metadata only);
+- a recorded run compared with the Prometheus/Grafana dashboards.
+
+### Phase 3 - SockJS/STOMP feasibility proof **Done**
 
 - Implement the minimum connection and STOMP handshake.
 - Verify cookies, heartbeats, subscription, one correlated send/receive, and
@@ -686,6 +749,65 @@ scenarios, and establish a baseline before choosing harder targets.
 - Compare behavior with browser traffic and `bot-simulator/`.
 - Stop and reassess Gatling for chat traffic if protocol fidelity or
   maintainability is poor.
+
+- What changed:
+  - added `protocol/StompOverSockJs`, about 60 lines, which wraps STOMP text
+    frames in SockJS's JSON-array framing for Gatling's raw WebSocket;
+  - added `StompPocScenario` and `ChatAppStompPocSimulation`. Each virtual user
+    logs in, calls `GET /ws/info`, opens
+    `/ws/{server-id}/{session-id}/websocket`, waits for the SockJS `o` frame,
+    sends STOMP `CONNECT`, subscribes to `/topic/group.{id}` and
+    `/topic/user.{username}.group-updates`, sends one group message tagged
+    `gatling run=<runId> corr=<uuid>`, waits for the broadcast with that
+    correlation id, holds the connection, then sends `DISCONNECT` with a
+    receipt and closes;
+  - the shared protocol now sets a WebSocket base URL derived from
+    `GATLING_BASE_URL`; new variables `GATLING_STOMP_USERS` and
+    `GATLING_STOMP_HOLD_SECONDS`;
+  - assertions: zero failed requests, SockJS open p95 `< 3 s`, send-to-receive
+    p95 `< 1 s`.
+- Why it changed:
+  - Phases 4 and later depend on whether Gatling can speak this app's real
+    transport; this proves it before any load profile is built on it.
+- Findings:
+  - **Cookies:** the `CHATAPP_SESSION` cookie from the HTTP login is sent with
+    the WebSocket handshake by Gatling's shared cookie jar. `CONNECT` succeeds,
+    which only happens when the handshake interceptor found the session user.
+    `/ws/info` also needs that session (it returns 401 without one).
+  - **Transport fidelity:** the path is the one `sockjs-client` takes with the
+    WebSocket transport (info request, then `/{server}/{session}/websocket`),
+    and the same one `bot-simulator/`'s `SockJsClient` takes. The HTTP
+    fallback transports (XHR streaming, polling) are not modelled; browsers
+    that can open a WebSocket do not use them.
+  - **Heartbeats:** the server answers `heart-beat:0,0`, because the simple
+    broker has no task scheduler. STOMP heartbeats are therefore never active,
+    neither for the frontend (which offers `4000,4000`) nor the bot simulator
+    (`10000,10000`). Connections are kept alive by the SockJS `h` frame that
+    the server sends every 25 s. A 30 s hold passed with those frames arriving
+    between the checks. The scenario still sends STOMP heartbeats if the
+    server ever asks for them.
+  - **Correlation:** the broadcast is matched by correlation id, so messages
+    from other users in the same group are ignored. Gatling records the time
+    from the `SEND` to the matching frame as `stomp-send-receive`.
+  - **Receipts:** the server sends a `RECEIPT` for `DISCONNECT`, so the clean
+    disconnect is checked. `SUBSCRIBE` is not acknowledged by the simple
+    broker, so the scenario cannot wait for a subscription to be registered.
+    In the runs the broadcast was always received, but under load a `SEND`
+    right after `SUBSCRIBE` could in theory overtake it.
+  - Local runs (one backend instance): 1, 3 and 5 users, all requests OK,
+    SockJS open p95 6 to 29 ms, send-to-receive p95 about 270 ms.
+- Decision: continue with Gatling for chat traffic (Phase 4). Against the
+  decision criteria below, the transport path, framing and correlation pass,
+  and the adapter is small. Client-side resource use was not measured at this
+  scale.
+- Rollout, migration, or backward-compatibility notes:
+  - every run saves one real group message per virtual user; their content
+    starts with `gatling run=`, so they can be found and deleted;
+  - TODO: measure load-generator CPU and memory at Phase 4 connection counts
+    before trusting Gatling's connection-capacity results;
+  - TODO: decide whether Phase 4 needs a way to know a subscription is active
+    before sending (for example a warm-up message per subscriber), or whether
+    the race is acceptable.
 
 ### Phase 4 - Connection and messaging profiles
 

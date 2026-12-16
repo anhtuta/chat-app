@@ -1,0 +1,47 @@
+package com.hello.chatapp.performance.protocol;
+
+import com.hello.chatapp.performance.util.JsonStrings;
+
+/**
+ * Builds STOMP frames as they travel over the SockJS WebSocket transport.
+ *
+ * <p>A STOMP frame is {@code COMMAND\nheader:value\n\nbody\0}. On the SockJS
+ * transport the client sends each frame as a JSON array of strings, so
+ * {@code ["CONNECT\n...\u0000"]}, and the server sends {@code o} (open),
+ * {@code h} (heartbeat), {@code a[...]} (frames) and {@code c[...]} (close).
+ *
+ * <p>Header and body values may contain Gatling EL such as {@code #{groupId}};
+ * escaping leaves it untouched.
+ */
+public final class StompOverSockJs {
+
+    /** Matches the SockJS open frame. */
+    public static final String SOCKJS_OPEN = "^o$";
+
+    /** A STOMP heartbeat (a single EOL) in SockJS framing. */
+    public static final String HEARTBEAT = "[\"\\n\"]";
+
+    private StompOverSockJs() {
+    }
+
+    /**
+     * Returns a regex matching a SockJS message whose first STOMP frame has the given command.
+     */
+    public static String inboundCommand(String command) {
+        return "^a\\[\"" + command + "\\\\n";
+    }
+
+    /**
+     * Returns the frame wrapped for the SockJS transport.
+     *
+     * @param headers {@code name:value} lines
+     */
+    public static String frame(String command, String body, String... headers) {
+        StringBuilder frame = new StringBuilder(command).append('\n');
+        for (String header : headers) {
+            frame.append(header).append('\n');
+        }
+        frame.append('\n').append(body).append('\0');
+        return "[\"" + JsonStrings.escape(frame.toString()) + "\"]";
+    }
+}
