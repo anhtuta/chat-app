@@ -11,7 +11,8 @@ permissions:
 jobs:
   smoke:
     if: ${{ vars.STAGING_BASE_URL != '' }}
-    runs-on: ubuntu-latest
+    # Playwright 1.60 does not support Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
