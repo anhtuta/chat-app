@@ -239,9 +239,14 @@ No code changes.
 
 ### Phase 4 — GitHub Actions CI
 
-> Done. Checked locally with actionlint and by running each job's test command;
-> the workflows have not run on GitHub yet. Notes:
+> Done. `pr.yml` is green on GitHub. `weekly.yml` can only run once it is on
+> `main`; until then its test commands have only been run locally, and its
+> failure-issue step not at all. Notes:
 >
+> - Playwright jobs are pinned to Ubuntu 24.04, because Playwright 1.60 does not
+>   support 26.04 (`ubuntu-latest`).
+> - `ChatAppApplicationTests` mocks the beans that contact RabbitMQ at startup.
+>   It used to pass only where a broker was running.
 > - Both E2E workflows use the ephemeral stack script, which gained `smoke` and
 >   `gatling` suites, so every CI command also runs locally.
 > - `ChatAppHttpSmokeSimulation` turned out to be read-only (login, groups,
