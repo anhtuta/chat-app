@@ -93,7 +93,7 @@ instances, or STOMP vs REST: use `test_level`, `environment`, `tags` or `notes`.
 
 | Environment | What it is | When |
 |---|---|---|
-| **PR CI** | GitHub Actions on every pull request. Unit, api, component, `@smoke` E2E. No `@mutate`, no `@multi_instance`. | Merge gate |
+| **PR CI** | GitHub Actions on every pull request. Unit, api, component, `@smoke` E2E. No `@mutate`, no `@multi_instance`. | Every pull request (planned, Phase 4); not a required check |
 | **local** | Developer machine: `make upd` + `make run.be` (+ `pnpm dev`). | Iteration; not required to merge |
 | **ephemeral stack** | A disposable Compose project with its own Postgres, migrated and seeded, torn down after the run. | `@mutate`, `@multi_instance`; weekly / manual |
 | **staging** | Deployed server (not available yet). Same seed accounts as local. Read-only tests only: it proves the deployment (config, networking, real infrastructure), not write paths. | After deploy; weekly / manual |
