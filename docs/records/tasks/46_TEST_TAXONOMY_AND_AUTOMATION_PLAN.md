@@ -149,10 +149,14 @@ generator.
 
 Columns:
 
-`id`, `title`, `feature`, `priority`, `test_level`, `runner`, `wiring`, `stub`,
-`environment`, `tags`, `test_id`, `automation_status`, `notes`
+`id`, `title`, `preconditions`, `steps`, `expected_result`, `feature`,
+`priority`, `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`, `test_id`,
+`automation_status`, `notes`
 
 - `id`: feature prefix + number, e.g. `GRP-001`. Never reused.
+- `preconditions`, `steps`, `expected_result`: state needed before step 1,
+  numbered actions, and what must be true after them. Written once per row (not
+  pipe-separated).
 - `priority`: `P0` / `P1` / `P2`.
 - `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`:
   pipe-separated and aligned by position when a row is covered at more than one
@@ -164,7 +168,7 @@ Columns:
 |---|---|
 | `planned` | In scope, no test mapped yet |
 | `partial` | Related tests exist, but some assertion, level or reference is missing |
-| `done` | Every expected result is asserted at every listed runner / wiring token |
+| `done` | Every result in `expected_result` is asserted at every listed runner / wiring token |
 | `manual_only` | Verified by a person; no automation planned |
 
 A weaker substitute does not make a row `done`: an `api` test does not cover a

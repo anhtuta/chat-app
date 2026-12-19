@@ -14,13 +14,17 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 
 ## Columns
 
-`id`, `title`, `feature`, `priority`, `test_level`, `runner`, `wiring`, `stub`,
-`environment`, `tags`, `test_id`, `automation_status`, `notes`
+`id`, `title`, `preconditions`, `steps`, `expected_result`, `feature`,
+`priority`, `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`, `test_id`,
+`automation_status`, `notes`
 
 | Column | Values |
 |---|---|
 | `id` | Feature prefix + 3-digit number, e.g. `GRP-001`. Never reused, even after a row is deleted. |
-| `title` | The scenario and its expected result, in one line. |
+| `title` | The scenario, in one line. |
+| `preconditions` | State that must exist before step 1: accounts, roles, data. Empty if none. See [below](#preconditions-steps-and-expected_result). |
+| `steps` | Numbered actions. See [below](#preconditions-steps-and-expected_result). |
+| `expected_result` | What must be true after the steps. See [below](#preconditions-steps-and-expected_result). |
 | `feature` | The `docs/features/` file name without `.md`. |
 | `priority` | `P0` (core flow or security), `P1`, `P2`. |
 | `test_level` | `unit`, `api`, `component`, `browser E2E`, `external integration`, `performance`, `manual` |
@@ -31,7 +35,23 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 | `tags` | `@smoke`, `@mutate`, `@multi_instance` |
 | `test_id` | `ClassName#method` for JUnit, `file.spec.ts > test title` for Playwright and Vitest, simulation class for Gatling |
 | `automation_status` | See below |
-| `notes` | Anything else: why a level was chosen, known gaps, manual steps |
+| `notes` | Anything else: why a level was chosen, known gaps |
+
+### `preconditions`, `steps` and `expected_result`
+
+- `steps` and `expected_result` are required for every row, including `planned`
+  ones.
+- Put setup in `preconditions`, not in `steps`: `User A is a group admin; user B
+  is banned`. Separate several conditions with semicolons.
+- Number the items and keep each cell on one line: `1. Open /login 2. Log in`.
+  Number `expected_result` only when there is more than one result; its numbers
+  don't need to match the step numbers.
+- Describe behavior, not test code: no selectors or method names. A person must
+  be able to follow the steps of a `manual` row as written.
+- Write them once per row, not per level: they are never pipe-separated. If two
+  levels need different expected results, use two rows.
+- Put a cell that contains a comma in double quotes, and double any quote inside
+  it (`""`).
 
 ### Multiple levels in one row
 
@@ -50,7 +70,7 @@ by position, e.g. `api|browser E2E` with `JUnit|Playwright`.
 |---|---|
 | `planned` | In scope; no test mapped yet |
 | `partial` | Related tests exist, but an assertion, a level or the `test_id` is missing |
-| `done` | Every expected result is asserted at every listed runner / wiring token |
+| `done` | Every result in `expected_result` is asserted at every listed runner / wiring token |
 | `manual_only` | Verified by a person; no automation planned |
 
 Rules for `done`:
@@ -63,8 +83,8 @@ Rules for `done`:
 ## Example rows
 
 ```csv
-id,title,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes
-AUTH-001,Login with a seed account lands on public chat,authentication,P0,browser E2E,Playwright,be,,PR CI,@smoke,login.spec.ts > logs in with seed account and lands on public chat,done,
-MSG-001,Sent message appears in public chat,messaging,P0,browser E2E,Playwright,be,,ephemeral stack,@mutate,chat.spec.ts > sends a message in public chat,partial,Needs a green ephemeral-stack run (Phase 3)
-SIDE-001,Group summary keeps the newest message under parallel writes,sidebar-and-unread,P0,api,JUnit,,,PR CI,,MessageServiceIntegrationTest#saveGroupMessage_keepsGroupSummaryOnNewestMessageUnderParallelWrites,done,
+id,title,preconditions,steps,expected_result,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes
+AUTH-001,Login with a seed account,Seed users exist; not logged in,1. Open /login 2. Enter a seed username and password 3. Click Login,1. The URL is /group/public 2. The WebSocket is connected 3. The Public Chat heading is visible,authentication,P0,browser E2E,Playwright,be,,PR CI,@smoke,login.spec.ts > logs in with seed account and lands on public chat,done,
+MSG-001,Send a message in public chat,Logged in as a seed user,1. Open /group/public 2. Type a unique message 3. Click Send,The message appears in the chat,messaging,P0,browser E2E,Playwright,be,,ephemeral stack,@mutate,chat.spec.ts > sends a message in public chat,partial,Needs a green ephemeral-stack run (Phase 3)
+SIDE-001,Group summary under parallel writes,A group and two users exist,1. Send 6 messages to the group in parallel from both users,"1. All 6 messages are saved 2. The group summary shows the content, sender and time of the newest message",sidebar-and-unread,P0,api,JUnit,,,PR CI,,MessageServiceIntegrationTest#saveGroupMessage_keepsGroupSummaryOnNewestMessageUnderParallelWrites,done,
 ```
