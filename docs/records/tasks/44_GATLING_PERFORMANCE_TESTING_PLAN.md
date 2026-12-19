@@ -830,7 +830,9 @@ Done so far:
   - added `ChatAppStompConnectionSimulation`: `GATLING_CONNECT_USERS` distinct
     users connect and subscribe over `GATLING_RAMP_SECONDS` (`0` is the spike
     profile, all at once), stay connected together for
-    `GATLING_CONNECT_HOLD_SECONDS`, then disconnect. Assertions: failed requests
+    `GATLING_CONNECT_HOLD_SECONDS`, then disconnect. The hold starts when the
+    last user has connected or failed (`support/ReadyGate`), at the latest 60 s
+    after the ramp, so slow setup does not shorten it. Assertions: failed requests
     `< 1%`, SockJS WebSocket connect (handshake included) and STOMP `CONNECTED`
     p95 `< 3 s`;
   - added `ChatAppStompFanoutSimulation` on the fixture. Each user connects,

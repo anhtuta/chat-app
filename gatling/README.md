@@ -120,8 +120,10 @@ their content starts with `gatling run=<runId>`.
 `GATLING_CONNECT_USERS` distinct users (`u1` upwards) log in, open the SockJS
 transport, `CONNECT`, and subscribe to a group and their sidebar updates, as in
 an open chat. They arrive over `GATLING_RAMP_SECONDS`; `0` starts them all at
-once (the spike profile). Then all of them stay connected together for
-`GATLING_CONNECT_HOLD_SECONDS`, and disconnect.
+once (the spike profile). When the last user has connected or failed, the
+connected users stay together for `GATLING_CONNECT_HOLD_SECONDS`, and
+disconnect. The hold starts at the latest 60 s after the ramp. A
+`Connected together: N of M users` line at the end shows how many were ready.
 
 Assertions: failed requests `< 1%`, SockJS WebSocket connect (`sockjs-open`,
 handshake included) and STOMP `CONNECTED` p95 `< 3 s`.
@@ -235,7 +237,7 @@ All optional:
 | `GATLING_STOMP_USERS` | `1` | STOMP proof of concept |
 | `GATLING_STOMP_HOLD_SECONDS` | `10` | STOMP proof of concept: connected time before `DISCONNECT` |
 | `GATLING_CONNECT_USERS` | `100` | connection: distinct users `u1..uN`; at most `GATLING_SEED_USER_COUNT` |
-| `GATLING_CONNECT_HOLD_SECONDS` | `60` | connection: time all users stay connected together after the ramp |
+| `GATLING_CONNECT_HOLD_SECONDS` | `60` | connection: time all users stay connected together once the last one has connected |
 | `GATLING_FANOUT_USERS` | `400` | fanout: fixture users `u601` upwards; `400` covers every fixture group and is the maximum with 1000 seeded users |
 | `GATLING_FANOUT_MESSAGES_PER_SEC` | `5` | fanout: total send rate across all users |
 | `GATLING_FANOUT_SETTLE_SECONDS` | `5` | fanout: wait after the ramp before the first tracked send |
