@@ -831,7 +831,8 @@ Done so far:
     users connect and subscribe over `GATLING_RAMP_SECONDS` (`0` is the spike
     profile, all at once), stay connected together for
     `GATLING_CONNECT_HOLD_SECONDS`, then disconnect. Assertions: failed requests
-    `< 1%`, SockJS open and STOMP `CONNECTED` p95 `< 3 s`;
+    `< 1%`, SockJS WebSocket connect (handshake included) and STOMP `CONNECTED`
+    p95 `< 3 s`;
   - added `ChatAppStompFanoutSimulation` on the fixture. Each user connects,
     proves its subscription with a warm-up message, waits until every user has
     had time to connect, sends tracked messages at random intervals adding up to

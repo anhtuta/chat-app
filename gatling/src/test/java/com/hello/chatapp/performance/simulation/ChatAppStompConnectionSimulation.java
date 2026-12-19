@@ -28,7 +28,7 @@ public class ChatAppStompConnectionSimulation extends Simulation {
                 .assertions(
                         // Starter SLOs: failed requests < 1%, WebSocket connect p95 < 3 s.
                         global().failedRequests().percent().lt(1.0),
-                        details("sockjs-open-frame").responseTime().percentile(95.0).lt(3000),
+                        details("sockjs-open").responseTime().percentile(95.0).lt(3000),
                         details("stomp-connected").responseTime().percentile(95.0).lt(3000)
                 );
     }

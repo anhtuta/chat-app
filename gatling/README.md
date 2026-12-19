@@ -123,8 +123,8 @@ an open chat. They arrive over `GATLING_RAMP_SECONDS`; `0` starts them all at
 once (the spike profile). Then all of them stay connected together for
 `GATLING_CONNECT_HOLD_SECONDS`, and disconnect.
 
-Assertions: failed requests `< 1%`, SockJS open and STOMP `CONNECTED` p95
-`< 3 s`.
+Assertions: failed requests `< 1%`, SockJS WebSocket connect (`sockjs-open`,
+handshake included) and STOMP `CONNECTED` p95 `< 3 s`.
 
 ## What the fanout simulation does
 
