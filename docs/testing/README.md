@@ -36,6 +36,7 @@ when a `P0` row is added or changes status.
 | [authentication](./features/authentication/matrix.csv) | 6 of 12 |
 | [messaging](./features/messaging/matrix.csv) | 6 of 9 |
 | [group-chat](./features/group-chat/matrix.csv) | 5 of 14 |
+| [realtime-delivery](./features/realtime-delivery/matrix.csv) | 3 of 7 |
 
 The other features have no matrix yet.
 
