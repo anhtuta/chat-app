@@ -5,9 +5,11 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 
 ## Files
 
-- One CSV per feature: `docs/testing/matrix/<feature>.csv`, with `<feature>`
-  named after its `docs/features/*.md` file (e.g.
-  `group-roles-and-permissions.csv`).
+- One CSV per feature: `docs/testing/features/<feature>/matrix.csv`, with
+  `<feature>` named after its `docs/features/*.md` file (e.g.
+  `group-roles-and-permissions`).
+- `plan.md` in the same folder says how the missing tests get written. Row
+  statuses live only in the matrix.
 - Rows are written by dev from the feature doc. There is no imported test-case
   CSV and no generator: edit the matrix by hand.
 - Dev owns the matrix. Deviations from the feature doc go in `notes`.
@@ -86,8 +88,8 @@ Rules for `done`:
 
 ## Example rows
 
-[group-roles-and-permissions.csv](./matrix/group-roles-and-permissions.csv) is
-the reference matrix. Short examples of other features:
+The [group-roles-and-permissions
+matrix](./features/group-roles-and-permissions/matrix.csv) is the reference. Short examples of other features:
 
 ```csv
 id,title,preconditions,steps,expected_result,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes

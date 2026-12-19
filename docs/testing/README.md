@@ -9,7 +9,21 @@ to tests. The plan and decisions behind this folder are in
 | [test-taxonomy.md](./test-taxonomy.md) | Test level, runner, wiring, stub, environment, tags; terms; classification checklist |
 | [execution-policy.md](./execution-policy.md) | Where each kind of test runs, tag gates, CI workflows |
 | [matrix-conventions.md](./matrix-conventions.md) | Traceability matrix columns and statuses |
-| [matrix/](./matrix/) | One traceability matrix per feature; see [coverage](#p0-coverage) |
+| [plan-template.md](./plan-template.md) | Template for a feature's test plan |
+| [features/](./features/) | One folder per feature: `matrix.csv` (what to test, and its status) and `plan.md` (how the missing tests get written) |
+
+## Adding a feature
+
+1. Write the feature doc in `docs/features/`.
+2. Write `docs/testing/features/<feature>/matrix.csv` from it, with every row
+   `planned` ([conventions](./matrix-conventions.md)).
+3. Copy [plan-template.md](./plan-template.md) to `plan.md` in the same folder
+   and have it reviewed.
+4. Write the tests with the feature, in the same PR, and update the matrix rows.
+
+A bug fix or a single new scenario needs only a matrix row, not a plan. Test code
+stays in its own project (`chat-app-backend/`, `chat-app-frontend/`, `e2e/`,
+`gatling/`, `media-processing/`).
 
 ## P0 coverage
 
@@ -18,7 +32,7 @@ when a `P0` row is added or changes status.
 
 | Feature | `P0` done |
 |---|---|
-| [group-roles-and-permissions](./matrix/group-roles-and-permissions.csv) | 12 of 21 |
+| [group-roles-and-permissions](./features/group-roles-and-permissions/matrix.csv) | 12 of 21 |
 
 The other features have no matrix yet.
 
