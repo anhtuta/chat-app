@@ -11,7 +11,7 @@ Monorepo with independent build units (no root build):
 - `media-processing/` — Micronaut 5 worker that consumes video-processing jobs from RabbitMQ, runs ffmpeg/ffprobe, writes renditions/posters to object storage, and calls back the backend (`InternalMediaProcessingController`, shared `MEDIA_PROCESSING_CALLBACK_TOKEN`).
 - `bot-simulator/` — Spring Boot load generator (virtual-thread STOMP bots). Requires seeded users/groups.
 - `e2e/` — Playwright tests (pnpm, Node ≥ 24). `gatling/` — performance tests.
-- `docs/` — `records/` holds one numbered markdown file per feature/optimization/fix (`NN_NAME.md`, indexed in `records/README.md`), split into `records/tasks/` and `records/bugs/`, plus PlantUML diagrams in `records/diagram/`. These are the design records; read the relevant one before changing a feature. `features/` describes how each feature works today; `notes/` holds general learning notes.
+- `docs/` — `records/` holds one numbered markdown file per feature/optimization/fix (`NN_NAME.md`, indexed in `records/README.md`), split into `records/tasks/` and `records/bugs/`, plus PlantUML diagrams in `records/diagram/`. These are the design records; read the relevant one before changing a feature. `features/` describes how each feature works today; `testing/` defines the test taxonomy, execution policy and traceability matrices; `notes/` holds general learning notes.
 
 ## Commands
 

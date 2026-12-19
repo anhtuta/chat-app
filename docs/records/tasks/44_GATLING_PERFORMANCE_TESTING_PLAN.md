@@ -1,6 +1,6 @@
 # Gatling Performance Testing Plan
 
-> Status: in progress (Phases 1 and 3 done, Phase 2 in progress)
+> Status: in progress (Phases 1 and 3 done, Phases 2 and 4 in progress)
 
 ## Intro
 
@@ -803,17 +803,106 @@ Still to do:
 - Rollout, migration, or backward-compatibility notes:
   - every run saves one real group message per virtual user; their content
     starts with `gatling run=`, so they can be found and deleted;
-  - TODO: measure load-generator CPU and memory at Phase 4 connection counts
-    before trusting Gatling's connection-capacity results;
-  - TODO: decide whether Phase 4 needs a way to know a subscription is active
-    before sending (for example a warm-up message per subscriber), or whether
-    the race is acceptable.
+  - load-generator CPU and memory are now measured in Phase 4 (see below);
+  - Phase 4 resolves the subscription race with a warm-up message per
+    subscriber (see below). The proof of concept now does the same before its
+    measured send: it sends silent readiness probes, up to 5 with a 1 s wait
+    each, until one's broadcast arrives, so the race no longer fails a run.
 
-### Phase 4 - Connection and messaging profiles
+### Phase 4 - Connection and messaging profiles **In progress**
 
 - Add connection capacity, group fanout, mixed traffic, stress, and spike
   simulations.
 - Add correctness checks for missing and duplicate correlated messages.
+
+Done so far:
+
+- What changed:
+  - added `PerformanceGroupSeeder` to `chat-app-backend`'s setup-only seeders.
+    It creates the fanout fixture from the starter group sizes: `Perf small 1..5`
+    (10 members), `Perf medium 1..3` (50) and `Perf large 1` (200), with members
+    `u601..u1000`, no user in two of them, and the first member as creator and
+    LEADER. The low users stay free for `e2e/` (`u1`) and `bot-simulator/`
+    (`u1..u10` by default). The existing seed groups are unchanged;
+  - moved the PoC's SockJS open, `CONNECT`, subscribe, heartbeat and
+    `DISCONNECT` steps into `scenario/StompChains`, shared by every STOMP
+    scenario. The PoC itself is unchanged;
+  - added `ChatAppStompConnectionSimulation`: `GATLING_CONNECT_USERS` distinct
+    users connect and subscribe over `GATLING_RAMP_SECONDS` (`0` is the spike
+    profile, all at once), stay connected together for
+    `GATLING_CONNECT_HOLD_SECONDS`, then disconnect. The hold starts when the
+    last user has connected or failed (`support/ReadyGate`), at the latest 60 s
+    after the ramp, so slow setup does not shorten it. Assertions: failed requests
+    `< 1%`, SockJS WebSocket connect (handshake included) and STOMP `CONNECTED`
+    p95 `< 3 s`;
+  - added `ChatAppStompFanoutSimulation` on the fixture. Each user connects,
+    proves its subscription with a warm-up message (retried once
+    after 5 s, so one lost broadcast does not fail the user; the PoC's 1 s
+    retries made 400 connecting users congest the backend), waits until every user has
+    had time to connect, sends tracked messages at random intervals adding up to
+    `GATLING_FANOUT_MESSAGES_PER_SEC`, keeps receiving for a drain period, then
+    checks its deliveries;
+  - added `support/DeliveryTracker`, shared by all virtual users: senders
+    record each message before sending, receivers hand it the frames they got
+    once a second (Gatling's unmatched-message buffer). A receiver, sender
+    included, is expected to get every message sent to its group after its
+    warm-up. Each receiver's `fanout-delivery-check` request carries the checks
+    into Gatling's stats: no missing message, no duplicate, receive latency p95
+    `< 1 s`, and that there was something to measure (the receiver was ready
+    before sending ended, and tracked messages were sent). The run fails on any
+    failed request;
+  - added `support/GeneratorMonitor`, which samples the generator's own process
+    CPU and heap every second; both STOMP load simulations print it at the end,
+    and the fanout simulation also prints a per-class delivery and latency
+    summary.
+- Why it changed:
+  - the seed groups contain all 1000 users, so they could not show how fanout
+    cost depends on group size;
+  - Gatling checks see one virtual user at a time, so missing and duplicate
+    messages can only be counted across users in shared state;
+  - the warm-up answers the Phase 3 subscription race: the broker does not
+    acknowledge `SUBSCRIBE`, but a user that received its own warm-up message
+    is certainly subscribed, and only then is it expected to receive.
+- Findings:
+  - **Gatling drops frames during a WebSocket check.** While a virtual user
+    waits on a check (`await`), Gatling logs every frame that does not match it
+    and discards it; only frames that arrive while no check is pending reach the
+    unmatched-message buffer. The first fanout version waited for each sender's
+    own echo and reported 8 of 351 deliveries missing, about the share of time
+    users spent waiting. Tracked sends now do not wait. The PoC's single
+    send/receive is not affected, but any future scenario that both waits on
+    checks and counts other users' messages must not overlap the two.
+  - Local runs (one backend instance, Gatling on the same laptop):
+    - fanout, full fixture (400 users, 30 s ramp, 5 messages/s for 60 s): 303
+      messages, 34,960 expected deliveries, all delivered, no duplicates;
+      receive latency p95 246 ms (small), 294 ms (medium), 261 ms (large);
+    - connection, 300 users over 20 s, held 30 s: no failures, SockJS open p95
+      2 ms, `CONNECTED` p95 8 ms;
+    - load generator: at most 10% process CPU and 170 MiB heap in both, so the
+      generator was not the limit at these sizes.
+  - Receive latency is about 220 ms even at the lowest rates. 200 ms of it is
+    the deliberate demo sleep after saving a group message
+    (`MessageService#saveGroupMessage`), so differences between group sizes
+    are small next to it. Subtract it, or remove the sleep in the test
+    environment, before comparing fanout cost.
+- Rollout, migration, or backward-compatibility notes:
+  - run `PerformanceGroupSeeder` once after `UserSeeder`; it skips groups that
+    already exist by name. Each group is committed together with its members, and
+    an existing group with the wrong member count fails the seeder;
+  - every fanout run saves at least one warm-up message per user plus the tracked
+    messages; their content starts with `gatling run=`, like the PoC's;
+  - when 400 users disconnect in the same second, the DISCONNECT receipt p95
+    reached about 1 s. That is why the fanout simulation does not hold every
+    request to a latency target.
+
+Still to do:
+
+- a stepped stress profile (increase connections or message rate until an
+  assertion fails, then reduce it to check recovery);
+- the mixed-traffic simulation (HTTP users, idle connected users and senders
+  in parallel);
+- runs against more than one backend instance, to see cross-instance RabbitMQ
+  fanout.
 
 ### Phase 5 - Baseline automation
 

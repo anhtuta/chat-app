@@ -4,8 +4,15 @@ import { defineConfig, devices } from "@playwright/test";
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const authFile = path.join(__dirname, ".auth", "user.json");
 
+// Gated tags are excluded unless their env var is set (docs/testing/execution-policy.md).
+const excludedTags = [
+  ...(process.env.E2E_ALLOW_MUTATION === "1" ? [] : ["@mutate"]),
+  ...(process.env.E2E_MULTI_INSTANCE === "1" ? [] : ["@multi_instance"]),
+];
+
 export default defineConfig({
   testDir: "./tests",
+  grepInvert: excludedTags.length > 0 ? new RegExp(excludedTags.join("|")) : undefined,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
