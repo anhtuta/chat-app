@@ -9,7 +9,18 @@ to tests. The plan and decisions behind this folder are in
 | [test-taxonomy.md](./test-taxonomy.md) | Test level, runner, wiring, stub, environment, tags; terms; classification checklist |
 | [execution-policy.md](./execution-policy.md) | Where each kind of test runs, tag gates, CI workflows |
 | [matrix-conventions.md](./matrix-conventions.md) | Traceability matrix columns and statuses |
-| `matrix/` | One traceability matrix per feature (none yet; Phase 5) |
+| [matrix/](./matrix/) | One traceability matrix per feature; see [coverage](#p0-coverage) |
+
+## P0 coverage
+
+`P0` rows that are `done`, per feature. The target is 100%. Update this table
+when a `P0` row is added or changes status.
+
+| Feature | `P0` done |
+|---|---|
+| [group-roles-and-permissions](./matrix/group-roles-and-permissions.csv) | 12 of 21 |
+
+The other features have no matrix yet.
 
 ## Running tests
 

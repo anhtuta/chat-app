@@ -63,6 +63,10 @@ by position, e.g. `api|browser E2E` with `JUnit|Playwright`.
   `wiring` is `|be` because the `api` token has no browser.
 - Collapse a column whose tokens are all identical: `PR CI|PR CI` → `PR CI`.
 - One test may cover several rows when their expected results are the same.
+- When one level needs several tests, separate them with a semicolon inside the
+  token: `FooTest#a; FooTest#b`. Separate several tags with a space:
+  `@mutate @multi_instance`.
+- `test_id` stays empty while a row is `planned`.
 
 ## `automation_status`
 
@@ -81,6 +85,9 @@ Rules for `done`:
 - Target: 100% of `P0` rows `done`.
 
 ## Example rows
+
+[group-roles-and-permissions.csv](./matrix/group-roles-and-permissions.csv) is
+the reference matrix. Short examples of other features:
 
 ```csv
 id,title,preconditions,steps,expected_result,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes

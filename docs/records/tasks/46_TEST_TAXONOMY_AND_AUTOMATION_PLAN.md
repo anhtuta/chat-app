@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phases 1 to 4 done)
+> Status: in progress (Phases 1 to 4 done, Phase 5 started)
 
 ## Intro
 
@@ -278,6 +278,15 @@ No code changes.
   it exists. GitHub's default email to the workflow's last editor stays on.
 
 ### Phase 5 — Traceability matrices
+
+> Started. The reference matrix, `group-roles-and-permissions.csv`, has 49 rows;
+> 12 of its 21 `P0` rows are `done`. Order of work: review the reference matrix,
+> write the other matrices, then write missing tests starting with the `P0` gaps
+> of all features.
+>
+> `GRP-039` needs a decision: kicked and banned users keep receiving group
+> messages if their client does not unsubscribe (record 15 Task 12.5). Either
+> enforce it on the server or change the row to the accepted behavior.
 
 - Start with one feature, `group-roles-and-permissions`, as the reference
   matrix.
