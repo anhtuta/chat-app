@@ -38,8 +38,7 @@ when a `P0` row is added or changes status.
 | [group-chat](./features/group-chat/matrix.csv) | 5 of 14 |
 | [realtime-delivery](./features/realtime-delivery/matrix.csv) | 3 of 7 |
 | [media-messages](./features/media-messages/matrix.csv) | 6 of 11 |
-
-The other features have no matrix yet.
+| [sidebar-and-unread](./features/sidebar-and-unread/matrix.csv) | 3 of 6 |
 
 ## Running tests
 
