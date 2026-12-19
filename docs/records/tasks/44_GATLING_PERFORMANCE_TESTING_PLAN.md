@@ -845,9 +845,11 @@ Done so far:
     record each message before sending, receivers hand it the frames they got
     once a second (Gatling's unmatched-message buffer). A receiver, sender
     included, is expected to get every message sent to its group after its
-    warm-up. Each receiver's `fanout-delivery-check` request carries three checks
+    warm-up. Each receiver's `fanout-delivery-check` request carries the checks
     into Gatling's stats: no missing message, no duplicate, receive latency p95
-    `< 1 s`. The run fails on any failed request;
+    `< 1 s`, and that there was something to measure (the receiver was ready
+    before sending ended, and tracked messages were sent). The run fails on any
+    failed request;
   - added `support/GeneratorMonitor`, which samples the generator's own process
     CPU and heap every second; both STOMP load simulations print it at the end,
     and the fanout simulation also prints a per-class delivery and latency

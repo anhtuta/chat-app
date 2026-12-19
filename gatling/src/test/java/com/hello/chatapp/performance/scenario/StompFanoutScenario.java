@@ -71,7 +71,8 @@ public final class StompFanoutScenario {
                     tracker.registerReceiver(session.getLong("groupId"), session.getString("username"));
                     long firstSendAt = RunClock.atSecond(sendStartSecond)
                             + ThreadLocalRandom.current().nextLong(sendIntervalMillis);
-                    return session.set("nextSendAt", firstSendAt);
+                    return session.set("nextSendAt", firstSendAt)
+                            .set("readyInWindow", now() < RunClock.atSecond(sendEndSecond));
                 })
                 .asLongAs(session -> now() < RunClock.atSecond(sendEndSecond)).on(
                         pause(session -> untilNextTick(Math.min(session.getLong("nextSendAt"),
@@ -167,12 +168,17 @@ public final class StompFanoutScenario {
 
     /**
      * Fails for a receiver that missed or got duplicate tracked messages, or whose receive latency p95 was 1 s or
-     * more (the starter send-to-receive SLO, per receiver).
+     * more (the starter send-to-receive SLO, per receiver). Also fails when there was nothing to measure: the
+     * receiver's setup outlasted the sending window, or no user sent a tracked message.
      */
     private static ChainBuilder deliveryCheck(DeliveryTracker tracker) {
         return exec(http(DELIVERY_CHECK)
                 .get("/api/auth/check")
                 .check(
+                        status().transformWithSession((status, session) -> session.getBoolean("readyInWindow")).is(true)
+                                .name("ready before the sending window ended"),
+                        status().transform(status -> tracker.sentCount()).gt(0)
+                                .name("tracked messages sent"),
                         status().transformWithSession((status, session) -> tracker.missingFor(
                                 session.getString("username"), session.getLong("groupId"))).is(0)
                                 .name("missing messages"),

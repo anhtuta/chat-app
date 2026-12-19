@@ -64,6 +64,13 @@ public final class DeliveryTracker {
     }
 
     /**
+     * Returns how many messages all users have sent.
+     */
+    public int sentCount() {
+        return sent.size();
+    }
+
+    /**
      * Counts the tracked group messages in one inbound SockJS frame ({@code a[...]}) received by {@code receiver}.
      */
     public void recordInbound(String receiver, String sockJsText, long receivedAtMillis) {

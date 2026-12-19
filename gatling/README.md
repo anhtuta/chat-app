@@ -150,11 +150,17 @@ upwards:
 
 Every second each user hands the frames it received to a shared tracker
 (`support/DeliveryTracker`), which matches them to the sends by correlation id.
-The `fanout-delivery-check` request exists only to carry three checks into
-Gatling's stats: this receiver has no missing message, no duplicate, and a
-receive latency p95 `< 1 s`. Its failures appear in the report's error table
-as `missing messages`, `duplicate messages` or `receive latency p95 ms`. The
-run fails on any failed request.
+The `fanout-delivery-check` request exists only to carry checks into Gatling's
+stats: this receiver has no missing message, no duplicate, and a receive latency
+p95 `< 1 s`. Its failures appear in the report's error table as
+`missing messages`, `duplicate messages` or `receive latency p95 ms`. The run
+fails on any failed request.
+
+Two more checks keep a run that measured nothing from passing:
+`ready before the sending window ended` fails for a user whose setup took longer
+than the ramp, settle and steady time together, and `tracked messages sent` fails
+when nobody sent one. If they fail, raise `GATLING_FANOUT_SETTLE_SECONDS` or
+`GATLING_STEADY_SECONDS`.
 
 Tracked messages are sent without waiting for their echo. While Gatling waits
 on a WebSocket check it drops every frame that does not match it, so a sender
