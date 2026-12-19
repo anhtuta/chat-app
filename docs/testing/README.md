@@ -34,6 +34,7 @@ when a `P0` row is added or changes status.
 |---|---|
 | [group-roles-and-permissions](./features/group-roles-and-permissions/matrix.csv) | 12 of 21 |
 | [authentication](./features/authentication/matrix.csv) | 6 of 12 |
+| [messaging](./features/messaging/matrix.csv) | 6 of 9 |
 
 The other features have no matrix yet.
 
