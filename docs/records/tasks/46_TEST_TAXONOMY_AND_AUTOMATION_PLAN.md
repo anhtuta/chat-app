@@ -283,13 +283,13 @@ No code changes.
 > its `matrix.csv` and a `plan.md` for the missing tests; new features follow the
 > same steps (`docs/testing/README.md`). The reference matrix,
 > `group-roles-and-permissions`, has 49 rows; 12 of its 21 `P0` rows are `done`.
-> Its plan is approved. Order of work: write the other matrices, then their plans, then the missing tests starting with the `P0` gaps of all
-> features.
+> Its plan is approved. Order of work: write the other matrices, then their
+> plans, then the missing tests starting with the `P0` gaps of all features.
 >
 > Decided for `GRP-039`: the server ends a user's group subscription when their
 > kick, ban or leave commits, instead of relying on the client (record 15 Task
 > 12.5).
-> The code change and its test are batch 3 of that feature's plan.
+> The code change and its test are phase 3 of that feature's plan.
 
 - Start with one feature, `group-roles-and-permissions`, as the reference
   matrix.

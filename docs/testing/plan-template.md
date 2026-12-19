@@ -24,9 +24,9 @@ and date. "None" if there are none. -->
 
 <!-- Fixtures, helpers or infrastructure that several tests need, and whether they exist already. -->
 
-## Batches
+## Phases
 
-<!-- In order, P0 first. One batch is roughly one PR. -->
+<!-- In order, P0 first. One phase is roughly one PR. -->
 
 | # | Rows | Level | Test file | Notes |
 |---|---|---|---|---|

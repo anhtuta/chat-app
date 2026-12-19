@@ -32,20 +32,20 @@ written anyway.
 
 ## Shared setup
 
-- **Backend, group with every role** (batches 1 and 2): a leader, a co-leader, an
+- **Backend, group with every role** (phases 1 and 2): a leader, a co-leader, an
   elder and two members, created through the services. Follow the
   `@DataJpaTest` setup of `GroupMembershipRevocationIntegrationTest`. New.
-- **Raw STOMP client** (batch 3): a small client in `e2e/helpers/` that stays
+- **Raw STOMP client** (phase 3): a small client in `e2e/helpers/` that stays
   subscribed after a kick, which the web app does not. New.
-- **E2E, group with every role** (batches 3 and 4): a helper in `e2e/helpers/` that
+- **E2E, group with every role** (phases 3 and 4): a helper in `e2e/helpers/` that
   creates a new group through the REST API and sets the roles, because in the
   seeded groups everyone except the leader is a member. Each test creates its own
   group, so tests can run in parallel. New.
-- **Postgres for JUnit** (batch 5): the H2 tests cannot prove row-lock behavior,
+- **Postgres for JUnit** (phase 5): the H2 tests cannot prove row-lock behavior,
   and no JUnit test uses Postgres yet. Start a disposable container the way the
   RustFS suites do, with `@Tag("docker")`, so it runs weekly. New.
 
-## Batches
+## Phases
 
 | # | Rows | Level | Test file | Notes |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ written anyway.
 | 5 | `GRP-048`, `049` | external integration | `GroupMembershipLockingIntegrationTest` (new) | Needs the Postgres setup |
 | Later | `GRP-044` | browser E2E | Extend `multi-instance.spec.ts` | `P2`; the existing test already proves delivery across instances |
 
-Batches 1 to 3 close all 9 `P0` gaps. Batches 1 and 2 run on every pull request,
+Phases 1 to 3 close all 9 `P0` gaps. Phases 1 and 2 run on every pull request,
 the others weekly.
 
 ## Not automated
