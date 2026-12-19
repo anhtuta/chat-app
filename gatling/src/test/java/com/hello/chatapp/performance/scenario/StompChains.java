@@ -36,12 +36,6 @@ public final class StompChains {
 
     static final Duration AWAIT_TIMEOUT = Duration.ofSeconds(5);
 
-    /** Most readiness probes a user sends before the scenario goes ahead anyway. */
-    private static final int MAX_READINESS_PROBES = 5;
-
-    /** How long one readiness probe waits for its broadcast before the next one is sent. */
-    private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(1);
-
     /** Session key set once a readiness probe's broadcast has arrived. */
     static final String SUBSCRIPTION_READY = "subscriptionReady";
 
@@ -110,22 +104,23 @@ public final class StompChains {
     }
 
     /**
-     * Sends probe messages to the group until one's broadcast arrives, at most {@link #MAX_READINESS_PROBES}.
+     * Sends probe messages to the group until one's broadcast arrives, at most {@code maxProbes}, each waiting
+     * {@code probeTimeout}.
      *
      * <p>The broker does not acknowledge SUBSCRIBE and the backend does not order a session's inbound frames, so a
      * SEND right after SUBSCRIBE can be broadcast before the subscription is registered. Receiving a probe proves
      * it is. The probe checks are silent: a missed probe is not a failed request and does not end the run. If no
      * probe arrives, {@link #SUBSCRIPTION_READY} stays unset and the caller's next checked SEND reports the problem.
      */
-    static ChainBuilder awaitSubscriptionReady() {
+    static ChainBuilder awaitSubscriptionReady(int maxProbes, Duration probeTimeout) {
         String body = "{\"groupId\":#{groupId},\"content\":\"gatling run=" + RUN_ID
                 + " probe corr=#{probeCorrId}\"}";
-        return repeat(MAX_READINESS_PROBES).on(
+        return repeat(maxProbes).on(
                 doIf(session -> !session.contains(SUBSCRIPTION_READY)).then(
                         exec(session -> session.set("probeCorrId", UUID.randomUUID().toString())),
                         exec(ws("stomp-readiness-probe")
                                 .sendText(StompOverSockJs.frame("SEND", body, "destination:/app/group.send"))
-                                .await(PROBE_TIMEOUT).on(ws.checkTextMessage("stomp-readiness-probe")
+                                .await(probeTimeout).on(ws.checkTextMessage("stomp-readiness-probe")
                                         // The group broadcast, not the sidebar update that previews the same text.
                                         .matching(regex("/topic/group\\.#{groupId}\\\\n.*corr=#{probeCorrId}").exists())
                                         .check(regex(StompOverSockJs.inboundCommand("MESSAGE")).saveAs(SUBSCRIPTION_READY))

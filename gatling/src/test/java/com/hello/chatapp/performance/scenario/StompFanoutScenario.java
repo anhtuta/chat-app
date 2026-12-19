@@ -109,12 +109,13 @@ public final class StompFanoutScenario {
     }
 
     /**
-     * Waits until the group subscription delivers, which the broker does not acknowledge. A lost readiness probe is
-     * retried; only if none arrives, a last checked message decides whether the user fails.
+     * Waits until the group subscription delivers, which the broker does not acknowledge. A lost first
+     * message is retried once, and that checked retry decides whether the user fails. The wait is long on purpose:
+     * resending while many users are still logging in adds load that delays the next broadcasts too.
      */
     private static ChainBuilder warmUp() {
-        return exec(StompChains.awaitSubscriptionReady())
-                // Missed probes may have marked the session as failed.
+        return exec(StompChains.awaitSubscriptionReady(1, StompChains.AWAIT_TIMEOUT))
+                // A missed probe may have marked the session as failed.
                 .exec(session -> session.markAsSucceeded())
                 .doIf(session -> !session.contains(StompChains.SUBSCRIPTION_READY)).then(checkedWarmUp());
     }

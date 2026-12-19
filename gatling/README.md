@@ -137,8 +137,8 @@ upwards:
 
 1. logs in and finds its `Perf <class> <n>` group;
 2. connects and subscribes like the connection simulation;
-3. sends untracked, silent probe messages like the proof of concept, up to 5,
-   until one's broadcast arrives. If none does, one last warm-up message is
+3. sends an untracked, silent probe message like the proof of concept and waits
+   up to 5 s for its broadcast. If it does not arrive, one warm-up message is
    checked (`stomp-warmup`) and the user fails without it. Only a user whose
    subscription delivered counts as a receiver;
 4. waits until every user has had time to connect (`GATLING_RAMP_SECONDS` +

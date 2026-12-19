@@ -35,6 +35,12 @@ public final class StompPocScenario {
     /** Name of the SockJS WebSocket connect request; its response time covers the handshake. */
     public static final String SOCKJS_CONNECT = StompChains.SOCKJS_CONNECT;
 
+    /** Most readiness probes a user sends before the measured SEND goes ahead anyway. */
+    private static final int MAX_READINESS_PROBES = 5;
+
+    /** How long one readiness probe waits for its broadcast before the next one is sent. */
+    private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(1);
+
     private StompPocScenario() {
     }
 
@@ -50,7 +56,7 @@ public final class StompPocScenario {
                 .exec(StompChains.openSockJs())
                 .exec(StompChains.connect())
                 .exec(StompChains.subscribeGroupAndUpdates())
-                .exec(StompChains.awaitSubscriptionReady())
+                .exec(StompChains.awaitSubscriptionReady(MAX_READINESS_PROBES, PROBE_TIMEOUT))
                 .exec(sendAndReceive())
                 .exec(holdWithHeartbeats())
                 .exec(StompChains.disconnect());

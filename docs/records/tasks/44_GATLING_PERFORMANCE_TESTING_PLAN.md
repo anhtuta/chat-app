@@ -836,8 +836,9 @@ Done so far:
     `< 1%`, SockJS WebSocket connect (handshake included) and STOMP `CONNECTED`
     p95 `< 3 s`;
   - added `ChatAppStompFanoutSimulation` on the fixture. Each user connects,
-    proves its subscription with a warm-up message (retried like the PoC's
-    probes, so one lost broadcast does not fail the user), waits until every user has
+    proves its subscription with a warm-up message (retried once
+    after 5 s, so one lost broadcast does not fail the user; the PoC's 1 s
+    retries made 400 connecting users congest the backend), waits until every user has
     had time to connect, sends tracked messages at random intervals adding up to
     `GATLING_FANOUT_MESSAGES_PER_SEC`, keeps receiving for a drain period, then
     checks its deliveries;
