@@ -3,7 +3,8 @@
 .PHONY: stop restart restart.be2 logs clean status check.env check.env.local
 .PHONY: db.migrate db.info db.clean db.repair
 .PHONY: test.be test.be.ut test.be.it test.fe test.e2e test.e2e.smoke test.e2e.mutate
-.PHONY: test.be.it.docker test.e2e.mutate.ephemeral test.e2e.multi.ephemeral
+.PHONY: test.be.it.h2 test.be.it.docker
+.PHONY: test.e2e.smoke.ephemeral test.e2e.mutate.ephemeral test.e2e.multi.ephemeral test.gatling.ephemeral
 .PHONY: storage.migration.up storage.migrate.local storage.verify.local
 
 .DEFAULT_GOAL := help
@@ -58,14 +59,17 @@ help:
 	@echo "  make test.be              - Run all backend tests (unit + integration)"
 	@echo "  make test.be.ut           - Run unit tests only (fast, no Spring context)"
 	@echo "  make test.be.it           - Run integration tests only (@DataJpaTest, @SpringBootTest)"
+	@echo "  make test.be.it.h2        - Run integration tests except the Docker-backed ones"
 	@echo "  make test.be.it.docker    - Run only the Docker-backed integration tests (RustFS)"
 	@echo ""
 	@echo "E2E Test Commands (backend on :9010; see docs/testing/execution-policy.md):"
 	@echo "  make test.e2e             - Run E2E tests, excluding @mutate and @multi_instance"
 	@echo "  make test.e2e.smoke       - Run @smoke E2E tests only"
 	@echo "  make test.e2e.mutate      - Also run @mutate tests (writes data; use a disposable database)"
+	@echo "  make test.e2e.smoke.ephemeral  - Run @smoke tests on a disposable stack, then remove it"
 	@echo "  make test.e2e.mutate.ephemeral - Run @mutate tests on a disposable stack, then remove it"
 	@echo "  make test.e2e.multi.ephemeral  - Run @multi_instance tests on a disposable two-instance stack"
+	@echo "  make test.gatling.ephemeral    - Run the Gatling smoke simulation on a disposable stack"
 	@echo ""
 	@echo "  make help        - Show this help message"
 	@echo ""
@@ -141,6 +145,10 @@ test.be.it:
 	@echo "🚀 Running backend integration tests..."
 	./mvnw test-compile failsafe:integration-test failsafe:verify
 
+test.be.it.h2:
+	@echo "🚀 Running integration tests except the Docker-backed ones..."
+	./mvnw test-compile failsafe:integration-test failsafe:verify -DexcludedGroups=docker
+
 # The @Tag("docker") suites skip themselves without Docker, so check for it first.
 test.be.it.docker:
 	@docker info >/dev/null 2>&1 || { echo "❌ Docker is not running"; exit 1; }
@@ -198,11 +206,17 @@ test.e2e.mutate:
 	@cd ../e2e && E2E_BASE_URL=http://localhost:9010 E2E_SKIP_WEBSERVER=1 E2E_ALLOW_MUTATION=1 pnpm test
 
 # Disposable stack on its own ports (app :19010/:19011); safe next to the dev stack.
+test.e2e.smoke.ephemeral:
+	@../e2e/scripts/run-ephemeral.sh smoke
+
 test.e2e.mutate.ephemeral:
 	@../e2e/scripts/run-ephemeral.sh mutate
 
 test.e2e.multi.ephemeral:
 	@../e2e/scripts/run-ephemeral.sh multi
+
+test.gatling.ephemeral:
+	@../e2e/scripts/run-ephemeral.sh gatling
 
 stop:
 	@echo "🛑 Stopping Chat App with Docker..."

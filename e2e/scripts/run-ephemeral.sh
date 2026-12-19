@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Runs a gated Playwright suite on a disposable stack: build, start, migrate, seed, test, tear down.
-# Usage: run-ephemeral.sh mutate|multi   (see docs/testing/execution-policy.md)
+# Runs a Playwright suite or the Gatling smoke simulation on a disposable stack: build, start, migrate, seed, test, tear down.
+# Usage: run-ephemeral.sh smoke|mutate|multi|gatling   (see docs/testing/execution-policy.md)
 set -euo pipefail
 
 suite="${1:-}"
 case "$suite" in
+  smoke) tag="@smoke" ;;
   mutate) tag="@mutate" ;;
   multi) tag="@multi_instance" ;;
-  *) echo "Usage: $0 mutate|multi" >&2; exit 2 ;;
+  gatling) ;;
+  *) echo "Usage: $0 smoke|mutate|multi|gatling" >&2; exit 2 ;;
 esac
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -44,8 +46,10 @@ teardown() {
 }
 trap teardown EXIT
 
-# No-op when the browser is already installed.
-(cd "$root/e2e" && pnpm exec playwright install chromium)
+if [ "$suite" != "gatling" ]; then
+  # No-op when the browser is already installed. CI runners also need its system libraries.
+  (cd "$root/e2e" && pnpm exec playwright install ${CI:+--with-deps} chromium)
+fi
 
 echo "🔨 Building frontend..."
 (cd "$root/chat-app-frontend" && pnpm run build)
@@ -60,7 +64,18 @@ for seeder in UserSeeder GroupSeeder MessageSeeder; do
     org.springframework.boot.loader.launch.PropertiesLauncher
 done
 
-export E2E_BASE_URL=http://localhost:19010 E2E_SKIP_WEBSERVER=1 E2E_ALLOW_MUTATION=1
+if [ "$suite" = "gatling" ]; then
+  echo "🧪 Running the Gatling smoke simulation..."
+  cd "$root/gatling"
+  GATLING_BASE_URL=http://localhost:19010 mvn -B -ntp gatling:test \
+    -Dgatling.simulationClass=com.hello.chatapp.performance.simulation.ChatAppHttpSmokeSimulation
+  exit
+fi
+
+export E2E_BASE_URL=http://localhost:19010 E2E_SKIP_WEBSERVER=1
+if [ "$suite" != "smoke" ]; then
+  export E2E_ALLOW_MUTATION=1
+fi
 if [ "$suite" = "multi" ]; then
   compose up -d --build --wait instance-2
   export E2E_MULTI_INSTANCE=1 E2E_SECOND_BASE_URL=http://localhost:19011

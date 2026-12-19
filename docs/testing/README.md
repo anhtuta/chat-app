@@ -18,6 +18,7 @@ Backend (from `chat-app-backend/`):
 ```sh
 make test.be.ut          # unit tests (Surefire)
 make test.be.it          # integration tests (Failsafe; includes Docker-backed RustFS tests)
+make test.be.it.h2       # integration tests except the Docker-backed ones
 make test.be.it.docker   # only the Docker-backed RustFS tests (@Tag("docker"))
 make test.be             # both unit and integration tests
 ./mvnw test -Dtest=GroupServiceTest                          # single unit test class
@@ -50,11 +51,13 @@ From `e2e/`, the same selection works with `pnpm test --grep @smoke` or
 `E2E_ALLOW_MUTATION=1 pnpm test`.
 
 Tests that write data run on an ephemeral stack, which can run next to the dev
-stack (from `chat-app-backend/`, with Docker running):
+stack. CI runs the same commands (from `chat-app-backend/`, with Docker running):
 
 ```sh
+make test.e2e.smoke.ephemeral    # @smoke tests, as in PR CI
 make test.e2e.mutate.ephemeral   # @mutate tests
 make test.e2e.multi.ephemeral    # @multi_instance tests, with two backend instances
+make test.gatling.ephemeral      # Gatling smoke simulation (needs Maven)
 ```
 
 > `make test.e2e.mutate` writes to the database behind `:9010`. Use it only when

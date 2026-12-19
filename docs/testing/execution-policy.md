@@ -3,10 +3,8 @@
 Where and when each kind of test runs. Terms are defined in the [test
 taxonomy](./test-taxonomy.md).
 
-> Status: tags and gates (Phase 2) and the ephemeral stack (Phase 3) are in
-> place. The GitHub Actions workflows (Phase 4) of
-> [record 46](../records/tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md) are not
-> implemented yet.
+> The plan and decisions behind this policy are in
+> [record 46](../records/tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md).
 
 ## Environments
 
@@ -44,7 +42,8 @@ mutation gate.
 
 ## Ephemeral stack
 
-`make test.e2e.mutate.ephemeral` and `make test.e2e.multi.ephemeral` run
+`make test.e2e.smoke.ephemeral`, `test.e2e.mutate.ephemeral`,
+`test.e2e.multi.ephemeral` and `test.gatling.ephemeral` run
 `e2e/scripts/run-ephemeral.sh`, which:
 
 1. builds the frontend and the backend image from the working tree;
@@ -54,8 +53,8 @@ mutation gate.
 3. runs `UserSeeder` → `GroupSeeder` → `MessageSeeder` inside the `instance-1`
    container;
 4. for the multi-instance suite, starts `instance-2`;
-5. runs the tagged tests, then always removes the containers and volumes. On
-   failure it prints the last app logs first.
+5. runs the tagged tests or the Gatling simulation, then always removes the
+   containers and volumes. On failure it prints the last app logs first.
 
 A fresh database per run means no cleanup and no clash with people using the
 shared seed accounts. Postgres, Redis and RabbitMQ publish no host ports. The
@@ -65,15 +64,19 @@ The ports are fixed, so only one ephemeral stack can run at a time and a second
 run stops with an error. If a run was killed before teardown, remove its stack
 with `docker compose -p chat-e2e down -v`.
 
-## CI (planned, Phase 4)
+## CI
+
+Workflows live in `.github/workflows/`.
 
 | Workflow | Trigger | Runs |
 |---|---|---|
-| `pr.yml` | Pull request | PR CI scope above. The backend runs through Docker Compose. Docker-backed backend integration tests are excluded explicitly (GitHub runners have Docker, so `DockerAvailability` alone does not skip them). |
+| `pr.yml` | Pull request | PR CI scope above. `@smoke` runs on its own ephemeral stack. Docker-backed backend integration tests are excluded by their `docker` JUnit tag (GitHub runners have Docker, so `DockerAvailability` alone does not skip them). |
 | `weekly.yml` | Monday 03:00 GMT+7 (`cron: '0 20 * * 0'`, UTC) + manual dispatch | Ephemeral stack scope above |
-| `staging.yml` | Manual dispatch; disabled until staging exists | Read-only `@smoke` against staging |
+| `staging.yml` | Manual dispatch; skipped until the repository variable `STAGING_BASE_URL` is set | Read-only `@smoke` against staging |
 
 - Playwright, Surefire / Failsafe and Gatling reports are uploaded as artifacts.
 - A failed weekly run opens a GitHub issue labelled `weekly-e2e` with a link to
   the run, or comments on the open one.
+- GitHub runs the schedule from `main` only, and disables it after 60 days
+  without repository activity.
 - The PR workflow is not a required check on `main` for now.

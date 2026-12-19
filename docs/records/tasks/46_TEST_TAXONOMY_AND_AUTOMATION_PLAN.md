@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phases 1 to 3 done)
+> Status: in progress (Phases 1 to 4 done)
 
 ## Intro
 
@@ -93,7 +93,7 @@ instances, or STOMP vs REST: use `test_level`, `environment`, `tags` or `notes`.
 
 | Environment | What it is | When |
 |---|---|---|
-| **PR CI** | GitHub Actions on every pull request. Unit, api, component, `@smoke` E2E. No `@mutate`, no `@multi_instance`. | Every pull request (planned, Phase 4); not a required check |
+| **PR CI** | GitHub Actions on every pull request. Unit, api, component, `@smoke` E2E. No `@mutate`, no `@multi_instance`. | Every pull request; not a required check |
 | **local** | Developer machine: `make upd` + `make run.be` (+ `pnpm dev`). | Iteration; not required to merge |
 | **ephemeral stack** | A disposable Compose project with its own Postgres, migrated and seeded, torn down after the run. | `@mutate`, `@multi_instance`; weekly / manual |
 | **staging** | Deployed server (not available yet). Same seed accounts as local. Read-only tests only: it proves the deployment (config, networking, real infrastructure), not write paths. | After deploy; weekly / manual |
@@ -238,6 +238,16 @@ No code changes.
   tests (RustFS), so the weekly run can select them apart from the H2 ones.
 
 ### Phase 4 — GitHub Actions CI
+
+> Done. Checked locally with actionlint and by running each job's test command;
+> the workflows have not run on GitHub yet. Notes:
+>
+> - Both E2E workflows use the ephemeral stack script, which gained `smoke` and
+>   `gatling` suites, so every CI command also runs locally.
+> - `ChatAppHttpSmokeSimulation` turned out to be read-only (login, groups,
+>   history). It still runs on the ephemeral stack, which gives it seeded data.
+> - `staging.yml` is skipped until the repository variable `STAGING_BASE_URL` is
+>   set.
 
 - `.github/workflows/pr.yml` on pull requests:
   - backend: `make test.be.ut` and the H2-only `test.be.it`. Docker-backed

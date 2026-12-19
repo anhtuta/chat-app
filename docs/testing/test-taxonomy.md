@@ -79,9 +79,9 @@ or STOMP vs REST. Use `test_level`, `environment`, `tags` or `notes`.
 
 ## Environments
 
-- **PR CI**: GitHub Actions on every pull request (planned; the workflow does not
-  exist yet, and it will not be a required check). The same commands also run on
-  a developer machine; the value means "in the pull request scope", not "CI only".
+- **PR CI**: GitHub Actions on every pull request (not a required check).
+  The same commands also run on a developer machine; the value means "in the
+  pull request scope", not "CI only".
 - **local**: a developer machine with `make upd` + `make run.be` (and
   `pnpm dev`). Shared dev database. Not required to merge.
 - **ephemeral stack**: a disposable Compose project with its own Postgres,
