@@ -19,6 +19,7 @@ import io.minio.messages.Part;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.slf4j.Logger;
@@ -43,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Exercises the first executable object-storage contract slice against a disposable
  * S3-compatible container. The suite skips when Docker is not available.
  */
+@Tag("docker")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ObjectStorageContractIntegrationTest {
 

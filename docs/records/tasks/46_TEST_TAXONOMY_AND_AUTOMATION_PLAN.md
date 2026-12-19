@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phases 1 and 2 done)
+> Status: in progress (Phases 1 to 3 done)
 
 ## Intro
 
@@ -214,6 +214,20 @@ No code changes.
   `test.e2e.mutate` (sets `E2E_ALLOW_MUTATION=1`).
 
 ### Phase 3 — Ephemeral stack
+
+> Done, with these differences from the plan below:
+>
+> - One fixed project name (`chat-e2e`) and fixed ports instead of a name per
+>   run: simpler to debug, but only one ephemeral stack at a time per machine.
+> - `instance-1` runs Flyway at startup (`SPRING_FLYWAY_ENABLED`), and the
+>   seeders run inside its container (`SEED_DB_URL`). Nothing on the host
+>   connects to a database, so a run cannot reach the dev one by mistake.
+> - The frontend build is mounted read-only instead of copied into `static/`, so
+>   a run changes no tracked files.
+> - `multi-instance.spec.ts` is the first `@multi_instance` test: a group message
+>   sent on instance 1 reaches a user on instance 2.
+> - The Docker-backed JUnit suites carry `@Tag("docker")`, so Phase 4 can
+>   exclude them from PR CI with `-DexcludedGroups=docker`.
 
 - A Compose project name per run (`chat-e2e-<id>`), its own Postgres volume,
   `make db.migrate`, the seeders (`UserSeeder` → `GroupSeeder` →

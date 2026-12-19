@@ -18,7 +18,8 @@ Backend (from `chat-app-backend/`):
 ```sh
 make test.be.ut          # unit tests (Surefire)
 make test.be.it          # integration tests (Failsafe; includes Docker-backed RustFS tests)
-make test.be             # both
+make test.be.it.docker   # only the Docker-backed RustFS tests (@Tag("docker"))
+make test.be             # both unit and integration tests
 ./mvnw test -Dtest=GroupServiceTest                          # single unit test class
 ./mvnw test-compile failsafe:integration-test failsafe:verify -Dit.test=FooIntegrationTest  # single IT
 ```
@@ -48,8 +49,15 @@ make test.e2e.mutate     # also @mutate: writes to the database behind :9010
 From `e2e/`, the same selection works with `pnpm test --grep @smoke` or
 `E2E_ALLOW_MUTATION=1 pnpm test`.
 
-> `@mutate` belongs on an ephemeral stack. Until `test.e2e.mutate.ephemeral`
-> lands (Phase 3), run `make test.e2e.mutate` only against a disposable
-> database.
+Tests that write data run on an ephemeral stack, which can run next to the dev
+stack (from `chat-app-backend/`, with Docker running):
+
+```sh
+make test.e2e.mutate.ephemeral   # @mutate tests
+make test.e2e.multi.ephemeral    # @multi_instance tests, with two backend instances
+```
+
+> `make test.e2e.mutate` writes to the database behind `:9010`. Use it only when
+> that database is disposable.
 
 Performance (from `gatling/`): see [gatling/README.md](../../gatling/README.md).

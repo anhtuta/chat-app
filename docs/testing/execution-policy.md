@@ -3,11 +3,10 @@
 Where and when each kind of test runs. Terms are defined in the [test
 taxonomy](./test-taxonomy.md).
 
-> Status: tags and gates are in place (Phase 2). The ephemeral stack (Phase 3)
-> and GitHub Actions workflows (Phase 4) of
+> Status: tags and gates (Phase 2) and the ephemeral stack (Phase 3) are in
+> place. The GitHub Actions workflows (Phase 4) of
 > [record 46](../records/tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md) are not
-> implemented yet. Until then, `make test.e2e.mutate` writes to whatever
-> database is behind `:9010`; point it at a disposable one.
+> implemented yet.
 
 ## Environments
 
@@ -43,13 +42,28 @@ mutation gate.
   authenticated project.
 - A `@mutate` matrix row is `done` only after a green ephemeral-stack run.
 
-## Ephemeral stack (planned, Phase 3)
+## Ephemeral stack
 
-A Compose project per run (`chat-e2e-<id>`) with its own Postgres volume:
-`make db.migrate`, the seeders (`UserSeeder` → `GroupSeeder` →
-`MessageSeeder`), the tests, then teardown with volumes removed. A fresh
-database per run means no cleanup and no clash with people using the shared
-seed accounts.
+`make test.e2e.mutate.ephemeral` and `make test.e2e.multi.ephemeral` run
+`e2e/scripts/run-ephemeral.sh`, which:
+
+1. builds the frontend and the backend image from the working tree;
+2. starts the Compose project `chat-e2e` (`docker-compose.yml` +
+   `docker-compose.e2e.yml`) with its own Postgres, Redis, RabbitMQ and RustFS;
+   `instance-1` runs the Flyway migrations at startup;
+3. runs `UserSeeder` → `GroupSeeder` → `MessageSeeder` inside the `instance-1`
+   container;
+4. for the multi-instance suite, starts `instance-2`;
+5. runs the tagged tests, then always removes the containers and volumes. On
+   failure it prints the last app logs first.
+
+A fresh database per run means no cleanup and no clash with people using the
+shared seed accounts. Postgres, Redis and RabbitMQ publish no host ports. The
+app is on `:19010` / `:19011` and RustFS on `:19100`.
+
+The ports are fixed, so only one ephemeral stack can run at a time and a second
+run stops with an error. If a run was killed before teardown, remove its stack
+with `docker compose -p chat-e2e down -v`.
 
 ## CI (planned, Phase 4)
 
