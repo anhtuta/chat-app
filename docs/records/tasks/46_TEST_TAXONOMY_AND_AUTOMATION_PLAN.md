@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phases 1 and 2 done)
+> Status: in progress (Phases 1 to 4 done)
 
 ## Intro
 
@@ -93,7 +93,7 @@ instances, or STOMP vs REST: use `test_level`, `environment`, `tags` or `notes`.
 
 | Environment | What it is | When |
 |---|---|---|
-| **PR CI** | GitHub Actions on every pull request. Unit, api, component, `@smoke` E2E. No `@mutate`, no `@multi_instance`. | Every pull request (planned, Phase 4); not a required check |
+| **PR CI** | GitHub Actions on every pull request. Unit, api, component, `@smoke` E2E. No `@mutate`, no `@multi_instance`. | Every pull request; not a required check |
 | **local** | Developer machine: `make upd` + `make run.be` (+ `pnpm dev`). | Iteration; not required to merge |
 | **ephemeral stack** | A disposable Compose project with its own Postgres, migrated and seeded, torn down after the run. | `@mutate`, `@multi_instance`; weekly / manual |
 | **staging** | Deployed server (not available yet). Same seed accounts as local. Read-only tests only: it proves the deployment (config, networking, real infrastructure), not write paths. | After deploy; weekly / manual |
@@ -149,10 +149,14 @@ generator.
 
 Columns:
 
-`id`, `title`, `feature`, `priority`, `test_level`, `runner`, `wiring`, `stub`,
-`environment`, `tags`, `test_id`, `automation_status`, `notes`
+`id`, `title`, `preconditions`, `steps`, `expected_result`, `feature`,
+`priority`, `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`, `test_id`,
+`automation_status`, `notes`
 
 - `id`: feature prefix + number, e.g. `GRP-001`. Never reused.
+- `preconditions`, `steps`, `expected_result`: state needed before step 1,
+  numbered actions, and what must be true after them. Written once per row (not
+  pipe-separated).
 - `priority`: `P0` / `P1` / `P2`.
 - `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`:
   pipe-separated and aligned by position when a row is covered at more than one
@@ -164,7 +168,7 @@ Columns:
 |---|---|
 | `planned` | In scope, no test mapped yet |
 | `partial` | Related tests exist, but some assertion, level or reference is missing |
-| `done` | Every expected result is asserted at every listed runner / wiring token |
+| `done` | Every result in `expected_result` is asserted at every listed runner / wiring token |
 | `manual_only` | Verified by a person; no automation planned |
 
 A weaker substitute does not make a row `done`: an `api` test does not cover a
@@ -211,6 +215,20 @@ No code changes.
 
 ### Phase 3 — Ephemeral stack
 
+> Done, with these differences from the plan below:
+>
+> - One fixed project name (`chat-e2e`) and fixed ports instead of a name per
+>   run: simpler to debug, but only one ephemeral stack at a time per machine.
+> - `instance-1` runs Flyway at startup (`SPRING_FLYWAY_ENABLED`), and the
+>   seeders run inside its container (`SEED_DB_URL`). Nothing on the host
+>   connects to a database, so a run cannot reach the dev one by mistake.
+> - The frontend build is mounted read-only instead of copied into `static/`, so
+>   a run changes no tracked files.
+> - `multi-instance.spec.ts` is the first `@multi_instance` test: a group message
+>   sent on instance 1 reaches a user on instance 2.
+> - The Docker-backed JUnit suites carry `@Tag("docker")`, so Phase 4 can
+>   exclude them from PR CI with `-DexcludedGroups=docker`.
+
 - A Compose project name per run (`chat-e2e-<id>`), its own Postgres volume,
   `make db.migrate`, the seeders (`UserSeeder` → `GroupSeeder` →
   `MessageSeeder`), then teardown with volumes removed.
@@ -220,6 +238,21 @@ No code changes.
   tests (RustFS), so the weekly run can select them apart from the H2 ones.
 
 ### Phase 4 — GitHub Actions CI
+
+> Done. `pr.yml` is green on GitHub. `weekly.yml` can only run once it is on
+> `main`; until then its test commands have only been run locally, and its
+> failure-issue step not at all. Notes:
+>
+> - Playwright jobs are pinned to Ubuntu 24.04, because Playwright 1.60 does not
+>   support 26.04 (`ubuntu-latest`).
+> - `ChatAppApplicationTests` mocks the beans that contact RabbitMQ at startup.
+>   It used to pass only where a broker was running.
+> - Both E2E workflows use the ephemeral stack script, which gained `smoke` and
+>   `gatling` suites, so every CI command also runs locally.
+> - `ChatAppHttpSmokeSimulation` turned out to be read-only (login, groups,
+>   history). It still runs on the ephemeral stack, which gives it seeded data.
+> - `staging.yml` is skipped until the repository variable `STAGING_BASE_URL` is
+>   set.
 
 - `.github/workflows/pr.yml` on pull requests:
   - backend: `make test.be.ut` and the H2-only `test.be.it`. Docker-backed
