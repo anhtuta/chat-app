@@ -137,9 +137,10 @@ upwards:
 
 1. logs in and finds its `Perf <class> <n>` group;
 2. connects and subscribes like the connection simulation;
-3. sends one untracked warm-up message and waits for it. The broker does not
-   acknowledge `SUBSCRIBE`, so receiving the warm-up is how a user knows its
-   subscription is active. Only then does it count as a receiver;
+3. sends untracked, silent probe messages like the proof of concept, up to 5,
+   until one's broadcast arrives. If none does, one last warm-up message is
+   checked (`stomp-warmup`) and the user fails without it. Only a user whose
+   subscription delivered counts as a receiver;
 4. waits until every user has had time to connect (`GATLING_RAMP_SECONDS` +
    `GATLING_FANOUT_SETTLE_SECONDS`), then sends tracked messages for
    `GATLING_STEADY_SECONDS`. All users send, at random intervals that add up to

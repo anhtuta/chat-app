@@ -8,12 +8,10 @@ import io.gatling.javaapi.core.ScenarioBuilder;
 import java.time.Duration;
 import java.util.UUID;
 
-import static io.gatling.javaapi.core.CoreDsl.doIf;
 import static io.gatling.javaapi.core.CoreDsl.during;
 import static io.gatling.javaapi.core.CoreDsl.exec;
 import static io.gatling.javaapi.core.CoreDsl.pause;
 import static io.gatling.javaapi.core.CoreDsl.regex;
-import static io.gatling.javaapi.core.CoreDsl.repeat;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
 import static io.gatling.javaapi.http.HttpDsl.ws;
 
@@ -37,15 +35,6 @@ public final class StompPocScenario {
     /** Name of the SockJS WebSocket connect request; its response time covers the handshake. */
     public static final String SOCKJS_CONNECT = StompChains.SOCKJS_CONNECT;
 
-    /** Most readiness probes a user sends before the measured SEND goes ahead anyway. */
-    private static final int MAX_READINESS_PROBES = 5;
-
-    /** How long one readiness probe waits for its broadcast before the next one is sent. */
-    private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(1);
-
-    /** Session key set once a readiness probe's broadcast has arrived. */
-    private static final String SUBSCRIPTION_READY = "subscriptionReady";
-
     private StompPocScenario() {
     }
 
@@ -61,33 +50,10 @@ public final class StompPocScenario {
                 .exec(StompChains.openSockJs())
                 .exec(StompChains.connect())
                 .exec(StompChains.subscribeGroupAndUpdates())
-                .exec(awaitSubscriptionReady())
+                .exec(StompChains.awaitSubscriptionReady())
                 .exec(sendAndReceive())
                 .exec(holdWithHeartbeats())
                 .exec(StompChains.disconnect());
-    }
-
-    /**
-     * Sends probe messages to the group until one's broadcast arrives, at most {@link #MAX_READINESS_PROBES}.
-     *
-     * <p>The broker does not acknowledge SUBSCRIBE and the backend does not order a session's inbound frames, so a
-     * SEND right after SUBSCRIBE can be broadcast before the subscription is registered. Receiving a probe proves
-     * it is. The probe checks are silent: a missed probe is not a failed request and does not end the run. If no
-     * probe arrives, the measured SEND still runs, and its own check reports the problem.
-     */
-    private static ChainBuilder awaitSubscriptionReady() {
-        String body = "{\"groupId\":#{groupId},\"content\":\"gatling run=" + StompChains.RUN_ID
-                + " probe corr=#{probeCorrId}\"}";
-        return repeat(MAX_READINESS_PROBES).on(
-                doIf(session -> !session.contains(SUBSCRIPTION_READY)).then(
-                        exec(session -> session.set("probeCorrId", UUID.randomUUID().toString())),
-                        exec(ws("stomp-readiness-probe")
-                                .sendText(StompOverSockJs.frame("SEND", body, "destination:/app/group.send"))
-                                .await(PROBE_TIMEOUT).on(ws.checkTextMessage("stomp-readiness-probe")
-                                        // The group broadcast, not the sidebar update that previews the same text.
-                                        .matching(regex("/topic/group\\.#{groupId}\\\\n.*corr=#{probeCorrId}").exists())
-                                        .check(regex(StompOverSockJs.inboundCommand("MESSAGE")).saveAs(SUBSCRIPTION_READY))
-                                        .silent()))));
     }
 
     /**

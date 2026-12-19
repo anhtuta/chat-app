@@ -836,7 +836,8 @@ Done so far:
     `< 1%`, SockJS WebSocket connect (handshake included) and STOMP `CONNECTED`
     p95 `< 3 s`;
   - added `ChatAppStompFanoutSimulation` on the fixture. Each user connects,
-    proves its subscription with a warm-up message, waits until every user has
+    proves its subscription with a warm-up message (retried like the PoC's
+    probes, so one lost broadcast does not fail the user), waits until every user has
     had time to connect, sends tracked messages at random intervals adding up to
     `GATLING_FANOUT_MESSAGES_PER_SEC`, keeps receiving for a drain period, then
     checks its deliveries;
@@ -885,7 +886,7 @@ Done so far:
   - run `PerformanceGroupSeeder` once after `UserSeeder`; it skips groups that
     already exist by name. Each group is committed together with its members, and
     an existing group with the wrong member count fails the seeder;
-  - every fanout run saves one warm-up message per user plus the tracked
+  - every fanout run saves at least one warm-up message per user plus the tracked
     messages; their content starts with `gatling run=`, like the PoC's;
   - when 400 users disconnect in the same second, the DISCONNECT receipt p95
     reached about 1 s. That is why the fanout simulation does not hold every

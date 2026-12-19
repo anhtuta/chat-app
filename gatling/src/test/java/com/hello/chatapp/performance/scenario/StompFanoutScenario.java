@@ -64,6 +64,7 @@ public final class StompFanoutScenario {
                 .exec(StompChains.openSockJs())
                 .exec(StompChains.connect())
                 .exec(StompChains.subscribeGroupAndUpdates())
+                .exitHereIfFailed()
                 .exec(warmUp())
                 .exitHereIfFailed()
                 .exec(session -> {
@@ -107,10 +108,17 @@ public final class StompFanoutScenario {
     }
 
     /**
-     * Sends an untracked message and waits for its broadcast. Receiving it proves the group subscription is
-     * registered, which the broker does not acknowledge.
+     * Waits until the group subscription delivers, which the broker does not acknowledge. A lost readiness probe is
+     * retried; only if none arrives, a last checked message decides whether the user fails.
      */
     private static ChainBuilder warmUp() {
+        return exec(StompChains.awaitSubscriptionReady())
+                // Missed probes may have marked the session as failed.
+                .exec(session -> session.markAsSucceeded())
+                .doIf(session -> !session.contains(StompChains.SUBSCRIPTION_READY)).then(checkedWarmUp());
+    }
+
+    private static ChainBuilder checkedWarmUp() {
         return exec(session -> session.set("corrId", UUID.randomUUID().toString()))
                 .exec(ws("stomp-send")
                         .sendText(StompOverSockJs.frame("SEND", messageBody("warmup "), "destination:/app/group.send"))
