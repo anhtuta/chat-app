@@ -7,6 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.stream.IntStream;
 
 /**
  * Setup-only seeder for the Gatling fanout fixture (record t-44, Phase 4): groups of fixed size whose members
@@ -20,7 +21,7 @@ import java.time.Instant;
  * </ul>
  * The first member of each group is its creator and LEADER. The Gatling fanout simulation finds each user's group
  * by its {@code Perf } name prefix and connects {@code u601} upwards. Run after {@link UserSeeder}; existing groups are
- * skipped by name.
+ * skipped by name, and the run fails if one of them does not have its full member count.
  */
 public class PerformanceGroupSeeder {
 
@@ -45,6 +46,8 @@ public class PerformanceGroupSeeder {
     }
 
     private static void seedGroups(Connection connection) throws SQLException {
+        // Each group is committed together with its participants, so a failure leaves no partial group behind.
+        connection.setAutoCommit(false);
         Timestamp now = Timestamp.from(Instant.now());
         int nextUser = FIRST_USER;
         for (GroupClass groupClass : CLASSES) {
@@ -52,12 +55,24 @@ public class PerformanceGroupSeeder {
                 String groupName = NAME_PREFIX + groupClass.name() + " " + i;
                 int firstMember = nextUser;
                 nextUser += groupClass.membersPerGroup();
-                if (groupExists(connection, groupName)) {
+                int existingMembers = existingMemberCount(connection, groupName);
+                if (existingMembers >= 0) {
+                    if (existingMembers != groupClass.membersPerGroup()) {
+                        throw new SQLException("Group '" + groupName + "' has " + existingMembers + " members instead of " +
+                                groupClass.membersPerGroup() + ". Delete it and run this seeder again.");
+                    }
                     System.out.println("Group '" + groupName + "' already exists, skipping...");
                     continue;
                 }
-                long groupId = insertGroup(connection, groupName, userId(connection, firstMember), now);
-                insertParticipants(connection, groupId, firstMember, groupClass.membersPerGroup(), now);
+                long groupId;
+                try {
+                    groupId = insertGroup(connection, groupName, userId(connection, firstMember), now);
+                    insertParticipants(connection, groupId, firstMember, groupClass.membersPerGroup(), now);
+                    connection.commit();
+                } catch (SQLException e) {
+                    connection.rollback();
+                    throw e;
+                }
                 System.out.println("Created group: " + groupName + " (id=" + groupId + ") with u" + firstMember +
                         "..u" + (nextUser - 1));
             }
@@ -68,11 +83,14 @@ public class PerformanceGroupSeeder {
         }
     }
 
-    private static boolean groupExists(Connection connection, String groupName) throws SQLException {
-        try (PreparedStatement stmt = connection.prepareStatement("SELECT 1 FROM groups WHERE name = ?")) {
+    /** Returns how many members the group named {@code groupName} has, or {@code -1} if there is no such group. */
+    private static int existingMemberCount(Connection connection, String groupName) throws SQLException {
+        String sql = "SELECT COUNT(gp.user_id) FROM groups g LEFT JOIN group_participants gp ON gp.group_id = g.id " +
+                "WHERE g.name = ? GROUP BY g.id";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, groupName);
             try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next();
+                return rs.next() ? rs.getInt(1) : -1;
             }
         }
     }
@@ -116,7 +134,12 @@ public class PerformanceGroupSeeder {
                 stmt.setString(4, "u" + user);
                 stmt.addBatch();
             }
-            stmt.executeBatch();
+            // The SELECT inserts nothing for a user that does not exist.
+            int inserted = IntStream.of(stmt.executeBatch()).sum();
+            if (inserted != memberCount) {
+                throw new SQLException("Only " + inserted + " of the users u" + firstMember + "..u" +
+                        (firstMember + memberCount - 1) + " exist. Please run UserSeeder first.");
+            }
         }
     }
 

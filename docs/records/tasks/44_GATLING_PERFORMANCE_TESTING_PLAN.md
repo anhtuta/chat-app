@@ -880,7 +880,8 @@ Done so far:
     environment, before comparing fanout cost.
 - Rollout, migration, or backward-compatibility notes:
   - run `PerformanceGroupSeeder` once after `UserSeeder`; it skips groups that
-    already exist by name;
+    already exist by name. Each group is committed together with its members, and
+    an existing group with the wrong member count fails the seeder;
   - every fanout run saves one warm-up message per user plus the tracked
     messages; their content starts with `gatling run=`, like the PoC's;
   - when 400 users disconnect in the same second, the DISCONNECT receipt p95
