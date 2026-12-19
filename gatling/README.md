@@ -234,9 +234,9 @@ All optional:
 | `GATLING_HISTORY_PAGES` | `5` | baseline: most pages per history reader, including the latest |
 | `GATLING_STOMP_USERS` | `1` | STOMP proof of concept |
 | `GATLING_STOMP_HOLD_SECONDS` | `10` | STOMP proof of concept: connected time before `DISCONNECT` |
-| `GATLING_CONNECT_USERS` | `100` | connection: distinct users `u1..uN` |
+| `GATLING_CONNECT_USERS` | `100` | connection: distinct users `u1..uN`; at most `GATLING_SEED_USER_COUNT` |
 | `GATLING_CONNECT_HOLD_SECONDS` | `60` | connection: time all users stay connected together after the ramp |
-| `GATLING_FANOUT_USERS` | `400` | fanout: fixture users `u601` upwards; `400` covers every fixture group |
+| `GATLING_FANOUT_USERS` | `400` | fanout: fixture users `u601` upwards; `400` covers every fixture group and is the maximum with 1000 seeded users |
 | `GATLING_FANOUT_MESSAGES_PER_SEC` | `5` | fanout: total send rate across all users |
 | `GATLING_FANOUT_SETTLE_SECONDS` | `5` | fanout: wait after the ramp before the first tracked send |
 | `GATLING_FANOUT_DRAIN_SECONDS` | `5` | fanout: receiving time after the last send |

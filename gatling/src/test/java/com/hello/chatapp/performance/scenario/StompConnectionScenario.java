@@ -24,7 +24,7 @@ public final class StompConnectionScenario {
     public static ScenarioBuilder connections() {
         double holdUntilSecond = PerformanceTestConfig.rampSeconds() + PerformanceTestConfig.connectHoldSeconds();
         return scenario("stomp-connections")
-                .feed(StompChains.usersInOrderFrom(1))
+                .feed(StompChains.distinctUsersFrom(1, PerformanceTestConfig.connectUsers()))
                 .exec(ChatAppRequests.login())
                 .exec(ChatAppRequests.listGroups())
                 .exec(StompChains.openSockJs())

@@ -58,7 +58,7 @@ public final class StompFanoutScenario {
                 PerformanceTestConfig.fanoutUsers() / PerformanceTestConfig.fanoutMessagesPerSec() * 1000);
 
         return scenario("stomp-fanout")
-                .feed(StompChains.usersInOrderFrom(FIRST_FIXTURE_USER))
+                .feed(StompChains.distinctUsersFrom(FIRST_FIXTURE_USER, PerformanceTestConfig.fanoutUsers()))
                 .exec(ChatAppRequests.login())
                 .exec(findFixtureGroup())
                 .exec(StompChains.openSockJs())

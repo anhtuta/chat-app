@@ -9,7 +9,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Stream;
+import java.util.stream.IntStream;
 
 import static io.gatling.javaapi.core.CoreDsl.doIf;
 import static io.gatling.javaapi.core.CoreDsl.exec;
@@ -39,14 +39,20 @@ public final class StompChains {
     }
 
     /**
-     * Endless feeder over the seeded users from {@code u<first>} upwards, one each, wrapping after the last seeded
-     * user, so concurrent connections belong to distinct users.
+     * Feeder over the {@code count} seeded users from {@code u<first>} upwards, one each, so concurrent connections
+     * belong to distinct users.
+     *
+     * @throws IllegalArgumentException if fewer than {@code count} users are seeded from {@code u<first>} upwards
      */
-    static Iterator<Map<String, Object>> usersInOrderFrom(int first) {
-        int userCount = PerformanceTestConfig.seedUserCount();
+    static Iterator<Map<String, Object>> distinctUsersFrom(int first, int count) {
+        int available = PerformanceTestConfig.seedUserCount() - first + 1;
+        if (count > available) {
+            throw new IllegalArgumentException(count + " distinct users from u" + first + " requested, but only "
+                    + available + " are seeded (GATLING_SEED_USER_COUNT)");
+        }
         String password = PerformanceTestConfig.userPassword();
-        return Stream.iterate(first, user -> user % userCount + 1)
-                .map(user -> Map.<String, Object>of("username", "u" + user, "password", password))
+        return IntStream.range(first, first + count)
+                .mapToObj(user -> Map.<String, Object>of("username", "u" + user, "password", password))
                 .iterator();
     }
 
