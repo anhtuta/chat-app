@@ -36,12 +36,17 @@ Each instance's queue is `ws.{instance-id}.inbound`. A binding for a destination
 
 Messages carry the original STOMP destination in a `stomp-destination` header. `DynamicRabbitMQListener` skips messages that came from its own instance and forwards the rest into the local broker.
 
-**Subscription checks.** `WebSocketSecurityChannelInterceptor` allows `/topic/group.{id}` only for members of that group, and `/topic/user.{username}.group-updates` only for that user. `GroupTopicAccessRevocationInterceptor` stops delivery to users who lose access, for example after being kicked.
+**Subscription checks.** `WebSocketSecurityChannelInterceptor` allows `/topic/group.{id}` only for members of that group, and `/topic/user.{username}.group-updates` only for that user. Access is checked only when subscribing. A user who is kicked or banned gets a `removed=true` sidebar update, and the frontend then unsubscribes. The server doesn't end the subscription itself: `GroupTopicAccessRevocationInterceptor` could block delivery, but it is turned off in `WebSocketConfig` because it would check permissions for every outgoing group message.
 
 ## Rules
 
 - Always publish through `RealtimeMessageDeliveryService`. Calling `convertAndSend` alone reaches only users on the same instance.
 - Redis keeps a count of `group-updates` subscriptions per user (`ws:group-updates:count:{username}`), which tells the sidebar publisher who is online anywhere in the cluster.
+
+## Known gaps
+
+- A kicked or banned user whose client ignores the `removed=true` update keeps receiving the group's messages until the connection closes.
+- A user named `*` can receive everyone's sidebar updates ([47](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md), draft).
 
 ## Records
 
