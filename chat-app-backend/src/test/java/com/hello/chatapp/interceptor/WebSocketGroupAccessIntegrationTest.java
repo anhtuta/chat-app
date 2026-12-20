@@ -72,6 +72,7 @@ class WebSocketGroupAccessIntegrationTest {
     private static final String NOT_A_MEMBER = "You are not a member of this group";
     private static final String OWN_USER_TOPIC = "You can only subscribe to your own user topic";
     private static final String UNSUPPORTED_TOPIC = "Unsupported subscription destination";
+    private static final String UNSUPPORTED_SEND = "Unsupported send destination";
 
     @DynamicPropertySource
     static void registerIsolatedDataSource(DynamicPropertyRegistry registry) {
@@ -246,6 +247,50 @@ class WebSocketGroupAccessIntegrationTest {
         assertThat(securityChannelInterceptor.preSend(subscribe, inboundChannel)).isSameAs(subscribe);
     }
 
+    /**
+     * Clients must not publish to broker destinations, where a frame would skip permission checks.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/topic/group.1",
+            "/topic/public",
+            "/topic/user.bob.group-updates",
+            "/user/bob/queue/anything",
+            "/application/group.send"
+    })
+    void send_outsideApplicationPrefix_isRejected(String destination) {
+        User user = persistUser("direct-send");
+
+        assertThatThrownBy(() -> securityChannelInterceptor.preSend(
+                frame(StompCommand.SEND, user, destination), inboundChannel))
+                .isInstanceOf(SecurityException.class)
+                .hasMessage(UNSUPPORTED_SEND);
+    }
+
+    /**
+     * A SEND frame without a destination is refused.
+     */
+    @Test
+    void send_withoutDestination_isRejected() {
+        User user = persistUser("no-destination");
+
+        assertThatThrownBy(() -> securityChannelInterceptor.preSend(
+                frame(StompCommand.SEND, user, null), inboundChannel))
+                .isInstanceOf(SecurityException.class)
+                .hasMessage(UNSUPPORTED_SEND);
+    }
+
+    /**
+     * The controller destinations used by the clients stay open.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"/app/chat.send", "/app/group.send"})
+    void send_toApplicationDestination_isAllowed(String destination) {
+        Message<byte[]> send = frame(StompCommand.SEND, persistUser("app-send"), destination);
+
+        assertThat(securityChannelInterceptor.preSend(send, inboundChannel)).isSameAs(send);
+    }
+
     /** Persists a unique user for this integration suite. */
     private User persistUser(String suffix) {
         return userRepository.saveAndFlush(new User(
@@ -267,7 +312,12 @@ class WebSocketGroupAccessIntegrationTest {
 
     /** Builds an inbound STOMP SUBSCRIBE frame with the user stored in session attributes. */
     private Message<byte[]> subscribeFrame(User user, String destination) {
-        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        return frame(StompCommand.SUBSCRIBE, user, destination);
+    }
+
+    /** Builds an inbound STOMP frame with the user stored in session attributes. */
+    private Message<byte[]> frame(StompCommand command, User user, String destination) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
         accessor.setDestination(destination);
         accessor.setSessionAttributes(sessionAttributes(user));
         accessor.setLeaveMutable(true);

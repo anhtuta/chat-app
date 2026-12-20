@@ -67,4 +67,4 @@ Messages already edited to start with the prefix need no cleanup. They show as n
 
 ## Related
 
-- [48](./48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md): until it is fixed, a client can still forge a complete `SYSTEM` payload by sending straight to a topic.
+- [48](./48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md): forging a complete `SYSTEM` payload by sending straight to a topic (fixed).

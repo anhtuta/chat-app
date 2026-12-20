@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 /**
  * Channel interceptor that validates WebSocket messages come from authenticated users.
- * Also validates that users can only subscribe to groups they are members of.
+ * Also validates that users can only subscribe to groups they are members of, and only send to {@code /app/...}.
  */
 @Component
 public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
@@ -81,6 +81,11 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
             if (StompCommand.SUBSCRIBE.equals(command)) {
                 validateSubscription(accessor, user);
             }
+
+            // For SEND command, only allow the destinations handled by our controllers
+            if (StompCommand.SEND.equals(command)) {
+                validateSend(accessor);
+            }
         }
 
         return message;
@@ -118,6 +123,17 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
         }
 
         return user;
+    }
+
+    /**
+     * Allows clients to send only to {@code /app/...}. A frame sent straight to a topic would reach its
+     * subscribers without any permission check. Server publishes don't pass through this interceptor.
+     */
+    private void validateSend(StompHeaderAccessor accessor) {
+        String destination = accessor.getDestination();
+        if (destination == null || !destination.startsWith("/app/")) {
+            throw new SecurityException("Unsupported send destination");
+        }
     }
 
     /**

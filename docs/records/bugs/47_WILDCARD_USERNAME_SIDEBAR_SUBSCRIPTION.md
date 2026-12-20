@@ -77,4 +77,4 @@ SELECT id, username FROM users WHERE username ~ '[*?#{}]';
 
 ## Related
 
-- [48](./48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md): the same interceptor doesn't check `SEND`. Fix both together.
+- [48](./48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md): the same interceptor didn't check `SEND`.

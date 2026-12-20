@@ -1,6 +1,6 @@
 # Clients Can Send Straight to Topics
 
-> Status: draft
+> Status: done
 
 ## Current Problem
 
@@ -49,11 +49,11 @@ Confirmed with a throwaway test that used the real interceptors and `SimpleBroke
 
 ## Implementation details
 
-Phase 1 - Refuse direct sends
+Phase 1 - Refuse direct sends **Done**
 
-- Implement solution 1, together with [47](./47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md).
-- Unit test: frames to `/topic/group.{id}`, `/topic/public`, another user's sidebar topic and `/user/...` are refused, and `/app/group.send` is allowed.
-- End-to-end test: `RTD-014` in the [realtime-delivery matrix](../../testing/features/realtime-delivery/matrix.csv).
+- `WebSocketSecurityChannelInterceptor.validateSend` implements solution 1.
+- `WebSocketGroupAccessIntegrationTest` checks that frames to `/topic/group.{id}`, `/topic/public`, another user's sidebar topic, `/user/...` and no destination are refused, and that `/app/chat.send` and `/app/group.send` are allowed.
+- Still missing: the end-to-end test over a real WebSocket, `RTD-014` in the [realtime-delivery matrix](../../testing/features/realtime-delivery/matrix.csv).
 
 ## Related
 
