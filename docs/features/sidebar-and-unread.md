@@ -39,6 +39,7 @@ Every event that publishes a `GroupSummaryUpdate`, with example payloads: [38](.
 
 - Mark-read writes once per call, and a busy group can trigger many calls. Batching on the client and keeping the cursor from moving backwards are planned in [41](../records/tasks/41_READ_CURSOR_WRITE_SCALING.md) (draft).
 - The fan-out still loops over all members and reads their usernames on each flush; only the publish is skipped for offline users.
+- A rename followed by a message within 3 seconds doesn't reach other members' sidebars until they reload ([51](../records/bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md), draft).
 
 ## Records
 

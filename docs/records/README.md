@@ -58,3 +58,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 48 | [Clients can send straight to topics](./bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md) | bug | realtime-delivery |
 | 49 | [Users can fake system messages](./bugs/49_SPOOFED_SYSTEM_MESSAGES.md) | bug | messaging |
 | 50 | [Completing an upload twice creates two messages](./bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md) | bug | media-messages |
+| 51 | [A group rename is lost when a message follows it](./bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md) | bug | sidebar-and-unread |
