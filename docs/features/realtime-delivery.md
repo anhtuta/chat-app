@@ -36,7 +36,7 @@ Each instance's queue is `ws.{instance-id}.inbound`. A binding for a destination
 
 Messages carry the original STOMP destination in a `stomp-destination` header. `DynamicRabbitMQListener` skips messages that came from its own instance and forwards the rest into the local broker.
 
-**Subscription checks.** `WebSocketSecurityChannelInterceptor` allows `/topic/group.{id}` only for members of that group, and `/topic/user.{username}.group-updates` only for that user. Access is checked only when subscribing. A user who is kicked or banned gets a `removed=true` sidebar update, and the frontend then unsubscribes. The server doesn't end the subscription itself: `GroupTopicAccessRevocationInterceptor` could block delivery, but it is turned off in `WebSocketConfig` because it would check permissions for every outgoing group message.
+**Subscription checks.** `WebSocketSecurityChannelInterceptor` allows `/topic/group.{id}` only for members of that group, and `/topic/user.{username}.group-updates` only for that user. Any other topic except `/topic/public` is refused, and so is any destination with a wildcard character. Access is checked only when subscribing. A user who is kicked or banned gets a `removed=true` sidebar update, and the frontend then unsubscribes. The server doesn't end the subscription itself: `GroupTopicAccessRevocationInterceptor` could block delivery, but it is turned off in `WebSocketConfig` because it would check permissions for every outgoing group message.
 
 ## Rules
 
@@ -46,7 +46,6 @@ Messages carry the original STOMP destination in a `stomp-destination` header. `
 ## Known gaps
 
 - A kicked or banned user whose client ignores the `removed=true` update keeps receiving the group's messages until the connection closes.
-- A user named `*` can receive everyone's sidebar updates ([47](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md), draft).
 - Clients can send straight to `/topic/...`, without any permission check ([48](../records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md), draft).
 
 ## Records
@@ -55,4 +54,5 @@ Messages carry the original STOMP destination in a `stomp-destination` header. `
 - [10 RabbitMQ topology optimization](../records/tasks/10_RABBITMQ_TOPOLOGY_OPTIMIZATION.md): current topology, with diagrams
 - [22 Dynamic RabbitMQ listener registry concurrency](../records/bugs/22_DYNAMIC_RABBITMQ_LISTENER_REGISTRY_CONCURRENCY.md)
 - [25 RabbitMQ high memory usage](../records/bugs/25_RABBITMQ_HIGH_MEMORY_USAGE.md)
+- [47 Wildcard username in sidebar subscriptions](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md)
 - [notes/rabbitmq.md](../notes/rabbitmq.md): how the RabbitMQ pieces work

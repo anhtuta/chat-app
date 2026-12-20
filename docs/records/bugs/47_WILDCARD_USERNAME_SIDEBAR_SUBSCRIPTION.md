@@ -1,6 +1,6 @@
 # A User Named `*` Receives Everyone's Sidebar Updates
 
-> Status: draft
+> Status: done
 
 ## Current Problem
 
@@ -58,16 +58,22 @@ Confirmed with a throwaway test that used the real interceptors and `SimpleBroke
 
 ## Implementation details
 
-Phase 1 - Strict subscription check
+Phase 1 - Strict subscription check **Done**
 
-- Implement solution 1 in `WebSocketSecurityChannelInterceptor`.
+- `WebSocketSecurityChannelInterceptor.validateSubscription` refuses pattern characters, then allows only the three known topics. A missing destination is refused too.
 - Tests: `RTD-013` and `RTD-021` in the [realtime-delivery matrix](../../testing/features/realtime-delivery/matrix.csv).
 
-Phase 2 - Username rule
+Phase 2 - Username rule **Done**
 
-- Add the pattern `^[A-Za-z0-9_]+$` to registration only, with a clear error message. The seeded and test users (`u1`, `u2`, …) already match it.
+- `AuthService.register` refuses names that don't match `[A-Za-z0-9_]+`, with the message "Username can only contain English letters, digits and underscores". The register page shows it. Login is unchanged.
+- Tests: `AUTH-029` in the [authentication matrix](../../testing/features/authentication/matrix.csv).
+- The seeded and test users (`u1`, `u2`, …) already match it.
 
-Before rollout, look for existing accounts whose username contains a pattern character. After phase 1 their sidebar subscription is refused, which closes their WebSocket connection.
+Before rollout, look for existing accounts whose username contains a pattern character. Their sidebar subscription is now refused, which closes their WebSocket connection:
+
+```sql
+SELECT id, username FROM users WHERE username ~ '[*?#{}]';
+```
 
 ## Related
 

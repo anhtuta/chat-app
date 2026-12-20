@@ -8,8 +8,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.regex.Pattern;
+
 @Service
 public class AuthService {
+
+    /** Usernames are part of broker destinations, where characters such as {@code *} are wildcards. */
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_]+");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -20,7 +25,14 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * Creates an account. Only new usernames are restricted, so older accounts can still log in.
+     */
     public User register(String username, String password) {
+        if (!USERNAME_PATTERN.matcher(username).matches()) {
+            throw new BadRequestException("Username can only contain English letters, digits and underscores");
+        }
+
         if (userRepository.existsByUsername(username)) {
             throw new BadRequestException("Username already exists");
         }

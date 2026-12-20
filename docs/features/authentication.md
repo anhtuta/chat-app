@@ -28,6 +28,7 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 
 ## Rules and limits
 
+- New usernames can contain only English letters, digits and underscores, because usernames are part of WebSocket topic names. Older accounts can still log in.
 - Session idle timeout: `spring.session.timeout: 12h` (sliding).
 - Cookie name: `CHATAPP_SESSION`, configurable with `CHAT_SESSION_COOKIE_NAME`.
 - Every user gets the single app role `ROLE_USER`; nothing checks it. Per-group permissions are in [group roles and permissions](./group-roles-and-permissions.md).
@@ -43,3 +44,4 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 - [16 Auth flow](../records/tasks/16_AUTH_FLOW.md): full HTTP and WebSocket flow with diagrams
 - [18 Logout / WebSocket session lifecycle](../records/tasks/18_LOGOUT_WEBSOCKET_SESSION_LIFECYCLE.md)
 - [36 API error response](../records/tasks/36_API_ERROR_RESPONSE.md)
+- [47 Wildcard username in sidebar subscriptions](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md)

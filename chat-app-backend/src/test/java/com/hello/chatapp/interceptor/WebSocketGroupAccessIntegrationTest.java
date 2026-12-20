@@ -20,6 +20,8 @@ import com.hello.chatapp.service.RealtimeMessageDeliveryService;
 import com.hello.chatapp.service.SystemMessageService;
 import com.hello.chatapp.support.IsolatedH2DataSourceSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -69,6 +71,7 @@ class WebSocketGroupAccessIntegrationTest {
     private static final String BANNED_FROM_GROUP = "You are banned from this group";
     private static final String NOT_A_MEMBER = "You are not a member of this group";
     private static final String OWN_USER_TOPIC = "You can only subscribe to your own user topic";
+    private static final String UNSUPPORTED_TOPIC = "Unsupported subscription destination";
 
     @DynamicPropertySource
     static void registerIsolatedDataSource(DynamicPropertyRegistry registry) {
@@ -193,6 +196,54 @@ class WebSocketGroupAccessIntegrationTest {
                 inboundChannel))
                 .isInstanceOf(SecurityException.class)
                 .hasMessage(OWN_USER_TOPIC);
+    }
+
+    /**
+     * The broker reads {@code *} as a pattern, so a user named {@code *} must not subscribe even to their own topic.
+     */
+    @Test
+    void subscribe_personalTopicOfWildcardUsername_isRejected() {
+        User wildcardUser = userRepository.saveAndFlush(new User("*", "secret"));
+
+        assertThatThrownBy(() -> securityChannelInterceptor.preSend(
+                subscribeFrame(wildcardUser, "/topic/user.*.group-updates"),
+                inboundChannel))
+                .isInstanceOf(SecurityException.class)
+                .hasMessage(UNSUPPORTED_TOPIC);
+    }
+
+    /**
+     * Wildcards and unknown topics are refused by the security check itself, before any routing.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/topic/*",
+            "/topic/**",
+            "/topic/g*",
+            "/topic/group.*",
+            "/topic/group.1?",
+            "/topic/group.{id}",
+            "/topic/user.*.group-updates",
+            "/topic/user.#.group-updates",
+            "/topic/unknown",
+            "/user/queue/anything"
+    })
+    void subscribe_wildcardOrUnknownTopic_isRejected(String destination) {
+        User user = persistUser("wildcard");
+
+        assertThatThrownBy(() -> securityChannelInterceptor.preSend(subscribeFrame(user, destination), inboundChannel))
+                .isInstanceOf(SecurityException.class)
+                .hasMessage(UNSUPPORTED_TOPIC);
+    }
+
+    /**
+     * Any logged-in user may subscribe to the public chat.
+     */
+    @Test
+    void subscribe_publicTopic_isAllowed() {
+        Message<byte[]> subscribe = subscribeFrame(persistUser("public"), "/topic/public");
+
+        assertThat(securityChannelInterceptor.preSend(subscribe, inboundChannel)).isSameAs(subscribe);
     }
 
     /** Persists a unique user for this integration suite. */
