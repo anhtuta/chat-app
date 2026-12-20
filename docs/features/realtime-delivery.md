@@ -47,6 +47,7 @@ Messages carry the original STOMP destination in a `stomp-destination` header. `
 
 - A kicked or banned user whose client ignores the `removed=true` update keeps receiving the group's messages until the connection closes.
 - A user named `*` can receive everyone's sidebar updates ([47](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md), draft).
+- Clients can send straight to `/topic/...`, without any permission check ([48](../records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md), draft).
 
 ## Records
 
