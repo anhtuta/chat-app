@@ -54,6 +54,7 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 - No adaptive streaming (HLS), video or image search text, or durable job table yet ([29](../records/tasks/29_MEDIA_PROCESSING_SERVICE.md) phases 10, 11, 12b and 13).
 - Deleting a message removes no storage objects, and any `image/*` type is accepted, including SVG ([29](../records/tasks/29_MEDIA_PROCESSING_SERVICE.md), Known gaps).
 - If storage completes a multipart upload but the database transaction then fails, the object is left behind ([32](../records/bugs/32_MEDIA_MULTIPART_COMPLETE_COMPENSATION.md), draft). Moving the scan out of the completion transaction is also still a draft ([33](../records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md)).
+- Completing an upload twice, or retrying after a lost response, creates a second message ([50](../records/bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md), draft).
 - The production storage migration is not done yet ([43](../records/tasks/43_OBJECT_STORAGE_REPLACEMENT.md)).
 
 ## Records

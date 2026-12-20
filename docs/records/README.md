@@ -57,3 +57,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 47 | [A user named `*` receives everyone's sidebar updates](./bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md) | bug | realtime-delivery |
 | 48 | [Clients can send straight to topics](./bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md) | bug | realtime-delivery |
 | 49 | [Users can fake system messages](./bugs/49_SPOOFED_SYSTEM_MESSAGES.md) | bug | messaging |
+| 50 | [Completing an upload twice creates two messages](./bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md) | bug | media-messages |
