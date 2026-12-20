@@ -46,6 +46,7 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 ## Known gaps
 
 - Edits and deletes are not pushed over the WebSocket. Other users see them, and the new sidebar preview, only after reloading history or the group list. Planned as Task 12.4 in [record 15](../records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md).
+- Text starting with `[SYSTEM] ` is shown as a system message, so users can fake one ([49](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md), draft).
 
 ## Records
 

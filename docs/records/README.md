@@ -56,3 +56,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 46 | [Test taxonomy and automation plan](./tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md) | tooling | |
 | 47 | [A user named `*` receives everyone's sidebar updates](./bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md) | bug | realtime-delivery |
 | 48 | [Clients can send straight to topics](./bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md) | bug | realtime-delivery |
+| 49 | [Users can fake system messages](./bugs/49_SPOOFED_SYSTEM_MESSAGES.md) | bug | messaging |
