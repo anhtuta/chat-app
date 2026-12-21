@@ -1,6 +1,7 @@
 package com.hello.chatapp.listener;
 
 import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
+import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
@@ -51,6 +52,7 @@ public class WebSocketEventListener {
                 logger.info("User Disconnected : {}", user.getUsername());
                 // Create disconnect notification (not saved to DB)
                 Message disconnectMessage = new Message(user, "[SYSTEM] " + user.getUsername() + " disconnected");
+                disconnectMessage.setMessageType(MessageType.SYSTEM);
                 MessageResponse response = MessageResponse.fromMessage(disconnectMessage);
                 messagingTemplate.convertAndSend("/topic/public", Objects.requireNonNull((Object) response));
                 rabbitMQBrokerHandler.publishToRabbitMQ("/topic/public", response);

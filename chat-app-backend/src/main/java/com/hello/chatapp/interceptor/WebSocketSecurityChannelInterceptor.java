@@ -2,6 +2,7 @@ package com.hello.chatapp.interceptor;
 
 import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
 import com.hello.chatapp.constant.GroupPermission;
+import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
@@ -98,6 +99,7 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
      */
     private void handleConnect(User user) {
         Message joinMessage = new Message(user, "[SYSTEM] " + user.getUsername() + " connected");
+        joinMessage.setMessageType(MessageType.SYSTEM);
         MessageResponse response = Objects.requireNonNull(MessageResponse.fromMessage(joinMessage));
         messagingTemplate.convertAndSend("/topic/public", response);
         rabbitMQBrokerHandler.publishToRabbitMQ("/topic/public", response);

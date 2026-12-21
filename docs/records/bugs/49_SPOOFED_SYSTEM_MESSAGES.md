@@ -1,6 +1,6 @@
 # Users Can Fake System Messages
 
-> Status: draft
+> Status: done
 
 ## Current Problem
 
@@ -64,6 +64,10 @@ Phase 1 - Stop trusting the prefix
 - Tests: `MSG-031` in the [messaging matrix](../../testing/features/messaging/matrix.csv). `RTD-018` covers the real connect and disconnect notices, which must keep working.
 
 Messages already edited to start with the prefix need no cleanup. They show as normal messages after the frontend fix.
+
+> Done (2026-12-21). `WebSocketController` saves every client message; the connect and disconnect notices are typed `SYSTEM`; `ChatMessageItem.tsx` needs `SYSTEM` before it reads the prefix. Tests: `WebSocketControllerTest` (send, group and public) and `ChatMessageItem.test.tsx` (sent, edited, real connect notice). `MSG-031` stays `partial`: no `api` test proves the save in the database.
+>
+> Not changed: the legacy `static/classic.html` page still decides by text.
 
 ## Related
 
