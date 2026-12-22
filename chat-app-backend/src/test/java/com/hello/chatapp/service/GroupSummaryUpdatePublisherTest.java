@@ -249,6 +249,32 @@ class GroupSummaryUpdatePublisherTest {
                 .containsExactly("before-flush", "during-flush");
     }
 
+    /**
+     * SIDE-036: a message after a rename must not erase the buffered name and description (record b-51).
+     */
+    @Test
+    void side036_renameThenMessage_sendsNewNameWithLatestMessage() {
+        // Step 1. A rename, then a text message, arrive within the buffer time.
+        publisher.publishToGroupMembers(GROUP_ONE, GroupSummaryUpdate.forGroupProfileEvent(
+                GROUP_ONE, "Team 2026", "New description", "Group renamed", Instant.parse("2026-07-03T12:00:00Z")));
+        publisher.publishToGroupMembers(GROUP_ONE, update(GROUP_ONE, "hi"));
+
+        stubFlushDelivery("alice");
+        scheduledFlushTasks.getFirst().run();
+
+        // Expected: one update is sent, with the new name and description and the latest message.
+        ArgumentCaptor<GroupSummaryUpdate> publishedUpdateCaptor =
+                ArgumentCaptor.forClass(GroupSummaryUpdate.class);
+        verify(rabbitMQBrokerHandler).publishToRabbitMQ(
+                eq("/topic/user.alice.group-updates"),
+                publishedUpdateCaptor.capture());
+        GroupSummaryUpdate published = publishedUpdateCaptor.getValue();
+        assertThat(published.getName()).isEqualTo("Team 2026");
+        assertThat(published.getDescription()).isEqualTo("New description");
+        assertThat(published.getLatestMessage()).isEqualTo("hi");
+        assertThat(published.getLatestMessageSender()).isEqualTo("sender");
+    }
+
     private Callable<Void> publishTask(
             Long groupId,
             String latestMessage,

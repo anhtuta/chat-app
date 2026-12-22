@@ -1,6 +1,6 @@
 # A Group Rename Is Lost When a Message Follows It
 
-> Status: draft
+> Status: in progress (phase 1 done; the browser test SIDE-027 is missing)
 
 ## Current Problem
 
@@ -65,6 +65,11 @@ Phase 1 - Merge in the buffer
 - Add the merge and use it in `publishToGroupMembers`.
 - Build a new object instead of changing the buffered one: a flush may be sending it at that moment.
 - Tests: `SIDE-027` in the [sidebar-and-unread matrix](../../testing/features/sidebar-and-unread/matrix.csv), plus a unit test in `GroupSummaryUpdatePublisherTest` for a rename followed by a message.
+
+> Done (2026-12-22), except the browser test:
+>
+> - `publishToGroupMembers` merges the new update into the buffered one with `merge`, which builds a new `GroupSummaryUpdate`. Tests: `SIDE-036` in `GroupSummaryUpdatePublisherTest`.
+> - Missing: `SIDE-027`, which needs an ephemeral stack. No sidebar test exists in Playwright yet.
 
 ## Known limit
 
