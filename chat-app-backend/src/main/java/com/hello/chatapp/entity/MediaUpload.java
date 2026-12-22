@@ -105,6 +105,13 @@ public class MediaUpload {
     @Column(name = "multipart_upload_id", length = 255)
     private String multipartUploadId;
 
+    /**
+     * Id of the message created when this session completed; null before that. A repeated
+     * completion returns this message instead of creating another one (record 50).
+     */
+    @Column(name = "message_id")
+    private Long messageId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 64)
     private UploadSessionStatus status = UploadSessionStatus.UPLOAD_INITIATED;

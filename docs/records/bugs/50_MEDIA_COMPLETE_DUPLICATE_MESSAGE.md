@@ -1,6 +1,6 @@
 # Completing an Upload Twice Creates Two Messages
 
-> Status: draft
+> Status: in progress (phases 1 and 2 done; the simultaneous-calls test is missing)
 
 ## Current Problem
 
@@ -70,6 +70,12 @@ Phase 2 - Frontend
 - Change Retry as described above, and test a lost `/complete` response followed by Retry.
 
 When this is fixed, add a row to [race_condition_issues.md](../race_condition_issues.md).
+
+> Done (2026-12-21), except the test against a real database:
+>
+> - Phase 1: `V19` adds `media_uploads.message_id` (rollback `U19`). `/complete` locks the session's rows with `findByUploadSessionIdForUpdate`, returns the stored message before the expiry check, refuses a completed session without `message_id`, and stores the id with the new message. Tests: `MED-015` in `MediaUploadSessionServiceTest`.
+> - Phase 2: the pending message keeps `completion` (session id and completion data) once its files are uploaded. Retry repeats `/complete` with it, and only a 4xx answer (`ApiStatusError`) clears it so the next Retry uploads again. Tests: `MED-053` and `MED-054` in `ChatArea.test.tsx`.
+> - Missing: `MED-055`, simultaneous calls against Postgres. No JUnit test uses Postgres yet, and H2 cannot prove the row lock.
 
 ## Related
 

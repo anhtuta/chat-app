@@ -619,7 +619,21 @@ export async function requestMultipartPartUrls(
 }
 
 /**
+ * An error response from the API, with its HTTP status.
+ */
+export class ApiStatusError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiStatusError";
+    this.status = status;
+  }
+}
+
+/**
  * Complete a prepared media upload session and publish the final message.
+ * Repeating it for a completed session returns the same message (record 50).
  */
 export async function completeMediaMessage(
   uploadSessionId: string,
@@ -641,7 +655,7 @@ export async function completeMediaMessage(
     return response.json();
   }
 
-  throw new Error(await readErrorMessage(response, "Failed to complete media message"));
+  throw new ApiStatusError(response.status, await readErrorMessage(response, "Failed to complete media message"));
 }
 
 /**
