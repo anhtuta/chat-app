@@ -55,6 +55,12 @@ Phase 1 - Refuse direct sends **Done**
 - `WebSocketGroupAccessIntegrationTest` checks that frames to `/topic/group.{id}`, `/topic/public`, another user's sidebar topic, `/user/...` and no destination are refused, and that `/app/chat.send` and `/app/group.send` are allowed.
 - Still missing: the end-to-end test over a real WebSocket, `RTD-014` in the [realtime-delivery matrix](../../testing/features/realtime-delivery/matrix.csv).
 
+## Examples (after the fix)
+
+1. Eve sends the same frame to `destination:/topic/group.1`. It is refused with "Unsupported send destination" and her connection is closed. Bob receives nothing.
+2. Frames to `/topic/public`, `/topic/user.bob.group-updates`, `/user/...` or with no destination are refused the same way.
+3. Bob sends "hi" to `/app/group.send`. It goes through the controller as before: permissions are checked, the message is saved and published to `/topic/group.1`.
+
 ## Related
 
 - [49](./49_SPOOFED_SYSTEM_MESSAGES.md): forging system messages through the allowed `/app/` destinations.

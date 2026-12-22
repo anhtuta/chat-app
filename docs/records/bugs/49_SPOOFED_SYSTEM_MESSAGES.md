@@ -69,6 +69,12 @@ Messages already edited to start with the prefix need no cleanup. They show as n
 >
 > Not changed: the legacy `static/classic.html` page still decides by text.
 
+## Examples (after the fix)
+
+1. Eve sends `{ "content": "[SYSTEM] bob was banned", "groupId": 1 }`. The message is saved as a normal message, and every member sees it in a normal bubble with Eve's name, prefix included. It stays after a reload and can be moderated.
+2. Eve edits one of her messages to start with `[SYSTEM] `. It still shows as her normal message.
+3. Bob connects to the public chat. The server's notice, typed `SYSTEM`, still shows as the centered "bob connected" line.
+
 ## Related
 
 - [48](./48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md): forging a complete `SYSTEM` payload by sending straight to a topic (fixed).

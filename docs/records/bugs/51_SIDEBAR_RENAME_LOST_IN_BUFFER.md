@@ -71,6 +71,13 @@ Phase 1 - Merge in the buffer
 > - `publishToGroupMembers` merges the new update into the buffered one with `merge`, which builds a new `GroupSummaryUpdate`. Tests: `SIDE-036` in `GroupSummaryUpdatePublisherTest`.
 > - Missing: `SIDE-027`, which needs an ephemeral stack. No sidebar test exists in Playwright yet.
 
+## Examples (after the fix)
+
+1. `10:00:00` Alice renames "Team" to "Team 2026". The update is buffered with the new name.
+2. `10:00:01` Alice writes "hi". It is merged into the buffered update: the name is kept, and the latest message becomes "hi".
+3. `10:00:03` The buffer is sent: `{ "groupId": 1, "latestMessage": "hi", "name": "Team 2026" }`.
+4. Bob's sidebar shows "Team 2026" with the preview "hi". Still one publish for the 3 seconds.
+
 ## Known limit
 
 Clearing a description doesn't reach other users live, with or without this fix. An empty description is sent as `null`, which the client reads as "not changed".

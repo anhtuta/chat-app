@@ -75,6 +75,13 @@ Before rollout, look for existing accounts whose username contains a pattern cha
 SELECT id, username FROM users WHERE username ~ '[*?#{}]';
 ```
 
+## Examples (after the fix)
+
+1. Eve tries to register as `*`. Registration fails with "Username can only contain English letters, digits and underscores".
+2. An account named `*` that existed before the fix can still log in. Its `SUBSCRIBE` to `/topic/user.*.group-updates` is refused with "Unsupported subscription destination", and the connection is closed.
+3. `/topic/*`, `/topic/**` and `/topic/group.*` are refused by the same check, before they reach the RabbitMQ routing.
+4. Alice writes "salary list attached" to Bob. Only Bob receives the update on `/topic/user.bob.group-updates`.
+
 ## Related
 
 - [48](./48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md): the same interceptor didn't check `SEND`.

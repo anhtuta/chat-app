@@ -77,6 +77,14 @@ When this is fixed, add a row to [race_condition_issues.md](../race_condition_is
 > - Phase 2: the pending message keeps `completion` (session id and completion data) once its files are uploaded. Retry repeats `/complete` with it, and only a 4xx answer (`ApiStatusError`) clears it so the next Retry uploads again. Tests: `MED-053` and `MED-054` in `ChatArea.test.tsx`.
 > - Missing: `MED-055`, simultaneous calls against Postgres. No JUnit test uses Postgres yet, and H2 cannot prove the row lock.
 
+## Examples (after the fix)
+
+1. Alice sends a photo. `/complete` saves message `42` and stores it as the session's `message_id`. The response is lost, and Alice's page shows "Upload failed".
+2. Alice clicks Retry. The page repeats `/complete` for the same session, without uploading the photo again.
+3. The backend finds `message_id = 42` and returns message `42`. Nothing is saved, published or enqueued. Alice's page shows the photo as sent, and Bob still sees one message.
+4. If the session had expired in the meantime, the same message is returned: the stored message is checked before the expiry.
+5. A session completed before `V19` has no `message_id`. Completing it again fails with "Upload session was already completed" (4xx), so the page clears the session and the next Retry uploads again.
+
 ## Related
 
 - [32](./32_MEDIA_MULTIPART_COMPLETE_COMPENSATION.md) (draft): storage completes, then the database rolls back. No message exists in that case. Here the message exists and is created again.
