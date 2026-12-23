@@ -17,7 +17,7 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 ## Columns
 
 `id`, `title`, `preconditions`, `steps`, `expected_result`, `feature`,
-`priority`, `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`, `test_id`,
+`priority`, `test_level`, `runner`, `wiring`, `stub`, `dependency`, `environment`, `tags`, `test_id`,
 `automation_status`, `notes`
 
 | Column | Values |
@@ -33,6 +33,7 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 | `runner` | `JUnit`, `Vitest`, `Playwright`, `Gatling`; empty for `manual` |
 | `wiring` | `be`, `be_stub`; empty without a browser |
 | `stub` | A value from the [stub table](./test-taxonomy.md#wiring); empty unless `be_stub` |
+| `dependency` | Values from the [dependency table](./test-taxonomy.md#dependencies), separated by a space; at least one for `external integration`, otherwise usually empty |
 | `environment` | `PR CI`, `local`, `ephemeral stack`, `staging` |
 | `tags` | `@smoke`, `@mutate`, `@multi_instance` |
 | `test_id` | `ClassName#method` for JUnit, `file.spec.ts > test title` for Playwright and Vitest, simulation class for Gatling |
@@ -58,7 +59,7 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 ### Multiple levels in one row
 
 When a row is covered at more than one level, `test_level`, `runner`, `wiring`,
-`stub`, `environment`, `tags` and `test_id` hold pipe-separated tokens aligned
+`stub`, `dependency`, `environment`, `tags` and `test_id` hold pipe-separated tokens aligned
 by position, e.g. `api|browser E2E` with `JUnit|Playwright`.
 
 - An empty token keeps its position: with `test_level` `api|browser E2E`,
@@ -66,8 +67,8 @@ by position, e.g. `api|browser E2E` with `JUnit|Playwright`.
 - Collapse a column whose tokens are all identical: `PR CI|PR CI` → `PR CI`.
 - One test may cover several rows when their expected results are the same.
 - When one level needs several tests, separate them with a semicolon inside the
-  token: `FooTest#a; FooTest#b`. Separate several tags with a space:
-  `@mutate @multi_instance`.
+  token: `FooTest#a; FooTest#b`. Separate several tags or dependencies with a
+  space: `@mutate @multi_instance`, `object_storage media_worker`.
 - `test_id` stays empty while a row is `planned`.
 
 ## `automation_status`
@@ -92,8 +93,8 @@ The [group-roles-and-permissions
 matrix](./features/group-roles-and-permissions/matrix.csv) is the reference. Short examples of other features:
 
 ```csv
-id,title,preconditions,steps,expected_result,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes
-AUTH-001,Login with a seed account,Seed users exist; not logged in,1. Open /login 2. Enter a seed username and password 3. Click Login,1. The URL is /group/public 2. The WebSocket is connected 3. The Public Chat heading is visible,authentication,P0,browser E2E,Playwright,be,,PR CI,@smoke,login.spec.ts > logs in with seed account and lands on public chat,done,
-MSG-001,Send a message in public chat,Logged in as a seed user,1. Open /group/public 2. Type a unique message 3. Click Send,The message appears in the chat,messaging,P0,browser E2E,Playwright,be,,ephemeral stack,@mutate,chat.spec.ts > sends a message in public chat,partial,Needs a green ephemeral-stack run (Phase 3)
-SIDE-001,Group summary under parallel writes,A group and two users exist,1. Send 6 messages to the group in parallel from both users,"1. All 6 messages are saved 2. The group summary shows the content, sender and time of the newest message",sidebar-and-unread,P0,api,JUnit,,,PR CI,,MessageServiceIntegrationTest#saveGroupMessage_keepsGroupSummaryOnNewestMessageUnderParallelWrites,done,
+id,title,preconditions,steps,expected_result,feature,priority,test_level,runner,wiring,stub,dependency,environment,tags,test_id,automation_status,notes
+AUTH-001,Login with a seed account,Seed users exist; not logged in,1. Open /login 2. Enter a seed username and password 3. Click Login,1. The URL is /group/public 2. The WebSocket is connected 3. The Public Chat heading is visible,authentication,P0,browser E2E,Playwright,be,,,PR CI,@smoke,login.spec.ts > logs in with seed account and lands on public chat,done,
+MSG-001,Send a message in public chat,Logged in as a seed user,1. Open /group/public 2. Type a unique message 3. Click Send,The message appears in the chat,messaging,P0,browser E2E,Playwright,be,,,ephemeral stack,@mutate,chat.spec.ts > sends a message in public chat,partial,Needs a green ephemeral-stack run (Phase 3)
+SIDE-001,Group summary under parallel writes,A group and two users exist,1. Send 6 messages to the group in parallel from both users,"1. All 6 messages are saved 2. The group summary shows the content, sender and time of the newest message",sidebar-and-unread,P0,api,JUnit,,,,PR CI,,MessageServiceIntegrationTest#saveGroupMessage_keepsGroupSummaryOnNewestMessageUnderParallelWrites,done,
 ```

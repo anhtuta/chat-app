@@ -6,16 +6,18 @@ policy](./execution-policy.md) says where each kind of test runs.
 
 Background and decisions: [record 46](../records/tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md).
 
-## The five axes
+## The six axes
 
 A test has one value on each axis. No axis implies another: Playwright does not
 imply a database write, and an ephemeral stack does not imply `@mutate`.
+`dependency` and `tags` may hold several values.
 
 | Axis | Question answered | Values |
 |---|---|---|
 | **Test level** | What product boundary is proven? | `unit`, `api`, `component`, `browser E2E`, `external integration`, `performance`, `manual` |
 | **Runner** | What executes the test? | `JUnit`, `Vitest`, `Playwright`, `Gatling` |
 | **Wiring** | How is the browser connected to the backend? | `be`, `be_stub` (empty when there is no browser) |
+| **Dependency** | Which real external system must behave correctly for the test to prove its point? | `postgres`, `redis`, `rabbitmq`, `object_storage`, `media_worker` (empty when none) |
 | **Environment** | Where does it run? | `PR CI`, `local`, `ephemeral stack`, `staging` |
 | **Tags** | Which suite selection or side effects apply? | `@smoke`, `@mutate`, `@multi_instance` |
 
@@ -31,7 +33,8 @@ imply a database write, and an ephemeral stack does not imply `@mutate`.
 - **browser E2E**: a user journey through a browser against a running backend.
 - **external integration**: behavior that mocks cannot prove, against a real
   dependency: Postgres, Redis, RabbitMQ, RustFS / S3, the `media-processing`
-  worker (ffmpeg), or several backend instances sharing them.
+  worker (ffmpeg), or several backend instances sharing them. The
+  `dependency` column names which; such a test lists at least one.
 - **performance**: throughput and latency under controlled load (Gatling,
   `bot-simulator`).
 - **manual**: verified by a person on purpose, e.g.
@@ -75,7 +78,33 @@ Wiring applies to browser tests only. Leave it empty for every other test.
 | `upload_put` | The media upload PUT is answered by the route |
 
 Do not invent wiring values for H2 vs Postgres, single vs multiple instances,
-or STOMP vs REST. Use `test_level`, `environment`, `tags` or `notes`.
+or STOMP vs REST. Use `test_level`, `dependency`, `environment`, `tags` or
+`notes`.
+
+## Dependencies
+
+`dependency` names the real external systems whose behavior the test proves.
+Separate several with a space: `object_storage media_worker`.
+
+| `dependency` | The test needs a real… |
+|---|---|
+| *(empty)* | Nothing external: mocks, or in-process stand-ins such as H2 |
+| `postgres` | Postgres: row locks, concurrent transactions, native SQL, `timestamptz`, Flyway migrations validated against the entities |
+| `redis` | Redis: Spring Session shared or invalidated across requests or instances |
+| `rabbitmq` | RabbitMQ: realtime fan-out between backend instances |
+| `object_storage` | RustFS / S3: uploads, presigned URLs, CORS, deletes |
+| `media_worker` | The `media-processing` worker running ffmpeg |
+
+- **H2 is not a dependency.** It runs inside the test JVM and is the default
+  database of every Spring test. A test on H2 is `api` with an empty
+  `dependency`. A test that only Postgres can prove is `external integration`
+  with `postgres`.
+- **List what the test is about, not everything it touches.** A browser test
+  with `be` wiring runs on the whole stack. Leave `dependency` empty unless the
+  test proves one system, e.g. an upload that needs `object_storage`.
+- **Several backend instances are a tag, not a dependency**: `@multi_instance`.
+  A cross-instance test usually also lists `rabbitmq` or `redis`.
+- Add a new value here when a test needs a system not listed.
 
 ## Environments
 
@@ -136,8 +165,9 @@ For each new test or matrix row, answer in order:
 2. Which runner fits that boundary?
 3. If it uses a browser: real backend (`be`), or named fakes (`be_stub` +
    `stub`)?
-4. Does it need a real external dependency (RabbitMQ fan-out, RustFS,
-   media-processing worker)? Then it is external integration; pick the
+4. Does it need a real external system (Postgres locks or SQL, Redis
+   sessions, RabbitMQ fan-out, RustFS, the media-processing worker)? Then it
+   is external integration; list the systems in `dependency` and pick the
    environment.
 5. Does it need more than one backend instance? Tag `@multi_instance`.
 6. Can it successfully write app data from the browser? Tag `@mutate`, gate it,
@@ -149,7 +179,11 @@ For each new test or matrix row, answer in order:
 
 - `StringUtilTest`: unit, JUnit, no wiring, PR CI.
 - A permission denial through the Spring context on H2: api, JUnit, no wiring,
-  PR CI.
+  no dependency, PR CI.
+- A `@DataJpaTest` repository query on H2: api, JUnit, no wiring, no
+  dependency, PR CI.
+- A kick racing a demotion, proven with Postgres row locks: external
+  integration, JUnit, no wiring, `postgres`, ephemeral stack (weekly).
 - A composer validation message: component, Vitest, no wiring, PR CI.
 - `login.spec.ts` "renders login form": browser E2E, Playwright, `be`, PR CI,
   `@smoke`.
@@ -157,9 +191,10 @@ For each new test or matrix row, answer in order:
   `be`, ephemeral stack, `@mutate`.
 - A history error banner with history GET faked: browser E2E, Playwright,
   `be_stub`, `stub=fault_route`; not `@mutate`.
-- A message sent on instance 1 appearing for a user on instance 2: browser E2E,
-  Playwright, `be`, ephemeral stack, `@mutate` + `@multi_instance`.
+- A message sent on instance 1 appearing for a user on instance 2: external
+  integration, Playwright, `be`, `rabbitmq`, ephemeral stack, `@mutate` +
+  `@multi_instance`.
 - `S3ObjectStorageProviderIntegrationTest` against Docker RustFS: external
-  integration, JUnit, no wiring, ephemeral stack (weekly).
+  integration, JUnit, no wiring, `object_storage`, ephemeral stack (weekly).
 - `ChatAppHttpSmokeSimulation`: performance, Gatling, no wiring, ephemeral
   stack (weekly).
