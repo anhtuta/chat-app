@@ -78,6 +78,8 @@ Phase 1 - Merge in the buffer
 3. `10:00:03` The buffer is sent: `{ "groupId": 1, "latestMessage": "hi", "name": "Team 2026" }`.
 4. Bob's sidebar shows "Team 2026" with the preview "hi". Still one publish for the 3 seconds.
 
+> Follow-up (2026-12-23, PR #36 review): the merge kept a buffered description when a later profile update cleared it, because an empty description was sent as `null` ("not changed"). `forGroupProfileEvent` now sends an empty description as `""`, so the merge keeps the clear and the client applies it live. Test: `publishToGroupMembers_descriptionSetThenCleared_sendsEmptyDescription`.
+
 ## Known limit
 
-Clearing a description doesn't reach other users live, with or without this fix. An empty description is sent as `null`, which the client reads as "not changed".
+Buffers are per instance, so ordering across instances isn't enforced: a flush that stalls longer than 3 seconds can send an older name after a newer rename from another instance. A rename on its own had this exposure before the merge. Fixing it needs a profile version that the client checks (PR #36 review, not planned yet).

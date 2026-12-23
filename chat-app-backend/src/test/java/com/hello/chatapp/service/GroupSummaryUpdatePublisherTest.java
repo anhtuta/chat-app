@@ -275,6 +275,29 @@ class GroupSummaryUpdatePublisherTest {
         assertThat(published.getLatestMessageSender()).isEqualTo("sender");
     }
 
+    /**
+     * Not a matrix row (record b-51, PR review): clearing a description after setting it within the
+     * buffer time sends the empty description, not the buffered one.
+     */
+    @Test
+    void publishToGroupMembers_descriptionSetThenCleared_sendsEmptyDescription() {
+        Instant at = Instant.parse("2026-07-03T12:00:00Z");
+        publisher.publishToGroupMembers(GROUP_ONE, GroupSummaryUpdate.forGroupProfileEvent(
+                GROUP_ONE, "Team", "temporary", "Description updated", at));
+        publisher.publishToGroupMembers(GROUP_ONE, GroupSummaryUpdate.forGroupProfileEvent(
+                GROUP_ONE, "Team", null, "Description updated", at));
+
+        stubFlushDelivery("alice");
+        scheduledFlushTasks.getFirst().run();
+
+        ArgumentCaptor<GroupSummaryUpdate> publishedUpdateCaptor =
+                ArgumentCaptor.forClass(GroupSummaryUpdate.class);
+        verify(rabbitMQBrokerHandler).publishToRabbitMQ(
+                eq("/topic/user.alice.group-updates"),
+                publishedUpdateCaptor.capture());
+        assertThat(publishedUpdateCaptor.getValue().getDescription()).isEmpty();
+    }
+
     private Callable<Void> publishTask(
             Long groupId,
             String latestMessage,
