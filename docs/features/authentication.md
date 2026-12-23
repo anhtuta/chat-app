@@ -45,3 +45,4 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 - [18 Logout / WebSocket session lifecycle](../records/tasks/18_LOGOUT_WEBSOCKET_SESSION_LIFECYCLE.md)
 - [36 API error response](../records/tasks/36_API_ERROR_RESPONSE.md)
 - [47 Wildcard username in sidebar subscriptions](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md)
+- [52 Mobile auth with a header session token](../records/tasks/52_MOBILE_HEADER_SESSION_TOKEN.md) (draft)
