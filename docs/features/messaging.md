@@ -46,7 +46,7 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 ## Known gaps
 
 - Edits and deletes are not pushed over the WebSocket. Other users see them, and the new sidebar preview, only after reloading history or the group list. Planned as Task 12.4 in [record 15](../records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md).
-- Text starting with `[SYSTEM] ` is shown as a system message, so users can fake one ([49](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md), draft).
+- The legacy `static/classic.html` page still shows text starting with `[SYSTEM] ` as a system message. The main UI decides by `messageType` ([49](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)).
 
 ## Records
 
@@ -55,3 +55,4 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 - [39 `MessageResponse` payload](../records/tasks/39_MESSAGE_RESPONSE.md)
 - [42 Message freshness key](../records/bugs/42_MESSAGE_FRESHNESS_KEY.md)
 - [45 Database writes after commit](../records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md)
+- [49 Users can fake system messages](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)
