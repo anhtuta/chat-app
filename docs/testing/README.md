@@ -32,7 +32,7 @@ when a `P0` row is added or changes status.
 
 | Feature | `P0` done |
 |---|---|
-| [group-roles-and-permissions](./features/group-roles-and-permissions/matrix.csv) | 12 of 21 |
+| [group-roles-and-permissions](./features/group-roles-and-permissions/matrix.csv) | 17 of 21 |
 | [authentication](./features/authentication/matrix.csv) | 6 of 12 |
 | [messaging](./features/messaging/matrix.csv) | 6 of 10 |
 | [group-chat](./features/group-chat/matrix.csv) | 5 of 14 |

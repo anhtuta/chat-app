@@ -33,8 +33,9 @@ written anyway.
 ## Shared setup
 
 - **Backend, group with every role** (phases 1 and 2): a leader, a co-leader, an
-  elder and two members, created through the services. Follow the
-  `@DataJpaTest` setup of `GroupMembershipRevocationIntegrationTest`. New.
+  elder and two members, created through the services, plus a banned user and
+  one outside the group: the `@BeforeEach` of
+  `GroupMemberManagementPermissionIntegrationTest`. Exists.
 - **Raw STOMP client** (phase 3): a small client in `e2e/helpers/` that stays
   subscribed after a kick, which the web app does not. New.
 - **E2E, group with every role** (phases 3 and 4): a helper in `e2e/helpers/` that
