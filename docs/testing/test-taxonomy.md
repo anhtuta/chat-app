@@ -99,6 +99,10 @@ Separate several with a space: `object_storage media_worker`.
   database of every Spring test. A test on H2 is `api` with an empty
   `dependency`. A test that only Postgres can prove is `external integration`
   with `postgres`.
+- **Running on Postgres is not enough.** A Spring test can opt into a
+  disposable Postgres (`PostgresContainerSupport`). If what it proves would
+  hold on H2 too, it is still `api` with an empty `dependency`. List `postgres`
+  only when the assertion depends on Postgres behavior.
 - **List what the test is about, not everything it touches.** A browser test
   with `be` wiring runs on the whole stack. Leave `dependency` empty unless the
   test proves one system, e.g. an upload that needs `object_storage`.
