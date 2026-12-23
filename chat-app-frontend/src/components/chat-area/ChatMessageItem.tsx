@@ -68,7 +68,9 @@ function formatMessage(message: DisplayChatMessage, username: string | null): Fo
     };
   }
 
-  const isLegacySystemMessage = Boolean(message.content && message.content.startsWith("[SYSTEM] "));
+  // Only the server sets SYSTEM, so a user's text with the prefix stays a normal message.
+  const isLegacySystemMessage = message.messageType === MESSAGE_TYPES.SYSTEM
+    && Boolean(message.content && message.content.startsWith("[SYSTEM] "));
 
   if (isLegacySystemMessage && message.content) {
     const systemContent = message.content.replace("[SYSTEM] ", "").toLowerCase();

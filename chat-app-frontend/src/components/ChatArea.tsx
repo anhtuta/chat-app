@@ -4,6 +4,7 @@ import ChatAreaHeader from "./chat-area/ChatAreaHeader";
 import ChatMessageList from "./chat-area/ChatMessageList";
 import ChatMessageComposer from "./chat-area/ChatMessageComposer";
 import {
+  ApiStatusError,
   completeMediaMessage,
   prepareMediaMessage,
   requestMultipartPartUrls,
@@ -582,75 +583,87 @@ function ChatArea({
     };
     uploadTasksRef.current.set(pendingMessage.localId, task);
 
+    // After a lost /complete response, Retry repeats /complete for the same session: the server
+    // returns the message it already created instead of a second one (record 50).
+    let completion = pendingMessage.completion ?? null;
     try {
-      const prepareResponse = await prepareMediaMessage({
-        chatScope: pendingMessage.chatKey === "public" ? "PUBLIC" : "GROUP",
-        groupId: pendingMessage.groupId,
-        messageType: pendingMessage.messageType,
-        attachments: files.map((file) => ({
-          filename: file.name,
-          mimeType: file.type || "application/octet-stream",
-          sizeBytes: file.size,
-        })),
-      });
+      if (!completion) {
+        const prepareResponse = await prepareMediaMessage({
+          chatScope: pendingMessage.chatKey === "public" ? "PUBLIC" : "GROUP",
+          groupId: pendingMessage.groupId,
+          messageType: pendingMessage.messageType,
+          attachments: files.map((file) => ({
+            filename: file.name,
+            mimeType: file.type || "application/octet-stream",
+            sizeBytes: file.size,
+          })),
+        });
 
-      if (task.canceled) {
-        throw createAbortError();
-      }
+        if (task.canceled) {
+          throw createAbortError();
+        }
 
-      if ((prepareResponse.attachments || []).length !== files.length) {
-        throw new Error("The upload session response did not match the selected attachments.");
-      }
+        if ((prepareResponse.attachments || []).length !== files.length) {
+          throw new Error("The upload session response did not match the selected attachments.");
+        }
 
-      const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
-      let uploadedBytesBeforeCurrentFile = 0;
-      const completionAttachments: CompleteMediaAttachmentInput[] = [];
+        const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+        let uploadedBytesBeforeCurrentFile = 0;
+        const completionAttachments: CompleteMediaAttachmentInput[] = [];
 
-      for (let index = 0; index < files.length; index += 1) {
-        const preparedAttachment = prepareResponse.attachments[index];
-        const file = files[index];
-        const baseUploadedBytes = uploadedBytesBeforeCurrentFile;
+        for (let index = 0; index < files.length; index += 1) {
+          const preparedAttachment = prepareResponse.attachments[index];
+          const file = files[index];
+          const baseUploadedBytes = uploadedBytesBeforeCurrentFile;
 
-        if (preparedAttachment.uploadStrategy === "MULTIPART") {
-          const parts = await uploadMultipartFile({
-            uploadSessionId: prepareResponse.uploadSessionId,
-            preparedAttachment,
-            file,
-            task,
-            baseUploadedBytes,
-            totalBytes,
-            pendingMessageLocalId: pendingMessage.localId,
+          if (preparedAttachment.uploadStrategy === "MULTIPART") {
+            const parts = await uploadMultipartFile({
+              uploadSessionId: prepareResponse.uploadSessionId,
+              preparedAttachment,
+              file,
+              task,
+              baseUploadedBytes,
+              totalBytes,
+              pendingMessageLocalId: pendingMessage.localId,
+            });
+            uploadedBytesBeforeCurrentFile += file.size;
+            completionAttachments.push({
+              attachmentId: preparedAttachment.attachmentId,
+              parts,
+            });
+            continue;
+          }
+
+          if (preparedAttachment.uploadStrategy !== "SINGLE_PART") {
+            throw new Error(`Unsupported upload strategy: ${preparedAttachment.uploadStrategy}`);
+          }
+
+          if (!preparedAttachment.presignedUrl) {
+            throw new Error("The upload session did not include a presigned upload URL.");
+          }
+
+          const uploadHandle = uploadFileToPresignedUrl(preparedAttachment.presignedUrl, file, {
+            onProgress: (loadedBytes) => {
+              const totalUploadedBytes = baseUploadedBytes + Math.min(loadedBytes, file.size);
+              updateUploadProgress(pendingMessage.localId, totalUploadedBytes, totalBytes);
+            },
           });
+
+          task.abort = uploadHandle.abort;
+          const etag = await uploadHandle.promise;
           uploadedBytesBeforeCurrentFile += file.size;
           completionAttachments.push({
             attachmentId: preparedAttachment.attachmentId,
-            parts,
+            etag,
           });
-          continue;
         }
 
-        if (preparedAttachment.uploadStrategy !== "SINGLE_PART") {
-          throw new Error(`Unsupported upload strategy: ${preparedAttachment.uploadStrategy}`);
-        }
-
-        if (!preparedAttachment.presignedUrl) {
-          throw new Error("The upload session did not include a presigned upload URL.");
-        }
-
-        const uploadHandle = uploadFileToPresignedUrl(preparedAttachment.presignedUrl, file, {
-          onProgress: (loadedBytes) => {
-            const totalUploadedBytes = baseUploadedBytes + Math.min(loadedBytes, file.size);
-            updateUploadProgress(pendingMessage.localId, totalUploadedBytes, totalBytes);
-          },
-        });
-
-        task.abort = uploadHandle.abort;
-        const etag = await uploadHandle.promise;
-        uploadedBytesBeforeCurrentFile += file.size;
-        completionAttachments.push({
-          attachmentId: preparedAttachment.attachmentId,
-          etag,
-        });
+        completion = { uploadSessionId: prepareResponse.uploadSessionId, attachments: completionAttachments };
+        const uploadedCompletion = completion;
+        updatePendingMessage(pendingMessage.localId, (currentMessage) => ({
+          ...currentMessage,
+          completion: uploadedCompletion,
+        }));
       }
 
       task.abort = null;
@@ -664,7 +677,7 @@ function ChatArea({
         },
       }));
 
-      const completedMessage = await completeMediaMessage(prepareResponse.uploadSessionId, completionAttachments);
+      const completedMessage = await completeMediaMessage(completion.uploadSessionId, completion.attachments);
       uploadTasksRef.current.delete(pendingMessage.localId);
       removePendingMessage(pendingMessage.localId);
       onMediaMessageDelivered?.(completedMessage);
@@ -672,8 +685,12 @@ function ChatArea({
       uploadTasksRef.current.delete(pendingMessage.localId);
       const err = error as { name?: string; message?: string } | null;
       const canceled = task.canceled || err?.name === "AbortError";
+      // A 4xx answer means the server refused this session, so the next Retry uploads again.
+      // A network error or 5xx may hide a completion that worked, so keep the session.
+      const sessionRefused = error instanceof ApiStatusError && error.status >= 400 && error.status < 500;
       updatePendingMessage(pendingMessage.localId, (currentMessage) => ({
         ...currentMessage,
+        completion: sessionRefused ? null : currentMessage.completion,
         localUploadState: {
           ...currentMessage.localUploadState,
           status: canceled ? LOCAL_UPLOAD_STATUSES.CANCELED : LOCAL_UPLOAD_STATUSES.UPLOAD_FAILED,

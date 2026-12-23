@@ -53,19 +53,8 @@ public class WebSocketController {
     public MessageResponse sendPublicMessage(@Payload @NonNull MessageRequest request,
             SimpMessageHeaderAccessor headerAccessor) {
         User user = getUserFromSession(headerAccessor);
-        String content = request.getContent();
-
-        final MessageResponse response;
-
-        // If message is a system message, don't save to database
-        if (isSystemMessage(content)) {
-            Message message = new Message(user, content);
-            message.setGroup(null); // Ensure group is null for public messages
-            response = Objects.requireNonNull(MessageResponse.fromMessage(message));
-        } else {
-            Message savedMessage = messageService.savePublicMessage(user, content);
-            response = Objects.requireNonNull(MessageResponse.fromMessage(savedMessage));
-        }
+        Message savedMessage = messageService.savePublicMessage(user, request.getContent());
+        MessageResponse response = Objects.requireNonNull(MessageResponse.fromMessage(savedMessage));
 
         // Publish to RabbitMQ for cross-instance distribution
         // SimpleBroker will handle local delivery via @SendTo
@@ -81,35 +70,17 @@ public class WebSocketController {
         logger.debug("[sendGroupMessage] request={}", request);
         User user = getUserFromSession(headerAccessor);
         Group group = validateGroup(request.getGroupId(), user);
-        String content = request.getContent();
-
         String destination = "/topic/group." + group.getId();
-        final MessageResponse response;
-        Message savedMessage = null;
-
-        // If message is a system message, don't save to database
-        if (isSystemMessage(content)) {
-            Message message = new Message(user, content);
-            message.setGroup(group);
-            response = Objects.requireNonNull(MessageResponse.fromMessage(message));
-        } else {
-            savedMessage = messageService.saveGroupMessage(group, user, content);
-            response = Objects.requireNonNull(MessageResponse.fromMessage(savedMessage));
-        }
+        Message savedMessage = messageService.saveGroupMessage(group, user, request.getContent());
+        MessageResponse response = Objects.requireNonNull(MessageResponse.fromMessage(savedMessage));
 
         realtimeMessageDeliveryService.publish(destination, response);
 
         // Buffer group-summary updates per group before fan-out so active chats
         // coalesce to at most one personal-topic publish per buffer interval.
-        if (savedMessage != null) {
-            pushGroupSummaryUpdate(group, savedMessage);
-        }
+        pushGroupSummaryUpdate(group, savedMessage);
 
         return response;
-    }
-
-    private boolean isSystemMessage(String content) {
-        return content != null && content.startsWith("[SYSTEM] ");
     }
 
     /**

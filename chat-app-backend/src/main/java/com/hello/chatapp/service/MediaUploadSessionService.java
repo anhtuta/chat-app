@@ -30,6 +30,7 @@ import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.exception.NotFoundException;
 import com.hello.chatapp.repository.MediaUploadRepository;
+import com.hello.chatapp.repository.MessageRepository;
 import com.hello.chatapp.storage.ObjectStorageProvider;
 import com.hello.chatapp.storage.ObjectStorageCompletedPart;
 import com.hello.chatapp.storage.ObjectStorageProviderDescriptor;
@@ -56,6 +57,7 @@ public class MediaUploadSessionService {
     private static final Logger logger = LoggerFactory.getLogger(MediaUploadSessionService.class);
 
     private final MediaUploadRepository mediaUploadRepository;
+    private final MessageRepository messageRepository;
     private final GroupAuthorizationService groupAuthorizationService;
     private final MediaStorageProperties mediaStorageProperties;
     private final ObjectStorageProviderRegistry objectStorageProviderRegistry;
@@ -68,6 +70,7 @@ public class MediaUploadSessionService {
 
     public MediaUploadSessionService(
             MediaUploadRepository mediaUploadRepository,
+            MessageRepository messageRepository,
             GroupAuthorizationService groupAuthorizationService,
             MediaStorageProperties mediaStorageProperties,
             ObjectStorageProviderRegistry objectStorageProviderRegistry,
@@ -78,6 +81,7 @@ public class MediaUploadSessionService {
             MessageResponseMapper messageResponseMapper,
             RealtimeMessageDeliveryService realtimeMessageDeliveryService) {
         this.mediaUploadRepository = mediaUploadRepository;
+        this.messageRepository = messageRepository;
         this.groupAuthorizationService = groupAuthorizationService;
         this.mediaStorageProperties = mediaStorageProperties;
         this.objectStorageProviderRegistry = objectStorageProviderRegistry;
@@ -182,13 +186,29 @@ public class MediaUploadSessionService {
     @Transactional
     public MessageResponse completeUploadSession(User user, String uploadSessionId, CompleteMediaMessageRequest request) {
         logger.debug("Complete upload session for user {} with uploadSessionId {}", user.getUsername(), uploadSessionId);
-        List<MediaUpload> uploads = mediaUploadRepository.findByUploadSessionIdOrderByIdAsc(uploadSessionId);
+        // Lock the session's rows so a repeated or simultaneous /complete waits for this one (record 50).
+        List<MediaUpload> uploads = mediaUploadRepository.findByUploadSessionIdForUpdate(uploadSessionId);
         if (uploads.isEmpty()) {
             throw new NotFoundException("Upload session not found");
         }
 
         uploads.forEach(upload -> ensureUploadBelongsToUser(upload, user));
         MediaUpload firstUpload = uploads.getFirst();
+
+        // Already completed, e.g. a retry after a lost response: return the same message and
+        // save, publish or enqueue nothing. Checked before expiry so a late retry still succeeds.
+        if (firstUpload.getMessageId() != null) {
+            // Same check as group history: a user who left or was kicked gets no fresh media URLs.
+            if (firstUpload.getGroup() != null) {
+                groupAuthorizationService.requirePermission(
+                        user, Objects.requireNonNull(firstUpload.getGroup().getId()), GroupPermission.READ_MESSAGES);
+            }
+            return loadCompletedMessage(firstUpload.getMessageId());
+        }
+        // Completed before message_id existed (V19): the message is unknown, so refuse instead of duplicating it.
+        if (firstUpload.getStatus() == UploadSessionStatus.UPLOAD_SESSION_COMPLETED) {
+            throw new BadRequestException("Upload session was already completed");
+        }
         ensureNotExpired(firstUpload);
 
         // Validate that the attachmentIds in the request are unique.
@@ -229,7 +249,10 @@ public class MediaUploadSessionService {
         }
 
         Message message = persistFinalMessage(user, uploads);
-        uploads.forEach(upload -> upload.setStatus(UploadSessionStatus.UPLOAD_SESSION_COMPLETED));
+        uploads.forEach(upload -> {
+            upload.setStatus(UploadSessionStatus.UPLOAD_SESSION_COMPLETED);
+            upload.setMessageId(message.getId());
+        });
 
         MessageResponse response = Objects.requireNonNull(messageResponseMapper.toResponse(message));
         // Snapshot before deferring: do not publish STOMP/RabbitMQ while the tx can still roll back.
@@ -239,6 +262,18 @@ public class MediaUploadSessionService {
         schedulePublishFinalMessageAfterCommit(response, groupId);
         scheduleAsyncProcessingAfterCommit(message);
         return response;
+    }
+
+    /**
+     * Returns the message an earlier completion of the session created.
+     *
+     * @param messageId id stored on the session's upload rows
+     * @return the message as it is now (edits and deletes included)
+     */
+    private MessageResponse loadCompletedMessage(Long messageId) {
+        Message message = messageRepository.findWithMediaById(messageId)
+                .orElseThrow(() -> new NotFoundException("Message of the completed upload session not found"));
+        return Objects.requireNonNull(messageResponseMapper.toResponse(message));
     }
 
     /**

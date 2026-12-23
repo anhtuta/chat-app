@@ -47,6 +47,7 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 
 - Concurrent first requests for multipart part URLs claim the upload id with a conditional update; the loser aborts its own multipart upload ([31](../records/bugs/31_MEDIA_MULTIPART_UPLOAD_ID_INIT_RACE.md)).
 - Processing jobs are enqueued only after the message commits, and the worker ignores duplicate deliveries of the same job ([35](../records/bugs/35_MEDIA_PROCESSING_JOB_DEDUPLICATION_STATE_RACE.md)).
+- `/complete` locks the session's upload rows and stores the new message's id on them. A repeated or simultaneous completion, such as a retry after a lost response, returns the same message and saves nothing. For a group upload the caller still needs `READ_MESSAGES`. After a network error or 5xx the client keeps the session, so Retry completes it again instead of uploading again ([50](../records/bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md)).
 
 ## Known gaps
 
@@ -54,6 +55,7 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 - No adaptive streaming (HLS), video or image search text, or durable job table yet ([29](../records/tasks/29_MEDIA_PROCESSING_SERVICE.md) phases 10, 11, 12b and 13).
 - Deleting a message removes no storage objects, and any `image/*` type is accepted, including SVG ([29](../records/tasks/29_MEDIA_PROCESSING_SERVICE.md), Known gaps).
 - If storage completes a multipart upload but the database transaction then fails, the object is left behind ([32](../records/bugs/32_MEDIA_MULTIPART_COMPLETE_COMPENSATION.md), draft). Moving the scan out of the completion transaction is also still a draft ([33](../records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md)).
+- Simultaneous completions are not tested against Postgres yet: `MED-055` needs a Postgres JUnit setup, and H2 cannot prove the row lock ([50](../records/bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md)).
 - The production storage migration is not done yet ([43](../records/tasks/43_OBJECT_STORAGE_REPLACEMENT.md)).
 
 ## Records
@@ -66,3 +68,4 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 - [35 Media processing job deduplication race](../records/bugs/35_MEDIA_PROCESSING_JOB_DEDUPLICATION_STATE_RACE.md)
 - [43 Object storage replacement](../records/tasks/43_OBJECT_STORAGE_REPLACEMENT.md)
 - [45 Database writes after commit](../records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md)
+- [50 Completing an upload twice creates two messages](../records/bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md)

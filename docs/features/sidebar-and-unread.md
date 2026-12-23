@@ -18,7 +18,7 @@ The left sidebar lists the user's groups, each with its latest message preview a
 
 | Mode | Used for | Timing |
 |------|----------|--------|
-| Fan-out to members | New messages, membership system events, name or description changes | Buffered 3 s per group; only the latest update in that window is sent |
+| Fan-out to members | New messages, membership system events, name or description changes | Buffered 3 s per group; updates in that window are merged field by field (a newer value wins, a missing one keeps the buffered value), so a message after a rename keeps the new name |
 | Direct to one user | Being kicked, banned or leaving (`removed=true`); own role changes | Immediate |
 
 Fan-out skips members who have no open `group-updates` subscription anywhere in the cluster, using a per-user counter in Redis. The client ignores updates older than what it already shows, so updates arriving out of order are harmless.
@@ -39,6 +39,8 @@ Every event that publishes a `GroupSummaryUpdate`, with example payloads: [38](.
 
 - Mark-read writes once per call, and a busy group can trigger many calls. Batching on the client and keeping the cursor from moving backwards are planned in [41](../records/tasks/41_READ_CURSOR_WRITE_SCALING.md) (draft).
 - The fan-out still loops over all members and reads their usernames on each flush; only the publish is skipped for offline users.
+- The browser test for a rename followed by a message (`SIDE-027`) is missing: it needs an ephemeral stack, and Playwright has no sidebar test yet. The merge itself is unit-tested (`SIDE-036`, [51](../records/bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md)).
+- Buffers are per instance, so a stalled flush can send an older name after a newer rename from another instance ([51](../records/bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md), Known limit).
 
 ## Records
 
@@ -48,3 +50,4 @@ Every event that publishes a `GroupSummaryUpdate`, with example payloads: [38](.
 - [11 Group summary update fan-out scaling](../records/tasks/11_GROUP_SUMMARY_UPDATE_FANOUT_SCALING.md): 3 s buffering and online-only fan-out
 - [38 `GroupSummaryUpdate` payload](../records/tasks/38_GROUP_SUMMARY_UPDATE.md)
 - [41 Read cursor write scaling](../records/tasks/41_READ_CURSOR_WRITE_SCALING.md)
+- [51 A group rename is lost when a message follows it](../records/bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md)

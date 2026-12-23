@@ -6,6 +6,8 @@ import com.hello.chatapp.exception.UnauthorizedException;
 import com.hello.chatapp.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -78,6 +80,41 @@ class AuthServiceTest {
 
         verify(userRepository, never()).save(any(User.class));
         verify(passwordEncoder, never()).encode(any());
+    }
+
+    /**
+     * Usernames end up in broker destinations, so pattern characters must not be registered.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"*", "#", "bob?", "{bob}", "bob.smith", "bob-smith", "bob smith", "b\u00f4b", "bob\n"})
+    void register_throwsWhenUsernameHasUnsupportedCharacters(String username) {
+        assertThatThrownBy(() -> authService.register(username, "secret"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Username can only contain English letters, digits and underscores");
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    /**
+     * Letters of both cases, digits and underscores are all allowed.
+     */
+    @Test
+    void register_acceptsLettersDigitsAndUnderscore() {
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(authService.register("Alice_01", "secret").getUsername()).isEqualTo("Alice_01");
+    }
+
+    /**
+     * Accounts created before the username rule can still log in.
+     */
+    @Test
+    void login_acceptsExistingUsernameWithUnsupportedCharacters() {
+        User user = new User("bob.smith", "encoded-secret");
+        when(userRepository.findByUsername("bob.smith")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret", "encoded-secret")).thenReturn(true);
+
+        assertThat(authService.login("bob.smith", "secret")).isSameAs(user);
     }
 
     @Test

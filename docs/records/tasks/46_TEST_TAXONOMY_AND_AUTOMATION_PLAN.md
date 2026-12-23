@@ -1,6 +1,6 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phases 1 to 4 done)
+> Status: in progress (Phases 1 to 4 done, Phase 5 started)
 
 ## Intro
 
@@ -142,9 +142,9 @@ For each new test or matrix row, answer in order:
 
 ## Traceability matrix
 
-One CSV per feature in `docs/testing/matrix/<feature>.csv`, with `<feature>`
-named after the matching `docs/features/*.md` file (e.g.
-`group-roles-and-permissions.csv`). Matrices are hand-edited; there is no
+One CSV per feature in `docs/testing/features/<feature>/matrix.csv`, with
+`<feature>` named after the matching `docs/features/*.md` file (e.g.
+`group-roles-and-permissions`). Matrices are hand-edited; there is no
 generator.
 
 Columns:
@@ -279,9 +279,23 @@ No code changes.
 
 ### Phase 5 — Traceability matrices
 
+> Started. Each feature has a folder, `docs/testing/features/<feature>/`, with
+> its `matrix.csv` and a `plan.md` for the missing tests; new features follow the
+> same steps (`docs/testing/README.md`). The reference matrix,
+> `group-roles-and-permissions`, was written first and its plan is approved. All
+> seven matrices now exist: 259 rows, with 41 of 80 `P0` rows `done` (per feature
+> in `docs/testing/README.md`). Order of work: write the other six plans, then
+> the missing tests starting with the `P0` gaps of all features.
+>
+> Decided for `GRP-039`: the server ends a user's group subscription when their
+> kick, ban or leave commits, instead of relying on the client (record 15 Task
+> 12.5).
+> The code change and its test are phase 3 of that feature's plan.
+
 - Start with one feature, `group-roles-and-permissions`, as the reference
   matrix.
 - Then the remaining `docs/features/` files, P0 rows first.
+- Write a test plan per feature from `docs/testing/plan-template.md`.
 - Record each feature's `P0` coverage in `docs/testing/README.md`.
 
 ## Open questions

@@ -2,6 +2,7 @@ package com.hello.chatapp.interceptor;
 
 import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
 import com.hello.chatapp.constant.GroupPermission;
+import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
@@ -24,15 +25,21 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Channel interceptor that validates WebSocket messages come from authenticated users.
- * Also validates that users can only subscribe to groups they are members of.
+ * Also validates that users can only subscribe to groups they are members of, and only send to {@code /app/...}.
  */
 @Component
 public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
 
     private static final Logger logger = LoggerFactory.getLogger(WebSocketSecurityChannelInterceptor.class);
+
+    private static final String UNSUPPORTED_SUBSCRIPTION = "Unsupported subscription destination";
+
+    /** Wildcards of Spring's {@code AntPathMatcher} and of RabbitMQ topic bindings. */
+    private static final Pattern PATTERN_CHARACTERS = Pattern.compile("[*?#{}]");
 
     @Autowired
     @Lazy
@@ -75,6 +82,11 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
             if (StompCommand.SUBSCRIBE.equals(command)) {
                 validateSubscription(accessor, user);
             }
+
+            // For SEND command, only allow the destinations handled by our controllers
+            if (StompCommand.SEND.equals(command)) {
+                validateSend(accessor);
+            }
         }
 
         return message;
@@ -87,6 +99,7 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
      */
     private void handleConnect(User user) {
         Message joinMessage = new Message(user, "[SYSTEM] " + user.getUsername() + " connected");
+        joinMessage.setMessageType(MessageType.SYSTEM);
         MessageResponse response = Objects.requireNonNull(MessageResponse.fromMessage(joinMessage));
         messagingTemplate.convertAndSend("/topic/public", response);
         rabbitMQBrokerHandler.publishToRabbitMQ("/topic/public", response);
@@ -115,16 +128,28 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
     }
 
     /**
-     * Validates that a user can only subscribe to groups they are members of.
-     * Allows subscription to /topic/public without restriction.
-     * Rejects subscription to group topics if user is not a member.
+     * Allows clients to send only to {@code /app/...}. A frame sent straight to a topic would reach its
+     * subscribers without any permission check. Server publishes don't pass through this interceptor.
+     */
+    private void validateSend(StompHeaderAccessor accessor) {
+        String destination = accessor.getDestination();
+        if (destination == null || !destination.startsWith("/app/")) {
+            throw new SecurityException("Unsupported send destination");
+        }
+    }
+
+    /**
+     * Allows only the known topics: the public chat, groups the user is a member of, and the user's own
+     * group updates. Everything else is refused.
+     * Pattern characters are refused first, because the brokers match them as wildcards even when they come
+     * from a username. See docs/records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md.
      */
     private void validateSubscription(StompHeaderAccessor accessor, User user) {
         logger.debug("[Start validateSubscription] User: {}", user);
         String destination = accessor.getDestination();
 
-        if (destination == null) {
-            return; // No destination, nothing to validate
+        if (destination == null || PATTERN_CHARACTERS.matcher(destination).find()) {
+            throw new SecurityException(UNSUPPORTED_SUBSCRIPTION);
         }
 
         // Allow subscription to public chat
@@ -145,18 +170,15 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
             } catch (NotFoundException | ForbiddenException | BadRequestException e) {
                 throw new SecurityException(e.getMessage());
             }
+            return;
         }
-        if (destination.startsWith("/topic/user.") && destination.endsWith(".group-updates")) {
-            String prefix = "/topic/user.";
-            String suffix = ".group-updates";
-            String topicUsername = destination.substring(prefix.length(), destination.length() - suffix.length());
-            try {
-                groupAuthorizationService.requireUserTopicAccess(user, topicUsername);
-            } catch (ForbiddenException e) {
-                throw new SecurityException(e.getMessage());
-            }
+
+        String topicUsername = CustomRabbitMQBrokerHandler.extractGroupUpdatesUsername(destination)
+                .orElseThrow(() -> new SecurityException(UNSUPPORTED_SUBSCRIPTION));
+        try {
+            groupAuthorizationService.requireUserTopicAccess(user, topicUsername);
+        } catch (ForbiddenException e) {
+            throw new SecurityException(e.getMessage());
         }
-        // Allow other topics (if any) - you can add more validation here if needed
     }
 }
-

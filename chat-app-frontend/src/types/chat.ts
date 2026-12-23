@@ -99,6 +99,13 @@ export interface PendingMediaMessage extends ChatMessage {
   user: ChatUser;
   attachments: PendingChatAttachment[];
   localUploadState: LocalUploadState;
+  /** Set once the files are uploaded, so Retry repeats /complete instead of uploading again (record 50). */
+  completion?: PendingMediaCompletion | null;
+}
+
+export interface PendingMediaCompletion {
+  uploadSessionId: string;
+  attachments: CompleteMediaAttachmentInput[];
 }
 
 export interface GroupMessagesQuery {

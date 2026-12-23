@@ -111,6 +111,8 @@ public class GroupSummaryUpdate {
     /**
      * Builds a profile-aware sidebar update for a structured group metadata event.
      * Includes current name and description so open detail/header views can refresh live.
+     * A missing description is sent as {@code ""}, because {@code null} means "not changed" to the
+     * buffer merge and to the client (record b-51).
      *
      * @return update with {@code removed=false}
      */
@@ -123,7 +125,7 @@ public class GroupSummaryUpdate {
         return GroupSummaryUpdate.builder()
                 .groupId(groupId)
                 .name(groupName)
-                .description(groupDescription)
+                .description(groupDescription == null ? "" : groupDescription)
                 .latestMessage(latestMessagePreview)
                 .latestMessageSender("System")
                 .latestMessageAt(latestMessageAt)

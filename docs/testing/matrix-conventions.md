@@ -5,9 +5,11 @@ Terms are defined in the [test taxonomy](./test-taxonomy.md).
 
 ## Files
 
-- One CSV per feature: `docs/testing/matrix/<feature>.csv`, with `<feature>`
-  named after its `docs/features/*.md` file (e.g.
-  `group-roles-and-permissions.csv`).
+- One CSV per feature: `docs/testing/features/<feature>/matrix.csv`, with
+  `<feature>` named after its `docs/features/*.md` file (e.g.
+  `group-roles-and-permissions`).
+- `plan.md` in the same folder says how the missing tests get written. Row
+  statuses live only in the matrix.
 - Rows are written by dev from the feature doc. There is no imported test-case
   CSV and no generator: edit the matrix by hand.
 - Dev owns the matrix. Deviations from the feature doc go in `notes`.
@@ -63,6 +65,10 @@ by position, e.g. `api|browser E2E` with `JUnit|Playwright`.
   `wiring` is `|be` because the `api` token has no browser.
 - Collapse a column whose tokens are all identical: `PR CI|PR CI` → `PR CI`.
 - One test may cover several rows when their expected results are the same.
+- When one level needs several tests, separate them with a semicolon inside the
+  token: `FooTest#a; FooTest#b`. Separate several tags with a space:
+  `@mutate @multi_instance`.
+- `test_id` stays empty while a row is `planned`.
 
 ## `automation_status`
 
@@ -81,6 +87,9 @@ Rules for `done`:
 - Target: 100% of `P0` rows `done`.
 
 ## Example rows
+
+The [group-roles-and-permissions
+matrix](./features/group-roles-and-permissions/matrix.csv) is the reference. Short examples of other features:
 
 ```csv
 id,title,preconditions,steps,expected_result,feature,priority,test_level,runner,wiring,stub,environment,tags,test_id,automation_status,notes

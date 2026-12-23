@@ -54,3 +54,8 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 44 | [Gatling performance testing plan](./tasks/44_GATLING_PERFORMANCE_TESTING_PLAN.md) | tooling | |
 | 45 | [Database writes after commit](./bugs/45_AFTER_COMMIT_DATABASE_WRITES.md) | bug | |
 | 46 | [Test taxonomy and automation plan](./tasks/46_TEST_TAXONOMY_AND_AUTOMATION_PLAN.md) | tooling | |
+| 47 | [A user named `*` receives everyone's sidebar updates](./bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md) | bug | realtime-delivery |
+| 48 | [Clients can send straight to topics](./bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md) | bug | realtime-delivery |
+| 49 | [Users can fake system messages](./bugs/49_SPOOFED_SYSTEM_MESSAGES.md) | bug | messaging |
+| 50 | [Completing an upload twice creates two messages](./bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md) | bug | media-messages |
+| 51 | [A group rename is lost when a message follows it](./bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md) | bug | sidebar-and-unread |

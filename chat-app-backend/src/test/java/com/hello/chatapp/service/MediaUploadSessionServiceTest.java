@@ -19,8 +19,10 @@ import com.hello.chatapp.entity.MediaUpload;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.MessageMedia;
 import com.hello.chatapp.entity.User;
+import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.repository.MediaUploadRepository;
+import com.hello.chatapp.repository.MessageRepository;
 import com.hello.chatapp.storage.ObjectStorageProvider;
 import com.hello.chatapp.storage.ObjectStorageProviderRegistry;
 import com.hello.chatapp.storage.ObjectStorageProviderType;
@@ -37,6 +39,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,6 +66,9 @@ class MediaUploadSessionServiceTest {
 
     @Mock
     private MediaUploadRepository mediaUploadRepository;
+
+    @Mock
+    private MessageRepository messageRepository;
 
     @Mock
     private GroupAuthorizationService groupAuthorizationService;
@@ -251,7 +257,7 @@ class MediaUploadSessionServiceTest {
         group.setId(100L);
         MediaUpload upload = buildUpload(MessageType.IMAGE, ChatScope.GROUP, group);
 
-        when(mediaUploadRepository.findByUploadSessionIdOrderByIdAsc(UPLOAD_SESSION_ID))
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID))
                 .thenReturn(List.of(upload));
         when(groupAuthorizationService.requireActivePermission(user, 100L, GroupPermission.SEND_MESSAGES))
                 .thenThrow(new ForbiddenException("You do not have permission to send messages in this group"));
@@ -490,7 +496,7 @@ class MediaUploadSessionServiceTest {
         Message savedMessage = buildMessage(MessageType.VIDEO, null);
         MessageResponse response = MessageResponse.builder().id(MESSAGE_ID).build();
 
-        when(mediaUploadRepository.findByUploadSessionIdOrderByIdAsc(UPLOAD_SESSION_ID))
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID))
                 .thenReturn(List.of(upload));
         when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
@@ -517,6 +523,138 @@ class MediaUploadSessionServiceTest {
     }
 
     /**
+     * MED-015 precondition (record 50): completing a photo upload stores the new message's id on
+     * the session, so a later repeat can find it.
+     */
+    @Test
+    void msg015_firstCompletion_storesMessageIdOnUploads() {
+        stubSuccessfulCompletion(MessageType.IMAGE);
+        MediaUpload upload = mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID).getFirst();
+
+        // Precondition: a photo upload was completed.
+        mediaUploadSessionService.completeUploadSession(user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID));
+
+        // Expected: the session is completed and points at the message.
+        assertThat(upload.getStatus()).isEqualTo(UploadSessionStatus.UPLOAD_SESSION_COMPLETED);
+        assertThat(upload.getMessageId()).isEqualTo(MESSAGE_ID);
+    }
+
+    /**
+     * MED-015 step 1 (record 50): completing the session again returns the same message and
+     * saves, publishes and enqueues nothing.
+     */
+    @Test
+    void msg015_completeAgain_returnsSameMessageWithoutCreatingAnother() {
+        // Precondition: a photo upload was completed.
+        MediaUpload upload = buildCompletedUpload();
+        Message existingMessage = buildMessage(MessageType.IMAGE, null);
+        MessageResponse existingResponse = MessageResponse.builder().id(MESSAGE_ID).build();
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(messageRepository.findWithMediaById(MESSAGE_ID)).thenReturn(Optional.of(existingMessage));
+        when(messageResponseMapper.toResponse(existingMessage)).thenReturn(existingResponse);
+
+        // Step 1. Complete it again, as after a lost response.
+        MessageResponse response = mediaUploadSessionService.completeUploadSession(
+                user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID));
+
+        // Expected: there is still one message.
+        assertThat(response).isSameAs(existingResponse);
+        verify(messageService, never()).savePublicMediaMessage(any(), any(), anyList());
+        verify(objectStorageProviderRegistry, never()).getProvider(any());
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+    }
+
+    /**
+     * MED-015 step 1 after the session expired (record 50): a late repeat still gets the message,
+     * because the completed check comes before the expiry check.
+     */
+    @Test
+    void msg015_completeAgainAfterExpiry_returnsSameMessage() {
+        // Precondition: a photo upload was completed, and its session has expired since.
+        MediaUpload upload = buildCompletedUpload();
+        upload.setExpiresAt(Instant.now().minusSeconds(60));
+        Message existingMessage = buildMessage(MessageType.IMAGE, null);
+        MessageResponse existingResponse = MessageResponse.builder().id(MESSAGE_ID).build();
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(messageRepository.findWithMediaById(MESSAGE_ID)).thenReturn(Optional.of(existingMessage));
+        when(messageResponseMapper.toResponse(existingMessage)).thenReturn(existingResponse);
+
+        // Step 1. Complete it again, as after a lost response.
+        MessageResponse response = mediaUploadSessionService.completeUploadSession(
+                user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID));
+
+        // Expected: there is still one message.
+        assertThat(response).isSameAs(existingResponse);
+        verify(messageService, never()).savePublicMediaMessage(any(), any(), anyList());
+    }
+
+    /**
+     * Not a matrix row (record 50, PR review): repeating a completed group upload needs the same
+     * READ_MESSAGES as group history, so a former member gets no fresh media URLs.
+     */
+    @Test
+    void completeUploadSession_completedGroupUploadAfterLeaving_isRefused() {
+        Group group = new Group();
+        group.setId(100L);
+        MediaUpload upload = buildCompletedUpload();
+        upload.setChatScope(ChatScope.GROUP);
+        upload.setGroup(group);
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(groupAuthorizationService.requirePermission(user, 100L, GroupPermission.READ_MESSAGES))
+                .thenThrow(new ForbiddenException("You are not a member of this group"));
+
+        assertThatThrownBy(() -> mediaUploadSessionService.completeUploadSession(
+                        user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID)))
+                .isInstanceOf(ForbiddenException.class);
+
+        verify(messageRepository, never()).findWithMediaById(anyLong());
+    }
+
+    /**
+     * Not a matrix row (record 50, PR review): a current member repeating a completed group upload
+     * still gets the same message.
+     */
+    @Test
+    void completeUploadSession_completedGroupUploadByMember_returnsSameMessage() {
+        Group group = new Group();
+        group.setId(100L);
+        MediaUpload upload = buildCompletedUpload();
+        upload.setChatScope(ChatScope.GROUP);
+        upload.setGroup(group);
+        Message existingMessage = buildMessage(MessageType.IMAGE, group);
+        MessageResponse existingResponse = MessageResponse.builder().id(MESSAGE_ID).build();
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(groupAuthorizationService.requirePermission(user, 100L, GroupPermission.READ_MESSAGES))
+                .thenReturn(group);
+        when(messageRepository.findWithMediaById(MESSAGE_ID)).thenReturn(Optional.of(existingMessage));
+        when(messageResponseMapper.toResponse(existingMessage)).thenReturn(existingResponse);
+
+        MessageResponse response = mediaUploadSessionService.completeUploadSession(
+                user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID));
+
+        assertThat(response).isSameAs(existingResponse);
+        verify(messageService, never()).saveGroupMediaMessage(any(), any(), any(), anyList());
+    }
+
+    /**
+     * Not a matrix row (record 50, decided): a session completed before V19 has no message id, so
+     * a repeat is refused instead of creating a second message.
+     */
+    @Test
+    void completeUploadSession_completedWithoutMessageId_isRefused() {
+        MediaUpload upload = buildCompletedUpload();
+        upload.setMessageId(null);
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+
+        assertThatThrownBy(() -> mediaUploadSessionService.completeUploadSession(
+                        user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("already completed");
+
+        verify(messageService, never()).savePublicMediaMessage(any(), any(), anyList());
+    }
+
+    /**
      * Captures the media rows passed to the public media-message save.
      *
      * @return saved media rows
@@ -533,7 +671,7 @@ class MediaUploadSessionServiceTest {
         Message savedMessage = buildMessage(messageType, null);
         MessageResponse response = MessageResponse.builder().id(MESSAGE_ID).build();
 
-        when(mediaUploadRepository.findByUploadSessionIdOrderByIdAsc(UPLOAD_SESSION_ID))
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID))
                 .thenReturn(List.of(upload));
         when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
@@ -550,7 +688,7 @@ class MediaUploadSessionServiceTest {
         Message savedMessage = buildMessage(messageType, group);
         MessageResponse response = MessageResponse.builder().id(MESSAGE_ID).build();
 
-        when(mediaUploadRepository.findByUploadSessionIdOrderByIdAsc(UPLOAD_SESSION_ID))
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID))
                 .thenReturn(List.of(upload));
         when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
@@ -581,6 +719,16 @@ class MediaUploadSessionServiceTest {
         upload.setObjectKey("media/7/image/object.jpg");
         upload.setStatus(UploadSessionStatus.UPLOAD_INITIATED);
         upload.setExpiresAt(Instant.now().plusSeconds(3600));
+        return upload;
+    }
+
+    /**
+     * Builds a public photo upload that a previous call already completed as {@link #MESSAGE_ID}.
+     */
+    private MediaUpload buildCompletedUpload() {
+        MediaUpload upload = buildUpload(MessageType.IMAGE, ChatScope.PUBLIC, null);
+        upload.setStatus(UploadSessionStatus.UPLOAD_SESSION_COMPLETED);
+        upload.setMessageId(MESSAGE_ID);
         return upload;
     }
 

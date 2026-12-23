@@ -1,7 +1,7 @@
 ---
 name: feature-docs
 description: >-
-  Create or update the feature or optimization record under docs/records/. Use when the
+  Create or update the feature, optimization or bug record under docs/records/. Use when the
   user asks for docs, or when a change alters behavior, API, data flow, config,
   UX or operations of a feature whose doc is already in the conversation.
 ---
@@ -36,6 +36,15 @@ When you add a record, add its row to `docs/records/README.md`. When the change 
 6. Examples (after the fix)
 7. Lesson (look back here)
 8. Future Higher-Scale Path
+
+## Bug fix
+
+1. Current Problem (cause, related code)
+2. Examples (status quo, before the fix), and how the bug was confirmed
+3. Possible Solutions
+4. Implementation details
+5. Examples (after the fix): the same scenario as in 2 where possible, plus the cases the fix must keep working
+6. Related or Known limit (optional)
 
 ## Possible Solutions format
 

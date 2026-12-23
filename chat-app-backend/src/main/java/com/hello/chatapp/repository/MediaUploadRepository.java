@@ -2,7 +2,9 @@ package com.hello.chatapp.repository;
 
 import com.hello.chatapp.constant.UploadSessionStatus;
 import com.hello.chatapp.entity.MediaUpload;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,7 +17,13 @@ import java.util.Optional;
 public interface MediaUploadRepository extends JpaRepository<MediaUpload, Long> {
     Optional<MediaUpload> findByUploadId(String uploadId);
 
-    List<MediaUpload> findByUploadSessionIdOrderByIdAsc(String uploadSessionId);
+    /**
+     * Locks every row of an upload session ({@code SELECT … FOR UPDATE}), ordered by id, so that
+     * concurrent completions of the same session run one after another (record 50).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT mu FROM MediaUpload mu WHERE mu.uploadSessionId = :uploadSessionId ORDER BY mu.id ASC")
+    List<MediaUpload> findByUploadSessionIdForUpdate(@Param("uploadSessionId") String uploadSessionId);
 
     Optional<MediaUpload> findByUploadSessionIdAndUploadId(String uploadSessionId, String uploadId);
 

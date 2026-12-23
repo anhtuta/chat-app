@@ -71,7 +71,7 @@ public class GroupSummaryUpdatePublisher {
                 ignored -> new PendingGroupSummaryUpdate());
 
         synchronized (pendingUpdate) {
-            pendingUpdate.latestUpdate = safeUpdate;
+            pendingUpdate.latestUpdate = merge(pendingUpdate.latestUpdate, safeUpdate);
             scheduleFlushIfAbsent(safeGroupId, pendingUpdate);
         }
 
@@ -80,6 +80,40 @@ public class GroupSummaryUpdatePublisher {
                 safeGroupId,
                 GROUP_SUMMARY_BUFFER_INTERVAL.toMillis(),
                 safeUpdate);
+    }
+
+    /**
+     * Combines a buffered update with a newer one, field by field: the newer value wins, and a missing
+     * value keeps the buffered one. A message update has no name, so it must not erase a buffered rename
+     * (record b-51). Builds a new object because a flush may be sending {@code buffered} right now.
+     * A new field in {@link GroupSummaryUpdate} must be added here.
+     *
+     * @param buffered update waiting for the flush; may be {@code null}
+     * @param newer update that just arrived
+     * @return the combined update
+     */
+    private static GroupSummaryUpdate merge(GroupSummaryUpdate buffered, GroupSummaryUpdate newer) {
+        if (buffered == null) {
+            return newer;
+        }
+        return GroupSummaryUpdate.builder()
+                .groupId(newer.getGroupId())
+                .name(newerOrBuffered(newer.getName(), buffered.getName()))
+                .description(newerOrBuffered(newer.getDescription(), buffered.getDescription()))
+                .latestMessage(newerOrBuffered(newer.getLatestMessage(), buffered.getLatestMessage()))
+                .latestMessageSender(newerOrBuffered(newer.getLatestMessageSender(), buffered.getLatestMessageSender()))
+                .latestMessageAt(newerOrBuffered(newer.getLatestMessageAt(), buffered.getLatestMessageAt()))
+                .unreadCount(newerOrBuffered(newer.getUnreadCount(), buffered.getUnreadCount()))
+                .currentUserRole(newerOrBuffered(newer.getCurrentUserRole(), buffered.getCurrentUserRole()))
+                .currentUserPermissions(newerOrBuffered(
+                        newer.getCurrentUserPermissions(), buffered.getCurrentUserPermissions()))
+                .removed(newer.isRemoved())
+                .build();
+    }
+
+    /** Returns {@code newer}, or {@code buffered} when {@code newer} is missing; both may be {@code null}. */
+    private static <T> T newerOrBuffered(T newer, T buffered) {
+        return newer != null ? newer : buffered;
     }
 
     /** Schedules one flush for this group; further updates before flush only coalesce into {@code latestUpdate}. */
