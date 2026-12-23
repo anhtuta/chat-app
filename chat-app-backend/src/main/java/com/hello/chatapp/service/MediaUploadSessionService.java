@@ -198,6 +198,11 @@ public class MediaUploadSessionService {
         // Already completed, e.g. a retry after a lost response: return the same message and
         // save, publish or enqueue nothing. Checked before expiry so a late retry still succeeds.
         if (firstUpload.getMessageId() != null) {
+            // Same check as group history: a user who left or was kicked gets no fresh media URLs.
+            if (firstUpload.getGroup() != null) {
+                groupAuthorizationService.requirePermission(
+                        user, Objects.requireNonNull(firstUpload.getGroup().getId()), GroupPermission.READ_MESSAGES);
+            }
             return loadCompletedMessage(firstUpload.getMessageId());
         }
         // Completed before message_id existed (V19): the message is unknown, so refuse instead of duplicating it.

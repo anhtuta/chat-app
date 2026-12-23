@@ -589,6 +589,54 @@ class MediaUploadSessionServiceTest {
     }
 
     /**
+     * Not a matrix row (record 50, PR review): repeating a completed group upload needs the same
+     * READ_MESSAGES as group history, so a former member gets no fresh media URLs.
+     */
+    @Test
+    void completeUploadSession_completedGroupUploadAfterLeaving_isRefused() {
+        Group group = new Group();
+        group.setId(100L);
+        MediaUpload upload = buildCompletedUpload();
+        upload.setChatScope(ChatScope.GROUP);
+        upload.setGroup(group);
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(groupAuthorizationService.requirePermission(user, 100L, GroupPermission.READ_MESSAGES))
+                .thenThrow(new ForbiddenException("You are not a member of this group"));
+
+        assertThatThrownBy(() -> mediaUploadSessionService.completeUploadSession(
+                        user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID)))
+                .isInstanceOf(ForbiddenException.class);
+
+        verify(messageRepository, never()).findWithMediaById(anyLong());
+    }
+
+    /**
+     * Not a matrix row (record 50, PR review): a current member repeating a completed group upload
+     * still gets the same message.
+     */
+    @Test
+    void completeUploadSession_completedGroupUploadByMember_returnsSameMessage() {
+        Group group = new Group();
+        group.setId(100L);
+        MediaUpload upload = buildCompletedUpload();
+        upload.setChatScope(ChatScope.GROUP);
+        upload.setGroup(group);
+        Message existingMessage = buildMessage(MessageType.IMAGE, group);
+        MessageResponse existingResponse = MessageResponse.builder().id(MESSAGE_ID).build();
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(groupAuthorizationService.requirePermission(user, 100L, GroupPermission.READ_MESSAGES))
+                .thenReturn(group);
+        when(messageRepository.findWithMediaById(MESSAGE_ID)).thenReturn(Optional.of(existingMessage));
+        when(messageResponseMapper.toResponse(existingMessage)).thenReturn(existingResponse);
+
+        MessageResponse response = mediaUploadSessionService.completeUploadSession(
+                user, UPLOAD_SESSION_ID, completionRequest(ATTACHMENT_ID));
+
+        assertThat(response).isSameAs(existingResponse);
+        verify(messageService, never()).saveGroupMediaMessage(any(), any(), any(), anyList());
+    }
+
+    /**
      * Not a matrix row (record 50, decided): a session completed before V19 has no message id, so
      * a repeat is refused instead of creating a second message.
      */
