@@ -1,6 +1,7 @@
 package com.hello.chatapp.storage;
 
 import com.hello.chatapp.config.MediaStorageProperties;
+import com.hello.chatapp.support.DockerAvailability;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;

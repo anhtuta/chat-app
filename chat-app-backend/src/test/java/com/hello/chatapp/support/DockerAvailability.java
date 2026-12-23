@@ -1,9 +1,9 @@
-package com.hello.chatapp.storage;
+package com.hello.chatapp.support;
 
 /**
- * Detects whether the local Docker daemon can run disposable storage containers.
+ * Detects whether the local Docker daemon can run disposable test containers.
  */
-final class DockerAvailability {
+public final class DockerAvailability {
 
     private DockerAvailability() {
     }
@@ -13,7 +13,7 @@ final class DockerAvailability {
      *
      * @return {@code true} when the Docker CLI can reach a daemon
      */
-    static boolean isAvailable() {
+    public static boolean isAvailable() {
         try {
             Process process = new ProcessBuilder("docker", "info")
                     .redirectErrorStream(true)

@@ -41,9 +41,14 @@ written anyway.
   creates a new group through the REST API and sets the roles, because in the
   seeded groups everyone except the leader is a member. Each test creates its own
   group, so tests can run in parallel. New.
-- **Postgres for JUnit** (phase 5): the H2 tests cannot prove row-lock behavior,
-  and no JUnit test uses Postgres yet. Start a disposable container the way the
-  RustFS suites do, with `@Tag("docker")`, so it runs weekly. New.
+- **Postgres for JUnit** (phase 5): the H2 tests cannot prove row-lock behavior.
+  `PostgresContainerSupport` starts one disposable Postgres per test JVM with
+  Docker commands and gives each test class its own database, migrated by
+  Flyway and validated against the entities (`PostgresSchemaIntegrationTest`).
+  A test class registers it in `@DynamicPropertySource` and carries
+  `@Tag("docker")` and `@EnabledIf("…DockerAvailability#isAvailable")`, so it
+  runs weekly. Race tests commit from several threads, so they create their own
+  rows instead of relying on rollback. Exists.
 
 ## Phases
 
