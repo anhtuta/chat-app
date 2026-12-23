@@ -1,5 +1,7 @@
 package com.hello.chatapp.support;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 
 import java.io.ByteArrayOutputStream;
@@ -18,6 +20,10 @@ import java.util.Set;
  *
  * <p>Use it in a {@code @Tag("docker")} test class that is skipped without Docker:
  * {@code @EnabledIf("com.hello.chatapp.support.DockerAvailability#isAvailable")}.
+ *
+ * <p>Run with {@code -Dpostgres.keep=true} to keep the container and its databases after the run, to look at the
+ * data the tests left. The log says how to connect. The next run, or {@code docker rm -f chat-app-postgres-test},
+ * removes it.
  */
 public final class PostgresContainerSupport {
 
@@ -27,6 +33,8 @@ public final class PostgresContainerSupport {
     private static final String USER = "postgres";
     private static final String PASSWORD = "postgres-test";
     private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(60);
+    private static final boolean KEEP = Boolean.getBoolean("postgres.keep");
+    private static final Logger logger = LoggerFactory.getLogger(PostgresContainerSupport.class);
 
     private static final Set<String> createdDatabases = new HashSet<>();
     private static int port;
@@ -49,6 +57,9 @@ public final class PostgresContainerSupport {
         if (createdDatabases.add(database)) {
             runCommand(List.of("docker", "exec", CONTAINER_NAME,
                     "psql", "-U", USER, "-c", "CREATE DATABASE " + database));
+            if (KEEP) {
+                logger.info("Kept after the run: docker exec -it {} psql -U {} -d {}", CONTAINER_NAME, USER, database);
+            }
         }
         String url = "jdbc:postgresql://127.0.0.1:" + port + "/" + database;
         registry.add("spring.datasource.url", () -> url);
@@ -59,7 +70,8 @@ public final class PostgresContainerSupport {
     }
 
     /**
-     * Starts the container, removing a leftover one from a killed run first, and removes it when the JVM exits.
+     * Starts the container, removing a leftover one first, and removes it when the JVM exits unless
+     * {@code postgres.keep} is set.
      */
     private static void start() {
         removeContainer();
@@ -70,9 +82,15 @@ public final class PostgresContainerSupport {
                 "-e", "POSTGRES_USER=" + USER,
                 "-e", "POSTGRES_PASSWORD=" + PASSWORD,
                 IMAGE));
-        Runtime.getRuntime().addShutdownHook(new Thread(PostgresContainerSupport::removeContainer));
+        if (!KEEP) {
+            Runtime.getRuntime().addShutdownHook(new Thread(PostgresContainerSupport::removeContainer));
+        }
         String mapped = runCommand(List.of("docker", "port", CONTAINER_NAME, "5432/tcp")).trim();
         port = Integer.parseInt(mapped.substring(mapped.lastIndexOf(':') + 1));
+        if (KEEP) {
+            logger.info("Keeping Postgres test container {} after the run: 127.0.0.1:{}, user {}, password {}",
+                    CONTAINER_NAME, port, USER, PASSWORD);
+        }
         awaitReady();
     }
 
