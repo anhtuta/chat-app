@@ -145,7 +145,7 @@ App (ThemeProvider from tokens) ─ routes
 ```
 
 Core models (frontend):
-- `ThemePreset { id, label, mode: "light" | "dark", tokens: Record<TokenName, string> }`. These are the colors from the canvas's palette table: `bg, side, panel, bubble, line, line2, ink, ink2, muted, acc, accInk, soft, softInk, hover, field, link, danger, dangerInk, warnBg, warnInk, ok, warnDot, disabled`. They map onto today's `--color-*` names. Add new names only where no existing one fits.
+- `ThemePreset { id, label, mode: "light" | "dark", tokens: Record<TokenName, string> }`. The token names are the canvas's (`bg`, `side`, `panel`, …, listed in Phase 1), and each maps onto one `--color-*` variable.
 - `MessageGroup { senderKey, isOwn, isSystem, dayKey, messages: ChatMessage[] }`, produced by `groupMessages(messages, currentUsername)`.
 - `JoinLinkPreview { groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`.
 
@@ -157,10 +157,51 @@ API draft:
 
 Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go in any order after Phase 1. Each phase saves before and after screenshots of the screens it changes in `docs/records/photo/`, as `55_<phase>_<screen>_before.png` and `55_<phase>_<screen>_after.png`.
 
-- **Phase 1 – Theme tokens and MUI theme:**
-  - Set the preset colors from the canvas in `tokens.ts` and add `mode`.
-  - In `App.tsx`, build the MUI theme from the tokens and self-host Inter.
-  - Unit test: every preset's text/background pairs meet 4.5:1.
+- **Phase 1 – Theme tokens and MUI theme:** themes are data that one function reads. There are no theme-specific components (`ThemedButton`, `DarkSidebar`, …). The pattern:
+  1. **One token contract.** `TokenName` names a role, not a color. `tokens: Record<TokenName, string>` makes a preset that misses a token fail to compile.
+  2. **Presets written out in full, from the canvas.** Each preset in `tokens.ts` is a flat map of the canvas's hand-tuned values. `mix()`, `alpha()` and the luminance check go away. Derived colors are why Forest fails contrast today, and a formula can't pick the canvas's choices, such as dark text on the cyan and green accents but white text on purple. Tokens that are the same across a mode go in one shared object per mode (`lightStatus`, `darkStatus`: `danger`, `dangerInk`, `warn*`, `ok`, `warnDot`), spread into each preset.
+  3. **One adapter.** `buildTheme(preset)` returns both the `--color-*` CSS variables and the MUI theme. The MUI theme sets `palette.mode`, `primary` (`acc` / `accInk`), `background` (`bg` / `panel`), `text` (`ink` / `ink2`), `error` (`danger`), `divider` (`line`), `shape.borderRadius: 10`, Inter, `MuiButton` `textTransform: none`, plus `styleOverrides` for `MuiOutlinedInput`, `MuiDialog`, `MuiMenu` and `MuiDrawer`. With those overrides MUI parts follow the theme by themselves, so `groupDetailsFieldSx.ts` and the `!important` color rules on MUI classes can be deleted. `App.tsx` calls it once per theme change, as `resolveThemeTokens` is called today.
+  4. **Components never use hex values.** Colors come only from `var(--color-…)` or the MUI palette.
+  - The theme ids stay as they are (`forest`, `ocean`, `arcticBlue`, `darkSlate`, `darkForest`, `darkPurple`). The canvas calls Arctic Blue `arctic`, but the stored key keeps `arcticBlue`. Remove the ids that have no preset (`mossNight`, `darkNeon`, `darkOcean`) from `types/theme.ts`.
+  - Update the `:root` block in `index.css`, which paints Forest before React loads, to the new Forest values and names.
+  - Self-host Inter (`@fontsource/inter`).
+  - Unit test: every preset's text/background pairs meet 4.5:1, at least `ink`/`bg`, `ink`/`panel`, `ink`/`bubble`, `ink2`/`panel`, `muted`/`panel`, `accInk`/`acc`, `softInk`/`soft`, `warnInk`/`warnBg`, `dangerInk`/`danger`, `link`/`panel`.
+  - Token mapping. Today's 40 variables become 28, one per canvas token: 15 names are kept, `--color-error` gets a value (`Sidebar.css` already reads it, with a fallback), and 12 are new. A name not in the table is removed, and its few uses move to the token in the last column.
+
+    | Canvas token | Used for | CSS variable | Today's names folded in |
+    |---|---|---|---|
+    | `bg` | app and message-list background | `--color-surface` | `surface-muted` |
+    | `side` | sidebar background | `--color-surface-sidebar` (new) | |
+    | `panel` | header, dialogs, side panel, cards, composer | `--color-surface-raised` | |
+    | `bubble` | received message | `--color-message-received` | |
+    | `line` | borders, dividers | `--color-border` | `border-soft` |
+    | `line2` | strong border: input hover, dashed "Message deleted" | `--color-border-strong` | |
+    | `ink` | body text, headings | `--color-text-primary` | `text-heading` |
+    | `ink2` | secondary text | `--color-text-secondary` | |
+    | `muted` | hints, times, placeholders | `--color-text-muted` | `text-tertiary` |
+    | `acc` | own messages, primary buttons, unread badge | `--color-primary` | `primary-dark`, `--gradient-brand` (the design has flat fills) |
+    | `accInk` | text and icons on `acc` | `--color-on-primary` (new) | |
+    | `soft` | selected row, role pill, chips | `--color-selection-bg` | `primary-soft`, `status-success-bg`, `status-success-soft` |
+    | `softInk` | text on `soft` | `--color-on-selection` (new) | |
+    | `hover` | row and icon-button hover | `--color-surface-hover` | `surface-subtle` |
+    | `field` | input background | `--color-surface-soft` | |
+    | `link` | links | `--color-link` | |
+    | `danger` | errors, field hints, destructive actions | `--color-error` | `status-error-text`, `auth-error-text`, `status-live-error` when it marks an error |
+    | `dangerInk` | text on a `danger` fill | `--color-on-error` (new) | |
+    | `warnBg` | reconnect banner, full-group warning | `--color-warning-bg` (new) | `status-error-bg`, `status-error-soft`, `auth-error-bg` |
+    | `warnInk` | text on `warnBg` | `--color-warning-text` (new) | |
+    | `warnLine` | border of `warnBg` boxes | `--color-warning-border` (new) | |
+    | `ok` | "Connected" dot, success text | `--color-status-success-text` | `status-live-text` |
+    | `warnDot` | "Reconnecting" dot | `--color-status-warning` (new) | `status-live-error` when it marks the connection |
+    | `disabled` | disabled send and submit | `--color-disabled` (new) | |
+    | `avInk` | initials on the current user's avatar | `--color-avatar-ink` (new) | |
+    | `ring` | focus ring | `--color-focus-ring` (new) | |
+    | `shadow` | dialog, menu and panel shadow | `--color-shadow` (new) | `shadow-soft`, `shadow-medium`, `shadow-strong`, `shadow-brand` |
+    | `overlay` | modal backdrop | `--color-overlay` | `overlay-soft` |
+    | (none) | header Logout button, which moves to the account menu (Phase 3) | | `button-ghost`, `button-ghost-hover`, `button-ghost-border` |
+
+  - `text-muted` is used for body text today (received messages, form labels in `ChatArea.css` and `CreateGroupModal.css`). Point those rules at `--color-text-primary` in this phase, or they turn grey.
+  - TODO: on the dark Chat screens the canvas keeps the light pastel avatar tints (e.g. `#E8D7F1`). Decide whether to accept that or add a small tint/ink pair set per mode (about 6 pairs) for `Avatar`.
 - **Phase 2 – Auth pages:**
   - Add `AuthLayout` and update Login and Register: show password, inline hints, disabled submit.
   - The buttons say "Sign in" (decision 1). Update `login.spec.ts`, `auth.setup.ts` and the other specs that click the `Login` button.
