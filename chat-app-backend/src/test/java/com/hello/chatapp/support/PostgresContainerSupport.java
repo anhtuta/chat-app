@@ -24,6 +24,11 @@ import java.util.Set;
  * <p>Run with {@code -Dpostgres.keep=true} to keep the container and its databases after the run, to look at the
  * data the tests left. The log says how to connect. The next run, or {@code docker rm -f chat-app-postgres-test},
  * removes it.
+ *
+ * <p>The container has a fixed name, so only one test run at a time may use a Docker daemon: a second JVM's start
+ * removes the first one's container. Surefire and Failsafe in one build run one after the other; don't run test
+ * builds from two worktrees at once. The fixed name is what lets a run remove the container a kept or crashed run
+ * left behind.
  */
 public final class PostgresContainerSupport {
 
