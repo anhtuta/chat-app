@@ -100,6 +100,8 @@ class GroupMembershipLockingIntegrationTest {
 
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final CountDownLatch releaseFirst = new CountDownLatch(1);
+    /** Counted down once the first transaction is inside {@link #awaitRelease()}, past the step under test. */
+    private final CountDownLatch firstParked = new CountDownLatch(1);
 
     private User leader;
     private User coLeader;
@@ -222,6 +224,7 @@ class GroupMembershipLockingIntegrationTest {
 
     /** Holds the first transaction open until the test releases it. */
     private void awaitRelease() {
+        firstParked.countDown();
         try {
             if (!releaseFirst.await(LOCK_WAIT_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
                 throw new IllegalStateException("The test did not release the first transaction");
@@ -251,19 +254,17 @@ class GroupMembershipLockingIntegrationTest {
         throw new AssertionError("No transaction started waiting for a lock");
     }
 
-    /** Waits until the first transaction is parked on its latch, still holding its locks. */
+    /**
+     * Waits until the first transaction is parked in {@link #awaitRelease()}, still holding its locks. An
+     * {@code idle in transaction} session would not prove that: a transaction is idle between any two statements.
+     */
     private void awaitFirstTransactionParked(Future<?> first) throws InterruptedException {
         Instant deadline = Instant.now().plus(LOCK_WAIT_TIMEOUT);
         while (Instant.now().isBefore(deadline)) {
             assertThat(first.isDone()).as("the first transaction ended before it was released").isFalse();
-            Integer idle = jdbcTemplate.queryForObject("""
-                    SELECT count(*) FROM pg_stat_activity
-                    WHERE datname = current_database() AND state = 'idle in transaction'
-                    """, Integer.class);
-            if (idle != null && idle > 0) {
+            if (firstParked.await(20, TimeUnit.MILLISECONDS)) {
                 return;
             }
-            Thread.sleep(20);
         }
         throw new AssertionError("The first transaction did not reach its wait");
     }
