@@ -160,9 +160,13 @@ public class CustomRabbitMQBrokerHandler {
             if (username != null) {
                 sessionUsernames.put(sessionId, username);
             }
-            sessionSubscriptions
-                    .computeIfAbsent(sessionId, key -> new ConcurrentHashMap<>())
-                    .put(subscriptionId, destination);
+            // Inside compute, so a concurrent removeTrackedDestination cannot drop the map this put goes into.
+            sessionSubscriptions.compute(sessionId, (key, subscriptions) -> {
+                ConcurrentHashMap<String, String> tracked =
+                        subscriptions == null ? new ConcurrentHashMap<>() : subscriptions;
+                tracked.put(subscriptionId, destination);
+                return tracked;
+            });
         }
         logger.debug("sessionSubscriptions: {}", sessionSubscriptions);
 
@@ -265,16 +269,14 @@ public class CustomRabbitMQBrokerHandler {
             return null;
         }
 
-        Map<String, String> subscriptions = sessionSubscriptions.get(sessionId);
-        if (subscriptions == null) {
-            return null;
-        }
-
-        String destination = subscriptions.remove(subscriptionId);
-        if (subscriptions.isEmpty()) {
-            sessionSubscriptions.remove(sessionId);
-        }
-        return destination;
+        // The remove and the empty check run in one computeIfPresent, serialized with handleSubscribe's compute
+        // on the same session, so a subscription added in between is never dropped with the map.
+        String[] destination = new String[1];
+        sessionSubscriptions.computeIfPresent(sessionId, (key, subscriptions) -> {
+            destination[0] = subscriptions.remove(subscriptionId);
+            return subscriptions.isEmpty() ? null : subscriptions;
+        });
+        return destination[0];
     }
 
     private void cleanupInstanceQueue() {
