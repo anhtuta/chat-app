@@ -5,6 +5,8 @@ import { RawStompClient } from "../helpers/stomp";
 
 const INSTANCE_1 = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const INSTANCE_2 = process.env.E2E_SECOND_BASE_URL ?? INSTANCE_1;
+/** How long a removed client is watched for a late delivery, after the observer already has the message. */
+const NO_DELIVERY_WINDOW_MS = 1_000;
 
 /**
  * The server ends a user's group subscription when their kick, ban or leave commits (plan.md,
@@ -67,6 +69,19 @@ test.describe("Group subscriptions end on the server", { tag: ["@mutate", "@mult
     }
   }
 
+  /**
+   * Watches the removed clients for a bounded time and expects none to get the message. Each
+   * connection must still be open afterwards (a closed socket stays closed), so a disconnect
+   * does not pass for a revoked subscription.
+   */
+  async function expectNotDelivered(text: string, removed: Record<string, RawStompClient>) {
+    await new Promise((resolve) => setTimeout(resolve, NO_DELIVERY_WINDOW_MS));
+    for (const [who, client] of Object.entries(removed)) {
+      expect(client.isClosed(), `the ${who} user's connection closed`).toBe(false);
+      expect(client.hasReceived(topic, text), `the ${who} user received the message`).toBe(false);
+    }
+  }
+
   test.describe("GRP-039 Kicked and banned users stop receiving group messages on an open connection", () => {
     // Preconditions: users A (member) and B (elder) are members and subscribed to the group; A is on
     // instance 1 and B on instance 2; their clients never unsubscribe. The leader sends from
@@ -93,8 +108,7 @@ test.describe("Group subscriptions end on the server", { tag: ["@mutate", "@mult
       await sendAndAwait(sender, after, [sender, observer]);
 
       // Expected: neither A nor B receives the message
-      expect(kicked.hasReceived(topic, after), "kicked user received the message").toBe(false);
-      expect(banned.hasReceived(topic, after), "banned user received the message").toBe(false);
+      await expectNotDelivered(after, { kicked, banned });
     });
   });
 
@@ -110,6 +124,6 @@ test.describe("Group subscriptions end on the server", { tag: ["@mutate", "@mult
     const after = `after-${Date.now()}`;
     await sendAndAwait(sender, after, [sender, observer]);
 
-    expect(leaver.hasReceived(topic, after), "user who left received the message").toBe(false);
+    await expectNotDelivered(after, { leaving: leaver });
   });
 });
