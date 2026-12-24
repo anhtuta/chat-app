@@ -1,0 +1,197 @@
+# Frontend UI Redesign
+
+> Status: draft
+
+## Intro
+
+This record plans how to bring the React frontend in line with the redesign on the [design canvas](https://claude.ai/artifact/Qzm9qDutCiezU11QRy2tSY) (page "Redesign"; page "Current UI" is a copy of today's screens for comparison). It covers all six screens: Login, Register, Join group, Chat, Create group and Group details, plus the light and dark themes.
+
+The work is mostly frontend. Two parts need backend support: an invite preview for the Join page and a member count for the chat header.
+
+Out of scope: mobile layouts (the design is desktop only), new chat features (reactions, threads, typing indicators), and changes to realtime delivery.
+
+## Functional Requirements
+
+- **Auth pages:** two-column layout (brand panel and form), a show/hide password toggle, and validation hints under each field as the user types (Register: length ≥ 3, passwords match). The submit button stays disabled until the form is valid.
+- **Join page:** shows an invite preview for the token: group name, description, member count and limit, who created the link, and when it expires. "Join <group>" when signed in, "Sign in to join" when signed out. Shows a warning when the group is full and a message for revoked or expired links. Pasting a raw token stays available as a fallback.
+- **Sidebar:**
+  - Header icon buttons: Create group and Join with link.
+  - Client-side search over group names.
+  - Group rows with an initials avatar, the latest message time and an accent unread badge. The preview reads "You: …" for your own messages.
+  - Account row with a ⋯ menu holding the theme picker (all six presets, as swatches) and Log out.
+- **Chat header:** group avatar, name, member count, and a connection dot with "Connected" or "Reconnecting". A banner appears under the header while the connection is down. The Group details button is hidden in Public Chat.
+- **Message list:**
+  - Consecutive messages from the same sender are grouped: avatar, name and time only on the first.
+  - Day dividers.
+  - Own messages on the right in the accent color.
+  - "Edited" label under edited messages.
+  - Deleted messages shown as a dashed "Message deleted" placeholder.
+  - Edit and Delete buttons appear on hover and on keyboard focus, wherever the user has the permission today ([53](../bugs/53_MODERATORS_SEE_NO_MESSAGE_ACTIONS.md)). Editing happens inline.
+- **Composer:** attach icon, auto-growing textarea, send icon button, and the hint "Enter to send · Shift + Enter for a new line". Media drafts and upload status work as today.
+- **Create group:** name, optional description, member limit with a "No limit" checkbox, people search, and chips for selected people.
+- **Group details:** a right-side panel instead of a modal, with tabs:
+  - Overview: profile fields, a plain-language "Your role" summary, and Leave group.
+  - Members: search, Add people, role pill, and a per-row menu with Set role, Kick out and Ban. Transfer leadership stays for the Leader.
+  - Invite links: expiry picker, Create, Copy (shows "Copied"), Revoke.
+  - Banned: Unban.
+- **Themes:** the six presets keep their ids and stored key (`chat-app-theme`). The three dark presets get the hand-tuned colors from the canvas's "Redesign — dark themes" row. Every screen takes its colors from the tokens, so screens without a dark design still follow the dark presets (decision 2).
+
+## Non-Functional Requirements
+
+- **Accessibility:**
+  - Text meets 4.5:1 contrast on every theme. Today's Forest theme fails this, with `#609966` text on `#EDF1D6`.
+  - Every action can be reached by keyboard, including the hover actions (`:focus-within`).
+  - Icon-only controls have a `title` and `aria-label` (`.claude/rules/react.md`).
+  - Dialogs and the side panel have an accessible name.
+- **No behavior regressions:** permissions, realtime updates, unread counts and media flows behave exactly as today. This is a presentation change.
+- **Performance:** message grouping is a pure O(n) pass, memoized per message list. Each sidebar row re-renders only when its own data changes.
+- **Bundle:** Inter is self-hosted (`@fontsource/inter`, weights 400/500/600/700), with no runtime call to Google Fonts. The app is served from Spring's `static/`.
+- **Conventions:** keep MUI, the per-component CSS files and the `*-wrapper` root class from `.claude/rules/react.md`.
+
+## Use cases
+
+1. A user signs in, mistypes, and sees the hint under the field instead of an alert at the top.
+2. A new user registers and watches the password hints turn green as they type.
+3. A signed-out user opens `/join/<token>`, sees which group it is and who invited them, signs in, and lands back on the Join page ready to join.
+4. A user opens a full group's link and sees the member-limit warning without trying to join first.
+5. A user filters the sidebar by typing part of a group's name.
+6. A user switches to Dark Purple from the account menu. The whole app changes theme, and the choice is still there after a reload.
+7. A user reads a burst of messages from one sender, shown as one group under a single avatar.
+8. A user tabs to their own message, presses Edit, changes the text inline and saves.
+9. The connection drops. The header dot turns amber and the banner explains that messages will arrive when the connection is back.
+10. A Co-leader opens Group details, switches to Members, and changes an Elder's role from the row menu.
+11. A Co-leader creates a 7-day invite link and copies it.
+
+## Possible Solutions
+
+### How to apply the redesigned themes?
+
+**A. Keep the CSS-variable presets and feed them into the MUI theme.** `tokens.ts` stops deriving most colors with `mix()` and holds a full token set per preset, using the values from the canvas. `App.tsx` builds the MUI theme from the same tokens: `palette.mode` (`dark` for dark presets), `primary`, `background`, `text`, `error`, `shape.borderRadius: 10`, Inter typography, and `MuiButton` `textTransform: none`.
+- Pros: small change, keeps the existing `--color-*` names that the component CSS already uses, and MUI parts (menus, dialogs, inputs) follow the theme.
+- Cons: two places describe colors (CSS variables and the MUI palette), though both are built from one object.
+- Recommended: Yes.
+
+**B. MUI `CssVarsProvider` with `colorSchemes`.**
+- Pros: one source, and MUI writes the CSS variables itself.
+- Cons: every component CSS file would have to move to `--mui-*` names. MUI only has light and dark schemes, so six presets become extra work.
+- Recommended: No. Worth it only if the presets shrink to light and dark.
+
+**C. Drop MUI for hand-written components.**
+- Pros: full control over the look.
+- Cons: a rewrite, and the accessibility MUI gives for free (focus traps, menus, tabs) would be lost.
+- Recommended: No.
+
+### How to show the invite preview on the Join page?
+
+**A. New endpoint `GET /api/groups/join-links/{token}/preview`.** It looks up the link by token hash, the same way join does, and returns `{ groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`, where `status` is `ACTIVE`, `EXPIRED`, `REVOKED` or `FULL`. It requires no login, so signed-out users can see it.
+- Chosen: the preview works without login (decision 3).
+- Pros: matches the design, and users learn that a group is full or a link is dead before they try to join.
+- Cons: anyone holding the token can read the group's name and description. The token is already a secret that lets you join, so this exposes less than joining does. Needs rate limiting like the auth endpoints.
+- Recommended: Yes.
+
+**B. No preview. Show the result only after `POST …/join`.**
+- Pros: no backend work.
+- Cons: the page stays as plain as it is today, and the main redesign idea for this screen is lost.
+- Recommended: No. Use it only if exposing the group name before joining is unacceptable.
+
+### How to get the member count for the chat header?
+
+**A. Read it when the chat opens.** Use `totalElements` from the existing members page (`GET /api/groups/{id}/members?size=1`), cache it per group, and refresh it on membership system messages (`USER_JOINED`, `USER_LEFT`, `USER_KICKED`, `USER_BANNED`).
+- Pros: no backend change.
+- Cons: one extra request each time a chat opens.
+- Recommended: Yes.
+
+**B. Add `memberCount` to `GroupResponse` and `GroupSummaryUpdate`.**
+- Pros: the count is available up front, and the sidebar could show it too.
+- Cons: needs one grouped count query when listing groups (or an N+1 risk), and every membership change must publish a sidebar update.
+- Recommended: No, unless the sidebar later needs the count.
+
+### How to build the Group details side panel?
+
+**A. MUI `Drawer` (`anchor="right"`, width 480) with `Tabs`.** Set the paper's `role="dialog"` and `aria-labelledby` to the group-name heading. The existing section components (`GroupProfileSection`, `GroupMemberList`, …) move into tab panels.
+- Pros: reuses the current data loading and permission logic ([54](../bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md)). Only the layout changes.
+- Cons: e2e looks up `dialog { name: "Group Details" }`, so the tests need the new name.
+- Recommended: Yes.
+
+**B. Keep the `Dialog` and add tabs inside it.**
+- Pros: smaller change.
+- Cons: still covers the chat, so you can't see the effect of a moderation action while you make it.
+- Recommended: No.
+
+## High level Architecture/Design
+
+The component tree after the change (new items marked `+`):
+
+```
+App (ThemeProvider from tokens) ─ routes
+├─ LoginPage / RegisterPage ── + AuthLayout (brand panel + form column)
+├─ JoinGroupPage ── + InvitePreviewCard ── api.getJoinLinkPreview(token)
+└─ ChatPage
+   ├─ Sidebar
+   │   ├─ + SidebarSearch
+   │   ├─ SidebarGroupItem (+ avatar, time, badge)
+   │   └─ SidebarUserDetails ── + AccountMenu (+ ThemeSwatches, Log out)
+   ├─ ChatArea
+   │   ├─ ChatAreaHeader (+ avatar, member count, connection dot, + ReconnectBanner)
+   │   ├─ ChatMessageList ── + groupMessages() util ── + DayDivider
+   │   │   └─ ChatMessageItem (+ grouped header, + inline actions)
+   │   └─ ChatMessageComposer (restyled)
+   ├─ CreateGroupModal (+ description, chips, search, No limit)
+   └─ GroupDetailsDialog → GroupDetailsPanel (Drawer + Tabs)
+       ├─ Overview: GroupProfileSection, + RoleSummary, LeaveGroupSection
+       ├─ Members: GroupMemberList / GroupMemberListItem (+ row menu)
+       ├─ Invite links: GroupJoinLinksSection
+       └─ Banned: GroupBannedMemberList
+```
+
+Core models (frontend):
+- `ThemePreset { id, label, mode: "light" | "dark", tokens: Record<TokenName, string> }`. These are the colors from the canvas's palette table: `bg, side, panel, bubble, line, line2, ink, ink2, muted, acc, accInk, soft, softInk, hover, field, link, danger, dangerInk, warnBg, warnInk, ok, warnDot, disabled`. They map onto today's `--color-*` names. Add new names only where no existing one fits.
+- `MessageGroup { senderKey, isOwn, isSystem, dayKey, messages: ChatMessage[] }`, produced by `groupMessages(messages, currentUsername)`.
+- `JoinLinkPreview { groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`.
+
+API draft:
+- `GET /api/groups/join-links/{token}/preview`, no login required, returning `200 JoinLinkPreview`. An unknown token returns `404`. Rate-limited per IP.
+- No other new endpoints. `createGroup(name, participants, maxMembers, description)` already sends a description ([api.ts](../../../chat-app-frontend/src/services/api.ts)), and the backend accepts it (`CreateGroupRequest.description`).
+
+## Implementation details
+
+Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go in any order after Phase 1. Each phase saves before and after screenshots of the screens it changes in `docs/records/photo/`, as `55_<phase>_<screen>_before.png` and `55_<phase>_<screen>_after.png`.
+
+- **Phase 1 – Theme tokens and MUI theme:**
+  - Set the preset colors from the canvas in `tokens.ts` and add `mode`.
+  - In `App.tsx`, build the MUI theme from the tokens and self-host Inter.
+  - Unit test: every preset's text/background pairs meet 4.5:1.
+- **Phase 2 – Auth pages:**
+  - Add `AuthLayout` and update Login and Register: show password, inline hints, disabled submit.
+  - The buttons say "Sign in" (decision 1). Update `login.spec.ts`, `auth.setup.ts` and the other specs that click the `Login` button.
+- **Phase 3 – Sidebar:**
+  - Search, avatars, latest message time from `latestMessageAt`, badge styling.
+  - Account menu with theme swatches and Log out; the theme `<Select>` goes away.
+  - The heading drops the emoji, so update the `/💬 Chats/` selector.
+- **Phase 4 – Chat header, message list and composer:**
+  - Add `groupMessages()` with unit tests: grouping by sender, system messages breaking a group, day changes.
+  - Day dividers, inline actions instead of the ⋮ menu (keep the accessible names "Edit message" and "Delete message"), "Edited" label, reconnect banner.
+  - Member count from Possible Solutions A.
+  - Update `chat.spec.ts` (it uses `menuitem` and "🟢 Connected").
+- **Phase 5 – Create group:** description field, people chips and search, "No limit" checkbox. No API change.
+- **Phase 6 – Group details panel:**
+  - Drawer with Tabs. `RoleSummary` maps `currentUserPermissions` to sentences.
+  - Row menu for member actions. Keep the confirm dialogs and their names, or update `group-roles.spec.ts` in the same change.
+- **Phase 7 – Join invite preview:**
+  - Backend: the preview endpoint, an integration test (statuses: active, expired, revoked, full) and the rate limit.
+  - Frontend: `InvitePreviewCard`, with the token field moved into a "Have a token instead?" disclosure.
+- **Phase 8 – Docs and screenshots:**
+  - Update `docs/features/` for each changed screen: group-chat, sidebar-and-unread, group-roles-and-permissions, authentication.
+  - Update the traceability rows in `docs/testing/features/` for any e2e that changed.
+
+Decisions (2026-12-24):
+1. The auth buttons say "Sign in", as in the design. The e2e selectors change to match.
+2. The other five screens get no separate dark designs. Their dark look comes from the theme tokens during implementation, with the canvas's dark Chat screens as the reference.
+3. The join-link preview works without login (Possible Solutions A).
+
+## Future Higher-Scale Path
+
+- Responsive layout: the sidebar becomes a drawer below 900 px, and Group details opens full screen on phones.
+- A user-level "follow the system light/dark setting" option on top of the presets.
+- Virtualize the message list (e.g. `react-virtuoso`) once groups regularly hold thousands of loaded messages. Grouping then runs on the visible window plus one group either side.
+- Move `memberCount` into `GroupResponse` (Possible Solutions B) if the sidebar starts showing it.
