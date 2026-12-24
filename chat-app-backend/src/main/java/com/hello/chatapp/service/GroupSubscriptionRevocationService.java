@@ -56,17 +56,23 @@ public class GroupSubscriptionRevocationService {
      * Ends the user's subscriptions to the group on this instance only. Used for revocations from other instances.
      */
     public void revokeLocal(Long groupId, String username) {
-        List<LocalSubscription> removed = brokerHandler.removeUserSubscriptions(username, "/topic/group." + groupId);
-        removed.forEach(this::unregisterFromBroker);
-        logger.debug("[revokeLocal] Ended {} subscription(s) of user={} to groupId={}", removed.size(), username, groupId);
+        List<LocalSubscription> found = brokerHandler.findUserSubscriptions(username, "/topic/group." + groupId);
+        // Out of the in-memory broker first: the RabbitMQ cleanup that follows can fail, and must not leave the
+        // subscription delivering. handleUnsubscribe removes each one at most once, so a concurrent UNSUBSCRIBE
+        // cannot count it twice.
+        found.forEach(this::unregisterFromBroker);
+        found.forEach(subscription -> brokerHandler.handleUnsubscribe(subscription.sessionId(),
+                subscription.subscriptionId()));
+        logger.debug("[revokeLocal] Ended {} subscription(s) of user={} to groupId={}", found.size(), username, groupId);
     }
 
     /**
      * Ends one local subscription, for a subscribe whose user lost access after it passed its check.
      */
     public void revokeSubscription(String sessionId, String subscriptionId) {
-        brokerHandler.handleUnsubscribe(sessionId, subscriptionId);
+        // Out of the in-memory broker before the RabbitMQ cleanup, which can fail.
         unregisterFromBroker(new LocalSubscription(sessionId, subscriptionId));
+        brokerHandler.handleUnsubscribe(sessionId, subscriptionId);
         logger.debug("[revokeSubscription] Ended subscription sessionId={}, subscriptionId={}", sessionId,
                 subscriptionId);
     }

@@ -205,13 +205,13 @@ public class CustomRabbitMQBrokerHandler {
     }
 
     /**
-     * Stops tracking every local subscription of the user to the destination, on all of their sessions, and
-     * unbinds the instance queue if none is left. Removing them from the in-memory broker is up to the caller.
+     * Finds every tracked local subscription of the user to the destination, on all of their sessions. Ending them
+     * is up to the caller: in the in-memory broker, then here with {@link #handleUnsubscribe}.
      *
-     * @return the removed subscriptions
+     * @return the user's subscriptions to the destination
      */
-    public List<LocalSubscription> removeUserSubscriptions(String username, String destination) {
-        List<LocalSubscription> removed = new ArrayList<>();
+    public List<LocalSubscription> findUserSubscriptions(String username, String destination) {
+        List<LocalSubscription> found = new ArrayList<>();
         sessionUsernames.forEach((sessionId, sessionUsername) -> {
             if (!sessionUsername.equals(username)) {
                 return;
@@ -219,13 +219,11 @@ public class CustomRabbitMQBrokerHandler {
             Map<String, String> subscriptions = sessionSubscriptions.getOrDefault(sessionId, new ConcurrentHashMap<>());
             subscriptions.forEach((subscriptionId, subscribedDestination) -> {
                 if (subscribedDestination.equals(destination)) {
-                    removed.add(new LocalSubscription(sessionId, subscriptionId));
+                    found.add(new LocalSubscription(sessionId, subscriptionId));
                 }
             });
         });
-        // handleUnsubscribe removes each one at most once, so a concurrent UNSUBSCRIBE cannot count it twice.
-        removed.forEach(subscription -> handleUnsubscribe(subscription.sessionId(), subscription.subscriptionId()));
-        return removed;
+        return found;
     }
 
     /**

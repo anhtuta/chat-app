@@ -18,7 +18,9 @@ import org.springframework.messaging.simp.broker.SubscriptionRegistry;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -58,14 +60,31 @@ class GroupSubscriptionRevocationServiceTest {
      */
     @Test
     void revoke_removesEveryLocalSubscriptionAndNotifiesOtherInstances() {
-        when(brokerHandler.removeUserSubscriptions("bob", "/topic/group.7")).thenReturn(List.of(
+        when(brokerHandler.findUserSubscriptions("bob", "/topic/group.7")).thenReturn(List.of(
                 new LocalSubscription("session-1", "sub-a"),
                 new LocalSubscription("session-2", "sub-b")));
 
         service.revoke(7L, "bob");
 
         assertThat(unregistered(2)).containsExactly("session-1/sub-a", "session-2/sub-b");
+        verify(brokerHandler).handleUnsubscribe("session-1", "sub-a");
+        verify(brokerHandler).handleUnsubscribe("session-2", "sub-b");
         verify(brokerHandler).publishGroupAccessRevocation(7L, "bob");
+    }
+
+    /**
+     * A failing RabbitMQ cleanup does not leave the subscriptions in the broker: they are removed from it first.
+     */
+    @Test
+    void revokeLocal_removesFromBrokerEvenWhenRabbitMqCleanupFails() {
+        when(brokerHandler.findUserSubscriptions("bob", "/topic/group.7")).thenReturn(List.of(
+                new LocalSubscription("session-1", "sub-a"),
+                new LocalSubscription("session-2", "sub-b")));
+        doThrow(new RuntimeException("RabbitMQ down")).when(brokerHandler).handleUnsubscribe("session-1", "sub-a");
+
+        assertThatThrownBy(() -> service.revokeLocal(7L, "bob")).hasMessage("RabbitMQ down");
+
+        assertThat(unregistered(2)).containsExactly("session-1/sub-a", "session-2/sub-b");
     }
 
     /**
@@ -73,7 +92,7 @@ class GroupSubscriptionRevocationServiceTest {
      */
     @Test
     void revokeLocal_doesNotNotifyOtherInstances() {
-        when(brokerHandler.removeUserSubscriptions("bob", "/topic/group.7"))
+        when(brokerHandler.findUserSubscriptions("bob", "/topic/group.7"))
                 .thenReturn(List.of(new LocalSubscription("session-1", "sub-a")));
 
         service.revokeLocal(7L, "bob");
@@ -90,6 +109,18 @@ class GroupSubscriptionRevocationServiceTest {
         service.revokeSubscription("session-1", "sub-a");
 
         verify(brokerHandler).handleUnsubscribe("session-1", "sub-a");
+        assertThat(unregistered(1)).containsExactly("session-1/sub-a");
+    }
+
+    /**
+     * A failing RabbitMQ cleanup does not leave the one subscription in the broker.
+     */
+    @Test
+    void revokeSubscription_removesFromBrokerEvenWhenRabbitMqCleanupFails() {
+        doThrow(new RuntimeException("RabbitMQ down")).when(brokerHandler).handleUnsubscribe("session-1", "sub-a");
+
+        assertThatThrownBy(() -> service.revokeSubscription("session-1", "sub-a")).hasMessage("RabbitMQ down");
+
         assertThat(unregistered(1)).containsExactly("session-1/sub-a");
     }
 
