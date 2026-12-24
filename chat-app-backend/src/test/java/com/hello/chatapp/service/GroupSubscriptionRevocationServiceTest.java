@@ -73,6 +73,21 @@ class GroupSubscriptionRevocationServiceTest {
     }
 
     /**
+     * A failed send to the other instances does not fail the revocation, whose local part is done.
+     */
+    @Test
+    void revoke_endsLocalSubscriptionsAndReturnsWhenSendToOtherInstancesFails() {
+        when(brokerHandler.findUserSubscriptions("bob", "/topic/group.7"))
+                .thenReturn(List.of(new LocalSubscription("session-1", "sub-a")));
+        doThrow(new RuntimeException("RabbitMQ down")).when(brokerHandler).publishGroupAccessRevocation(7L, "bob");
+
+        service.revoke(7L, "bob");
+
+        assertThat(unregistered(1)).containsExactly("session-1/sub-a");
+        verify(brokerHandler).handleUnsubscribe("session-1", "sub-a");
+    }
+
+    /**
      * A failing RabbitMQ cleanup does not leave the subscriptions in the broker: they are removed from it first.
      */
     @Test

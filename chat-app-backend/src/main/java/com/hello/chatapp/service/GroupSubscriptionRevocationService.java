@@ -48,8 +48,16 @@ public class GroupSubscriptionRevocationService {
     public void revoke(Long groupId, String username) {
         Long safeGroupId = Objects.requireNonNull(groupId, "groupId must not be null");
         String safeUsername = Objects.requireNonNull(username, "username must not be null");
+        // A local failure propagates: the caller must not go on as if the user's subscriptions had ended here.
         revokeLocal(safeGroupId, safeUsername);
-        brokerHandler.publishGroupAccessRevocation(safeGroupId, safeUsername);
+        // A failed send is logged, as for other cross-instance publishes, so the caller's remaining notifications
+        // still go out. The other instances then keep the user's subscriptions until they disconnect.
+        try {
+            brokerHandler.publishGroupAccessRevocation(safeGroupId, safeUsername);
+        } catch (Exception e) {
+            logger.error("[revoke] Failed to send the revocation of groupId={} for user={} to other instances",
+                    safeGroupId, safeUsername, e);
+        }
     }
 
     /**
