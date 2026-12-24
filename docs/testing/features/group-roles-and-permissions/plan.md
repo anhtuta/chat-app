@@ -38,10 +38,13 @@ written anyway.
   `GroupMemberManagementPermissionIntegrationTest`. Exists.
 - **Raw STOMP client** (phase 3): a small client in `e2e/helpers/` that stays
   subscribed after a kick, which the web app does not. New.
-- **E2E, group with every role** (phases 3 and 4): a helper in `e2e/helpers/` that
-  creates a new group through the REST API and sets the roles, because in the
-  seeded groups everyone except the leader is a member. Each test creates its own
-  group, so tests can run in parallel. New.
+- **E2E, group with every role** (phases 3 and 4): `createGroupWithRoles` in
+  `e2e/helpers/groups.ts` registers a leader, a co-leader, an elder, a member and
+  an outsider, creates a new group through the REST API and sets the roles,
+  because in the seeded groups everyone except the leader is a member. Each test
+  creates its own group, so tests can run in parallel. Its API clients start with
+  no cookies: inside the runner `request.newContext()` would inherit the seed
+  user's session. Exists.
 - **Postgres for JUnit** (phase 5): the H2 tests cannot prove row-lock behavior.
   `PostgresContainerSupport` starts one disposable Postgres per test JVM with
   Docker commands and gives each test class its own database, migrated by
@@ -59,7 +62,7 @@ written anyway.
 | 1 | `GRP-022`, `046` | unit, api | Extend `GroupMembershipServiceTest` and `GroupArchiveHistoryIntegrationTest` | Add the missing demotion, kick, ban and unban cases |
 | 2 | `GRP-027` to `029` | api | `GroupMessageModerationPermissionIntegrationTest` (new) | Who may edit and delete others' messages |
 | 3 | `GRP-039` | external integration | `e2e/tests/group-revocation.spec.ts` (new) | Own PR, with the code change; also tests leaving. `@mutate @multi_instance`; also check the test fails without the change |
-| 4 | `GRP-034` to `038` | browser E2E | `e2e/tests/group-roles.spec.ts` (new) | `@mutate`, so ephemeral stack only |
+| 4 | `GRP-034` to `038` | browser E2E | `e2e/tests/group-roles.spec.ts` (new) | `@mutate`, so ephemeral stack only. Most tests are `test.fixme` until bug records 53 and 54 are fixed |
 | 5 | `GRP-048`, `049` | external integration | `GroupMembershipLockingIntegrationTest` (new) | Needs the Postgres setup |
 | Later | `GRP-044` | browser E2E | Extend `multi-instance.spec.ts` | `P2`; the existing test already proves delivery across instances |
 
