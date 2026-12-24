@@ -1,0 +1,130 @@
+// Captures before/after screenshots of the UI for .claude/rules/ui-screenshots.md.
+// Usage (from e2e/): pnpm screenshot --prefix 55_1 --stage before [--screens login,chat] [--theme darkSlate]
+// Needs the app running with seeded data (make run.local, or pnpm dev plus make run.be).
+// Writes docs/records/photo/<prefix>_<screen>_<stage>.png.
+import fs from "node:fs";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "@playwright/test";
+
+const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:9010";
+const USER = { username: process.env.E2E_USERNAME ?? "u1", password: process.env.E2E_PASSWORD ?? "5555" };
+const GROUP_NAME = process.env.E2E_GROUP_NAME ?? "Group 1";
+const PHOTO_DIR = path.resolve(import.meta.dirname, "../../docs/records/photo");
+const VIEWPORT = { width: 1440, height: 900 };
+
+// Each screen gets a fresh page; signedIn screens start from the seed user's session.
+// Selectors use titles and labels that the redesign keeps (docs/records/tasks/55_FRONTEND_UI_REDESIGN.md).
+const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise<void> }> = {
+  login: { signedIn: false, open: (page) => goto(page, "/login") },
+  register: { signedIn: false, open: (page) => goto(page, "/register") },
+  join: { signedIn: true, open: (page) => goto(page, "/join") },
+  chat: {
+    signedIn: true,
+    open: async (page) => {
+      await goto(page, "/group/public");
+      await page.getByText(GROUP_NAME, { exact: true }).first().click();
+    },
+  },
+  "create-group": {
+    signedIn: true,
+    open: async (page) => {
+      await goto(page, "/group/public");
+      await page.getByTitle("Create group").click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  "group-details": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      await page.getByTitle("Group details").click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+};
+
+function parseArgs(argv: string[]) {
+  const args: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--" || !argv[i].startsWith("--")) continue; // pnpm may pass a bare "--"
+    args[argv[i].slice(2)] = argv[i + 1] ?? "";
+    i++;
+  }
+  const stage = args.stage;
+  if (!args.prefix || (stage !== "before" && stage !== "after")) {
+    console.error("Usage: pnpm screenshot --prefix <NN_phase> --stage before|after [--screens a,b] [--theme <id>]");
+    console.error(`Screens: ${Object.keys(SCREENS).join(", ")}`);
+    process.exit(2);
+  }
+  const screens = args.screens ? args.screens.split(",") : Object.keys(SCREENS);
+  const unknown = screens.filter((name) => !SCREENS[name]);
+  if (unknown.length) {
+    console.error(`Unknown screens: ${unknown.join(", ")}. Known: ${Object.keys(SCREENS).join(", ")}`);
+    process.exit(2);
+  }
+  return { prefix: args.prefix, stage, screens, theme: args.theme };
+}
+
+async function goto(page: Page, route: string) {
+  await page.goto(route);
+  await page.waitForLoadState("networkidle");
+}
+
+async function settle(page: Page) {
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300); // let MUI transitions finish
+}
+
+async function signIn(browser: Browser) {
+  const context = await browser.newContext({ baseURL: BASE_URL, viewport: VIEWPORT });
+  const page = await context.newPage();
+  await goto(page, "/login");
+  await page.getByLabel("Username").fill(USER.username);
+  await page.getByLabel("Password").fill(USER.password);
+  await page.getByRole("button", { name: /^(Login|Sign in)$/ }).click();
+  await page.waitForURL(/\/group\//);
+  const state = await context.storageState();
+  await context.close();
+  return state;
+}
+
+async function main() {
+  const { prefix, stage, screens, theme } = parseArgs(process.argv.slice(2));
+  const reachable = await fetch(BASE_URL).then((res) => res.ok, () => false);
+  if (!reachable) {
+    console.error(`The app is not reachable at ${BASE_URL}. Start it first (make run.local), or set E2E_BASE_URL.`);
+    process.exit(1);
+  }
+  fs.mkdirSync(PHOTO_DIR, { recursive: true });
+
+  const browser = await chromium.launch();
+  try {
+    const needsSession = screens.some((name) => SCREENS[name].signedIn);
+    const session = needsSession ? await signIn(browser) : undefined;
+    for (const name of screens) {
+      const screen = SCREENS[name];
+      const context = await browser.newContext({
+        baseURL: BASE_URL,
+        viewport: VIEWPORT,
+        storageState: screen.signedIn ? session : undefined,
+      });
+      if (theme) {
+        await context.addInitScript((id) => localStorage.setItem("chat-app-theme", id), theme);
+      }
+      const page = await context.newPage();
+      await screen.open(page);
+      await settle(page);
+      const file = path.join(PHOTO_DIR, `${prefix}_${name}_${stage}.png`);
+      await page.screenshot({ path: file });
+      console.log(`Saved ${path.relative(process.cwd(), file)}`);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
