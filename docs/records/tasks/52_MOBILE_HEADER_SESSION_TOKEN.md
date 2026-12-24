@@ -33,7 +33,7 @@ Out of scope: JWT, Google/GitHub login, and the other changes the Android app ne
 2. **Mobile REST call:** `GET /api/groups` with `X-Auth-Mode: token` and `X-Auth-Token: <id>` returns 200.
 3. **Mobile WebSocket:** OkHttp opens `ws://<host>:9010/ws/websocket` with both headers on the upgrade request. The STOMP `CONNECT` succeeds and subscriptions are authorized as today.
 4. **Mobile logout:** `POST /api/auth/logout` with the token. The session is deleted from Redis, and the response carries an empty `X-Auth-Token`. The old token then gets 401.
-5. **Expired or unknown token:** the request is treated as unauthenticated (401). The app sends the user to the login screen.
+5. **Expired or unknown token:** the request is treated as unauthenticated. A protected call returns 401, but `GET /api/auth/check` is public and returns 200 with `authenticated: false`, as it does for cookies today. The app treats either as signed out and sends the user to the login screen.
 6. **Web login:** the browser sends no `X-Auth-Mode` header and gets the `CHATAPP_SESSION` cookie as before, with no `X-Auth-Token` header.
 
 ## Possible Solutions
