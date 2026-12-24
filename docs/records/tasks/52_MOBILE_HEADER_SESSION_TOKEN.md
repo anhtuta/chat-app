@@ -160,13 +160,14 @@ X-Auth-Token: 4b1f6a52-9f0e-4e8b-a7c6-1f0c2f3d8e91
 
 - Add `AuthModeSessionIdResolver`: for token-mode requests, delegate to `HeaderHttpSessionIdResolver.xAuthToken()`, otherwise to a `CookieHttpSessionIdResolver`.
 - Build the cookie serializer from `server.servlet.session.cookie.*` so the cookie keeps the name `CHATAPP_SESSION` and its current attributes. TODO: confirm whether Spring Boot still auto-configures the `DefaultCookieSerializer` once a custom `HttpSessionIdResolver` bean exists. If it backs off, build the serializer from `ServerProperties` ourselves.
-- Login rotation: Spring Security changes the session id at login (session fixation protection). The resolver writes the new id, so the client must always take the token from the login response.
+- Login rotation: Spring Security's session fixation protection does not cover this login. `AuthController.login` authenticates in its own code and stores the security context in the session it was given, so the id stays the same. `authenticateUser` must call `request.changeSessionId()` when it is given an existing session (a new session already has a new id). The resolver writes the new id, so the client must always take the token from the login response.
 
 ### Phase 2 - Tests
 
 - Unit: the resolver picks the header or the cookie by `X-Auth-Mode`, and writes and expires the matching one.
 - Integration (Failsafe):
   - token-mode login returns `X-Auth-Token` and no `Set-Cookie`, and a protected call with it returns 200;
+  - a login that sends an existing anonymous session's token gets a different `X-Auth-Token`, the old one does not authenticate, and the new one does; same for a fresh login with no token;
   - after logout the token returns 401;
   - a WebSocket handshake with the header can `CONNECT` and subscribe;
   - cookie login is unchanged and returns no `X-Auth-Token`.
