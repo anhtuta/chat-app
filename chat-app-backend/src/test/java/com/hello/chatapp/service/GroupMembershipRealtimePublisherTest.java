@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -42,6 +44,9 @@ class GroupMembershipRealtimePublisherTest {
     @Mock
     private GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
 
+    @Mock
+    private GroupSubscriptionRevocationService groupSubscriptionRevocationService;
+
     private GroupMembershipRealtimePublisher publisher;
     private Group group;
     private Message systemMessage;
@@ -50,7 +55,8 @@ class GroupMembershipRealtimePublisherTest {
     void setUp() {
         publisher = new GroupMembershipRealtimePublisher(
                 realtimeMessageDeliveryService,
-                groupSummaryUpdatePublisher);
+                groupSummaryUpdatePublisher,
+                groupSubscriptionRevocationService);
 
         User subject = new User();
         subject.setId(2L);
@@ -95,6 +101,49 @@ class GroupMembershipRealtimePublisherTest {
         assertThat(summaryCaptor.getValue().isRemoved()).isFalse();
 
         verify(groupSummaryUpdatePublisher).publishToUser("bob", GroupSummaryUpdate.removed(100L));
+    }
+
+    /**
+     * A removed user's group subscriptions end before the removal's system line is published.
+     */
+    @Test
+    void publishMembershipChange_withRemovedUser_revokesSubscriptionsBeforePublishing() {
+        publisher.publishMembershipChange(group, systemMessage, "Member removed", "bob");
+
+        InOrder order = inOrder(groupSubscriptionRevocationService, realtimeMessageDeliveryService);
+        order.verify(groupSubscriptionRevocationService).revoke(100L, "bob");
+        order.verify(realtimeMessageDeliveryService).publishToGroup(eq(100L), any(MessageResponse.class));
+    }
+
+    /**
+     * The subscriptions end only once the kick, ban or leave has committed.
+     */
+    @Test
+    void publishMembershipChange_withRemovedUserInTransaction_revokesOnlyAfterCommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            publisher.publishMembershipChange(group, systemMessage, "Member removed", "bob");
+
+            verify(groupSubscriptionRevocationService, never()).revoke(any(), any());
+
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+
+            verify(groupSubscriptionRevocationService).revoke(100L, "bob");
+        } finally {
+            TransactionSynchronizationManager.clear();
+        }
+    }
+
+    /**
+     * A change that removes nobody, such as a role change, leaves every subscription in place.
+     */
+    @Test
+    void publishMembershipChange_withoutRemovedUser_revokesNothing() {
+        publisher.publishMembershipChange(group, systemMessage, "Member promoted", null);
+
+        verify(groupSubscriptionRevocationService, never()).revoke(any(), any());
     }
 
     /**

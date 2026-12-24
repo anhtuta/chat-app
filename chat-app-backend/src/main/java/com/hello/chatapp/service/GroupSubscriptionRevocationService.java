@@ -1,0 +1,84 @@
+package com.hello.chatapp.service;
+
+import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
+import com.hello.chatapp.config.CustomRabbitMQBrokerHandler.LocalSubscription;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
+import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Ends a user's subscriptions to {@code /topic/group.{groupId}} on the server once they lose access to the group,
+ * so a client that does not unsubscribe stops receiving its messages. Called after a kick, ban or leave commits.
+ * <p>
+ * A revocation covers every session of the user on this instance and is sent to the other instances through
+ * RabbitMQ. A subscribe that passed its membership check just before the change committed is caught by
+ * a re-check once the broker has registered it ({@link #revokeSubscription}).
+ */
+@Service
+public class GroupSubscriptionRevocationService {
+
+    private static final Logger logger = LoggerFactory.getLogger(GroupSubscriptionRevocationService.class);
+
+    private final CustomRabbitMQBrokerHandler brokerHandler;
+    private final ObjectProvider<SimpleBrokerMessageHandler> simpleBroker;
+
+    /**
+     * The in-memory broker is looked up on use: it is built by the WebSocket configuration, which needs the
+     * interceptors that depend on this service.
+     */
+    public GroupSubscriptionRevocationService(
+            CustomRabbitMQBrokerHandler brokerHandler,
+            ObjectProvider<SimpleBrokerMessageHandler> simpleBroker) {
+        this.brokerHandler = brokerHandler;
+        this.simpleBroker = simpleBroker;
+    }
+
+    /**
+     * Ends the user's subscriptions to the group on every instance. Must run after the change has committed, so a
+     * later re-check of the subscribe race sees it.
+     */
+    public void revoke(Long groupId, String username) {
+        Long safeGroupId = Objects.requireNonNull(groupId, "groupId must not be null");
+        String safeUsername = Objects.requireNonNull(username, "username must not be null");
+        revokeLocal(safeGroupId, safeUsername);
+        brokerHandler.publishGroupAccessRevocation(safeGroupId, safeUsername);
+    }
+
+    /**
+     * Ends the user's subscriptions to the group on this instance only. Used for revocations from other instances.
+     */
+    public void revokeLocal(Long groupId, String username) {
+        List<LocalSubscription> removed = brokerHandler.removeUserSubscriptions(username, "/topic/group." + groupId);
+        removed.forEach(this::unregisterFromBroker);
+        logger.debug("[revokeLocal] Ended {} subscription(s) of user={} to groupId={}", removed.size(), username, groupId);
+    }
+
+    /**
+     * Ends one local subscription, for a subscribe whose user lost access after it passed its check.
+     */
+    public void revokeSubscription(String sessionId, String subscriptionId) {
+        brokerHandler.handleUnsubscribe(sessionId, subscriptionId);
+        unregisterFromBroker(new LocalSubscription(sessionId, subscriptionId));
+        logger.debug("[revokeSubscription] Ended subscription sessionId={}, subscriptionId={}", sessionId,
+                subscriptionId);
+    }
+
+    /**
+     * Removes the subscription from the in-memory broker, as an UNSUBSCRIBE frame from the client would.
+     */
+    private void unregisterFromBroker(LocalSubscription subscription) {
+        SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.UNSUBSCRIBE);
+        accessor.setSessionId(subscription.sessionId());
+        accessor.setSubscriptionId(subscription.subscriptionId());
+        simpleBroker.getObject().getSubscriptionRegistry()
+                .unregisterSubscription(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+    }
+}

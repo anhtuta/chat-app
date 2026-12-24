@@ -23,6 +23,8 @@ import java.util.Objects;
  * <li>sidebar {@link GroupSummaryUpdate} fan-out to remaining members</li>
  * <li>optional immediate {@code removed} personal update for a kicked/banned/leaving user</li>
  * </ul>
+ * Before any of these, a kicked, banned or leaving user's subscriptions to the group topic are ended on every
+ * instance, so a client that does not unsubscribe stops receiving the group's messages.
  */
 @Service
 public class GroupMembershipRealtimePublisher {
@@ -31,12 +33,15 @@ public class GroupMembershipRealtimePublisher {
 
     private final RealtimeMessageDeliveryService realtimeMessageDeliveryService;
     private final GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
+    private final GroupSubscriptionRevocationService groupSubscriptionRevocationService;
 
     public GroupMembershipRealtimePublisher(
             RealtimeMessageDeliveryService realtimeMessageDeliveryService,
-            GroupSummaryUpdatePublisher groupSummaryUpdatePublisher) {
+            GroupSummaryUpdatePublisher groupSummaryUpdatePublisher,
+            GroupSubscriptionRevocationService groupSubscriptionRevocationService) {
         this.realtimeMessageDeliveryService = realtimeMessageDeliveryService;
         this.groupSummaryUpdatePublisher = groupSummaryUpdatePublisher;
+        this.groupSubscriptionRevocationService = groupSubscriptionRevocationService;
     }
 
     /**
@@ -53,8 +58,8 @@ public class GroupMembershipRealtimePublisher {
      * After commit: publish the system chat line, a sidebar summary for remaining members, and
      * optional immediate personal updates for affected users (for example refreshed role access).
      *
-     * @param removedUsername when non-null, sends {@link GroupSummaryUpdate#removed(Long)} to that
-     *        user after any other personal update so removal wins
+     * @param removedUsername when non-null, first ends that user's group subscriptions on every instance, then sends
+     *        {@link GroupSummaryUpdate#removed(Long)} to that user after any other personal update so removal wins
      * @param personalUpdates immediate personal-topic updates keyed by username; used for
      *        role/permission refreshes that should not wait for the buffered group fan-out
      */
@@ -74,6 +79,11 @@ public class GroupMembershipRealtimePublisher {
         }
 
         AfterCommit.run(() -> {
+            // End the removed user's subscriptions first, so they do not receive even the removal's system line.
+            if (removedUsername != null && !removedUsername.isBlank()) {
+                groupSubscriptionRevocationService.revoke(groupId, removedUsername);
+            }
+
             MessageResponse response = Objects.requireNonNull(MessageResponse.fromMessage(safeMessage));
             realtimeMessageDeliveryService.publishToGroup(groupId, response);
             logger.debug("[publishMembershipChange] Published membership system message to group topic, groupId={}, messageId={}",

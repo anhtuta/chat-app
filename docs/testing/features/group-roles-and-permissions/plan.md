@@ -36,8 +36,9 @@ written anyway.
   elder and two members, created through the services, plus a banned user and
   one outside the group: the `@BeforeEach` of
   `GroupMemberManagementPermissionIntegrationTest`. Exists.
-- **Raw STOMP client** (phase 3): a small client in `e2e/helpers/` that stays
-  subscribed after a kick, which the web app does not. New.
+- **Raw STOMP client** (phase 3): `RawStompClient` in `e2e/helpers/stomp.ts`
+  speaks STOMP over the raw WebSocket endpoint on a logged-in session and never
+  unsubscribes by itself, unlike the web app. Exists.
 - **E2E, group with every role** (phases 3 and 4): `createGroupWithRoles` in
   `e2e/helpers/groups.ts` registers a leader, a co-leader, an elder, a member and
   an outsider, creates a new group through the REST API and sets the roles,

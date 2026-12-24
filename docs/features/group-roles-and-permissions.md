@@ -49,6 +49,7 @@ Other rules:
 - A banned user is removed from the group and cannot rejoin or be added until unbanned. Ban reason: at most 500 characters.
 - Kicked or banned users can no longer edit or delete their old messages in the group.
 - Every role change or removal writes a system message. The affected user gets an immediate sidebar update with their new role, or `removed=true`.
+- A kicked, banned or leaving user stops receiving the group's messages at once: the server ends their group subscriptions on every instance after the change commits, whatever their client does (see [realtime delivery](./realtime-delivery.md)).
 
 ## Concurrency
 

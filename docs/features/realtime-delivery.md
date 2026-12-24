@@ -36,7 +36,7 @@ Each instance's queue is `ws.{instance-id}.inbound`. A binding for a destination
 
 Messages carry the original STOMP destination in a `stomp-destination` header. `DynamicRabbitMQListener` skips messages that came from its own instance and forwards the rest into the local broker.
 
-**Subscription checks.** `WebSocketSecurityChannelInterceptor` allows `/topic/group.{id}` only for members of that group, and `/topic/user.{username}.group-updates` only for that user. Any other topic except `/topic/public` is refused, and so is any destination with a wildcard character. Clients can send only to `/app/...`, never straight to a topic. Access is checked only when subscribing. A user who is kicked or banned gets a `removed=true` sidebar update, and the frontend then unsubscribes. The server doesn't end the subscription itself: `GroupTopicAccessRevocationInterceptor` could block delivery, but it is turned off in `WebSocketConfig` because it would check permissions for every outgoing group message.
+**Subscription checks.** `WebSocketSecurityChannelInterceptor` allows `/topic/group.{id}` only for members of that group, and `/topic/user.{username}.group-updates` only for that user. Any other topic except `/topic/public` is refused, and so is any destination with a wildcard character. Clients can send only to `/app/...`, never straight to a topic. Access is checked when subscribing, not per message. When a kick, ban or leave commits, `GroupSubscriptionRevocationService` ends that user's `/topic/group.{id}` subscriptions on the server: on every session on this instance, and on the other instances through the `chat.group-access-revocations` fanout exchange, which every instance queue is bound to. `CustomRabbitMQBrokerHandler` keeps the username of each session so it can find them. A subscribe that passed its check just before the change committed is checked again once the broker has registered it (`WebSocketSecurityChannelInterceptor.afterMessageHandled`). The user also gets a `removed=true` sidebar update, and the frontend unsubscribes. `GroupTopicAccessRevocationInterceptor`, a per-message check, stays turned off in `WebSocketConfig`.
 
 ## Rules
 
@@ -45,7 +45,7 @@ Messages carry the original STOMP destination in a `stomp-destination` header. `
 
 ## Known gaps
 
-- A kicked or banned user whose client ignores the `removed=true` update keeps receiving the group's messages until the connection closes.
+None known.
 
 ## Records
 

@@ -1,6 +1,7 @@
 package com.hello.chatapp.listener;
 
 import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
+import com.hello.chatapp.service.GroupSubscriptionRevocationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -34,6 +36,8 @@ public class DynamicRabbitMQListener {
 
     private SimpMessagingTemplate messagingTemplate;
 
+    private GroupSubscriptionRevocationService groupSubscriptionRevocationService;
+
     @Value("${spring.application.instance-id:${random.uuid}}")
     private String instanceId;
 
@@ -49,6 +53,15 @@ public class DynamicRabbitMQListener {
     @Lazy
     public void setMessagingTemplate(SimpMessagingTemplate messagingTemplate) {
         this.messagingTemplate = messagingTemplate;
+    }
+
+    /**
+     * Lazy because the revocation service depends on the broker handler, which depends on this listener.
+     */
+    @Autowired
+    @Lazy
+    public void setGroupSubscriptionRevocationService(GroupSubscriptionRevocationService service) {
+        this.groupSubscriptionRevocationService = service;
     }
 
     /**
@@ -82,6 +95,12 @@ public class DynamicRabbitMQListener {
                         String sourceInstanceId = (String) message.getMessageProperties().getHeaders().get("source-instance-id");
                         if (instanceId.equals(sourceInstanceId)) {
                             logger.debug("Skipping message from same instance: queue={}, instanceId={}", name, instanceId);
+                            return;
+                        }
+
+                        if (CustomRabbitMQBrokerHandler.getGroupAccessRevocationsExchange()
+                                .equals(message.getMessageProperties().getReceivedExchange())) {
+                            revokeLocally(message);
                             return;
                         }
 
@@ -129,6 +148,20 @@ public class DynamicRabbitMQListener {
             container.stop();
             logger.info("Stopped listener for queue: {}", queueName);
         }
+    }
+
+    /**
+     * Ends, on this instance, the subscriptions named by a revocation from another instance.
+     */
+    private void revokeLocally(Message message) {
+        Map<String, Object> headers = message.getMessageProperties().getHeaders();
+        Object groupId = headers.get(CustomRabbitMQBrokerHandler.REVOKED_GROUP_ID_HEADER);
+        Object username = headers.get(CustomRabbitMQBrokerHandler.REVOKED_USERNAME_HEADER);
+        if (!(groupId instanceof Number number) || !(username instanceof String name)) {
+            logger.warn("Skipping group access revocation without group or user: headers={}", headers);
+            return;
+        }
+        groupSubscriptionRevocationService.revokeLocal(number.longValue(), name);
     }
 
     /**
