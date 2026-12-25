@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.core.Queue;
@@ -18,6 +19,8 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -33,11 +36,16 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class CustomRabbitMQBrokerHandler {
 
+    /** Headers of a group access revocation, which has no body. */
+    public static final String REVOKED_GROUP_ID_HEADER = "revoked-group-id";
+    public static final String REVOKED_USERNAME_HEADER = "revoked-username";
+
     private static final Logger logger = LoggerFactory.getLogger(CustomRabbitMQBrokerHandler.class);
 
     private static final String PUBLIC_EXCHANGE = "chat.public";
     private static final String GROUPS_EXCHANGE = "chat.groups";
     private static final String USER_UPDATES_EXCHANGE = "chat.user-updates";
+    private static final String GROUP_ACCESS_REVOCATIONS_EXCHANGE = "chat.group-access-revocations";
     private static final String DESTINATION_HEADER = "stomp-destination";
 
     /**
@@ -58,6 +66,12 @@ public class CustomRabbitMQBrokerHandler {
      * Ref: Google AI
      */
     private final ConcurrentHashMap<String, ConcurrentHashMap<String, String>> sessionSubscriptions = new ConcurrentHashMap<>();
+
+    /**
+     * Key: sessionId. Value: username of the session's user.
+     * Lets a revocation find every subscription of a user, since {@link #sessionSubscriptions} is keyed by session.
+     */
+    private final ConcurrentHashMap<String, String> sessionUsernames = new ConcurrentHashMap<>();
 
     private final RabbitTemplate rabbitTemplate;
     private final AmqpAdmin amqpAdmin;
@@ -80,6 +94,13 @@ public class CustomRabbitMQBrokerHandler {
 
     public static String getDestinationHeader() {
         return DESTINATION_HEADER;
+    }
+
+    /**
+     * Name of the fanout exchange that carries group access revocations to every instance.
+     */
+    public static String getGroupAccessRevocationsExchange() {
+        return GROUP_ACCESS_REVOCATIONS_EXCHANGE;
     }
 
     /**
@@ -108,6 +129,8 @@ public class CustomRabbitMQBrokerHandler {
         amqpAdmin.deleteQueue(instanceQueueName);
         Queue queue = QueueBuilder.durable(instanceQueueName).build();
         amqpAdmin.declareQueue(queue);
+        // Every instance must hear every revocation, whatever its users subscribed to.
+        amqpAdmin.declareBinding(BindingBuilder.bind(queue).to(new FanoutExchange(GROUP_ACCESS_REVOCATIONS_EXCHANGE)));
 
         if (dynamicListener != null) {
             dynamicListener.startListening(instanceQueueName, null);
@@ -123,15 +146,27 @@ public class CustomRabbitMQBrokerHandler {
         cleanupInstanceQueue();
     }
 
-    public void handleSubscribe(String sessionId, String subscriptionId, String destination) {
+    /**
+     * Tracks a local subscription and binds the instance queue on the first one for the destination.
+     *
+     * @param username the session's user, so the subscription can later be found by user; may be null
+     */
+    public void handleSubscribe(String sessionId, String subscriptionId, String destination, String username) {
         logger.debug("Handling subscribe: sessionId={}, subscriptionId={}, destination={}, instanceId={}",
                 sessionId, subscriptionId, destination, instanceId);
 
         // Store destination for each subscriptionId, so we can retrieve it during the UNSUBSCRIBE phase.
         if (sessionId != null && subscriptionId != null) {
-            sessionSubscriptions
-                    .computeIfAbsent(sessionId, key -> new ConcurrentHashMap<>())
-                    .put(subscriptionId, destination);
+            if (username != null) {
+                sessionUsernames.put(sessionId, username);
+            }
+            // Inside compute, so a concurrent removeTrackedDestination cannot drop the map this put goes into.
+            sessionSubscriptions.compute(sessionId, (key, subscriptions) -> {
+                ConcurrentHashMap<String, String> tracked =
+                        subscriptions == null ? new ConcurrentHashMap<>() : subscriptions;
+                tracked.put(subscriptionId, destination);
+                return tracked;
+            });
         }
         logger.debug("sessionSubscriptions: {}", sessionSubscriptions);
 
@@ -160,6 +195,7 @@ public class CustomRabbitMQBrokerHandler {
             return;
         }
 
+        sessionUsernames.remove(sessionId);
         Map<String, String> subscriptions = sessionSubscriptions.remove(sessionId);
         if (subscriptions == null || subscriptions.isEmpty()) {
             return;
@@ -170,6 +206,40 @@ public class CustomRabbitMQBrokerHandler {
         for (String destination : subscriptions.values()) {
             syncSubscriptionToRabbitMQ(destination, false);
         }
+    }
+
+    /**
+     * Finds every tracked local subscription of the user to the destination, on all of their sessions. Ending them
+     * is up to the caller: in the in-memory broker, then here with {@link #handleUnsubscribe}.
+     *
+     * @return the user's subscriptions to the destination
+     */
+    public List<LocalSubscription> findUserSubscriptions(String username, String destination) {
+        List<LocalSubscription> found = new ArrayList<>();
+        sessionUsernames.forEach((sessionId, sessionUsername) -> {
+            if (!sessionUsername.equals(username)) {
+                return;
+            }
+            Map<String, String> subscriptions = sessionSubscriptions.getOrDefault(sessionId, new ConcurrentHashMap<>());
+            subscriptions.forEach((subscriptionId, subscribedDestination) -> {
+                if (subscribedDestination.equals(destination)) {
+                    found.add(new LocalSubscription(sessionId, subscriptionId));
+                }
+            });
+        });
+        return found;
+    }
+
+    /**
+     * Sends a group access revocation to the other instances through the fanout exchange; the listener skips it on
+     * this one. The group and user travel in headers, so the body is empty.
+     */
+    public void publishGroupAccessRevocation(Long groupId, String username) {
+        MessageProperties properties = new MessageProperties();
+        properties.setHeader("source-instance-id", instanceId);
+        properties.setHeader(REVOKED_GROUP_ID_HEADER, Objects.requireNonNull(groupId, "groupId must not be null"));
+        properties.setHeader(REVOKED_USERNAME_HEADER, Objects.requireNonNull(username, "username must not be null"));
+        rabbitTemplate.send(GROUP_ACCESS_REVOCATIONS_EXCHANGE, "", new Message(new byte[0], properties));
     }
 
     /**
@@ -199,16 +269,14 @@ public class CustomRabbitMQBrokerHandler {
             return null;
         }
 
-        Map<String, String> subscriptions = sessionSubscriptions.get(sessionId);
-        if (subscriptions == null) {
-            return null;
-        }
-
-        String destination = subscriptions.remove(subscriptionId);
-        if (subscriptions.isEmpty()) {
-            sessionSubscriptions.remove(sessionId);
-        }
-        return destination;
+        // The remove and the empty check run in one computeIfPresent, serialized with handleSubscribe's compute
+        // on the same session, so a subscription added in between is never dropped with the map.
+        String[] destination = new String[1];
+        sessionSubscriptions.computeIfPresent(sessionId, (key, subscriptions) -> {
+            destination[0] = subscriptions.remove(subscriptionId);
+            return subscriptions.isEmpty() ? null : subscriptions;
+        });
+        return destination[0];
     }
 
     private void cleanupInstanceQueue() {
@@ -225,6 +293,7 @@ public class CustomRabbitMQBrokerHandler {
         } finally {
             destinationSubscriptionCount.clear();
             sessionSubscriptions.clear();
+            sessionUsernames.clear();
         }
     }
 
@@ -277,6 +346,7 @@ public class CustomRabbitMQBrokerHandler {
         amqpAdmin.declareExchange(topicExchange(PUBLIC_EXCHANGE));
         amqpAdmin.declareExchange(topicExchange(GROUPS_EXCHANGE));
         amqpAdmin.declareExchange(topicExchange(USER_UPDATES_EXCHANGE));
+        amqpAdmin.declareExchange(new FanoutExchange(GROUP_ACCESS_REVOCATIONS_EXCHANGE, true, false));
     }
 
     private DestinationRoute routeForDestination(String destination) {
@@ -322,6 +392,15 @@ public class CustomRabbitMQBrokerHandler {
                 groupUpdatesSubscriptionRegistry.trackLocalSubscriptionClosed(username);
             }
         });
+    }
+
+    /**
+     * One local STOMP subscription.
+     *
+     * @param sessionId the WebSocket session
+     * @param subscriptionId the client's subscription id within the session
+     */
+    public record LocalSubscription(String sessionId, String subscriptionId) {
     }
 
     /**

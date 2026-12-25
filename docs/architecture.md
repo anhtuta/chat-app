@@ -37,7 +37,7 @@ flowchart LR
 | Backend (`chat-app-backend/`) | REST API, STOMP over WebSocket, business rules | Spring Boot 3.5, Java 25 |
 | PostgreSQL | Source of truth: users, groups, members, messages, media metadata | Flyway migrations, JPA |
 | Redis | HTTP sessions (Spring Session) and per-user counts of open sidebar subscriptions | |
-| RabbitMQ | Passes realtime events between instances; queues video-processing jobs | |
+| RabbitMQ | Passes realtime events between instances; queues video-processing jobs. See [RabbitMQ topology](./rabbitmq-topology.md) | |
 | Object storage | Media bytes. S3 API behind `ObjectStorageProvider` | RustFS locally, Cloudflare R2 chosen for production |
 | Media worker (`media-processing/`) | Transcodes videos, makes posters and photo thumbnails/previews, reports back to the backend | Micronaut 5, ffmpeg |
 

@@ -14,6 +14,7 @@ import com.hello.chatapp.service.GroupMembershipRealtimePublisher;
 import com.hello.chatapp.service.GroupMembershipService;
 import com.hello.chatapp.service.GroupProfileRealtimePublisher;
 import com.hello.chatapp.service.GroupService;
+import com.hello.chatapp.service.GroupSubscriptionRevocationService;
 import com.hello.chatapp.service.GroupSummaryUpdatePublisher;
 import com.hello.chatapp.service.MessageService;
 import com.hello.chatapp.service.RealtimeMessageDeliveryService;
@@ -32,6 +33,7 @@ import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
+import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
@@ -46,7 +48,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -100,6 +105,9 @@ class WebSocketGroupAccessIntegrationTest {
     @Autowired
     private RealtimeMessageDeliveryService realtimeMessageDeliveryService;
 
+    @Autowired
+    private GroupSubscriptionRevocationService groupSubscriptionRevocationService;
+
     private final MessageChannel inboundChannel = mock(MessageChannel.class);
 
     /**
@@ -140,6 +148,42 @@ class WebSocketGroupAccessIntegrationTest {
     /**
      * Active members may send group chat through the STOMP {@code /group.send} mapping.
      */
+    /**
+     * A subscribe that passed its check before a kick committed is ended once the broker has registered it.
+     */
+    @Test
+    void subscribe_registeredAfterKick_isRevoked() {
+        User leader = persistUser("race-leader");
+        User member = persistUser("race-member");
+        GroupResponse group = createGroup(leader, member);
+        String destination = "/topic/group." + group.getId();
+        String sessionId = "session-" + UUID.randomUUID();
+        securityChannelInterceptor.preSend(subscribeFrame(member, destination), inboundChannel);
+
+        groupMembershipService.kickMember(leader, group.getId(), member.getId());
+        securityChannelInterceptor.afterMessageHandled(registeredSubscribeFrame(member, destination, sessionId),
+                inboundChannel, mock(SimpleBrokerMessageHandler.class), null);
+
+        verify(groupSubscriptionRevocationService).revokeSubscription(sessionId, "sub-0");
+    }
+
+    /**
+     * A member's registered subscription is kept; a later kick finds it and ends it.
+     */
+    @Test
+    void subscribe_registeredForMember_isKept() {
+        User leader = persistUser("keep-leader");
+        User member = persistUser("keep-member");
+        GroupResponse group = createGroup(leader, member);
+        String sessionId = "session-" + UUID.randomUUID();
+
+        securityChannelInterceptor.afterMessageHandled(
+                registeredSubscribeFrame(member, "/topic/group." + group.getId(), sessionId),
+                inboundChannel, mock(SimpleBrokerMessageHandler.class), null);
+
+        verify(groupSubscriptionRevocationService, never()).revokeSubscription(eq(sessionId), any());
+    }
+
     @Test
     void send_member_isAllowed() {
         User leader = persistUser("send-leader");
@@ -315,6 +359,16 @@ class WebSocketGroupAccessIntegrationTest {
         return frame(StompCommand.SUBSCRIBE, user, destination);
     }
 
+    /** A SUBSCRIBE frame of a session with a unique id, as the broker sees it after registering it. */
+    private Message<byte[]> registeredSubscribeFrame(User user, String destination, String sessionId) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        accessor.setDestination(destination);
+        accessor.setSessionId(sessionId);
+        accessor.setSubscriptionId("sub-0");
+        accessor.setSessionAttributes(sessionAttributes(user));
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    }
+
     /** Builds an inbound STOMP frame with the user stored in session attributes. */
     private Message<byte[]> frame(StompCommand command, User user, String destination) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
@@ -372,6 +426,12 @@ class WebSocketGroupAccessIntegrationTest {
         @Bean
         RealtimeMessageDeliveryService realtimeMessageDeliveryService() {
             return mock(RealtimeMessageDeliveryService.class);
+        }
+
+        /** Records which subscriptions the interceptor ends, without a broker. */
+        @Bean
+        GroupSubscriptionRevocationService groupSubscriptionRevocationService() {
+            return mock(GroupSubscriptionRevocationService.class);
         }
 
         /** Sidebar fan-out after a successful group send. */

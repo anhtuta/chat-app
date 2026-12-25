@@ -1054,7 +1054,7 @@ API/contract/config impacts:
 Rollout, migration, and backward-compatibility notes:
 
 - Older clients that ignore unknown `GroupSummaryUpdate` fields remain compatible; they simply will not drop/insert sidebar rows until updated.
-- Force-closing an already-open `/topic/group.{id}` subscription for removed users remains Task 12.5.
+- Force-closing an already-open `/topic/group.{id}` subscription for removed users remains Task 12.5 (done on the server since 2026-12-24; see its follow-up).
 
 #### Task 12.2: Role Change Notifications
 
@@ -1163,6 +1163,16 @@ Rollout, migration, and backward-compatibility notes:
 
 - This is backwards-compatible for clients: removed users still receive the same `removed=true` personal update and the current UI unsubscribes immediately when that group is open.
 - Remaining trade-off: if a stale or non-cooperative client keeps an old `/topic/group.{id}` subscription alive, the server does not currently re-check every outbound frame. Re-enable the commented interceptor if stricter immediate revocation becomes necessary.
+
+Follow-up (2026-12-24): server-side revocation. Superseded the client-driven part above, as decided in the [test plan](../../testing/features/group-roles-and-permissions/plan.md) for `GRP-039`:
+
+- `GroupMembershipRealtimePublisher` calls `GroupSubscriptionRevocationService.revoke` after a kick, ban or leave commits, before it publishes anything else.
+- The service ends the user's `/topic/group.{id}` subscriptions on every session on this instance: it removes them from the `SimpleBroker` registry and from `CustomRabbitMQBrokerHandler`'s tracking, which now keeps each session's username. It sends the revocation in headers to the `chat.group-access-revocations` fanout exchange, which every instance queue is bound to, and `DynamicRabbitMQListener` applies it on the other instances.
+- Order and failures: a subscription leaves the `SimpleBroker` registry before the RabbitMQ unbind, so a failing unbind cannot leave it delivering. A failed send to the other instances is logged and the publisher goes on with its notifications; those instances then keep the user's subscriptions until they disconnect. Tracking adds and removes a session's subscriptions in one `compute`, so a concurrent SUBSCRIBE is not lost from tracking (PR #37 review).
+- A subscribe that passed its membership check just before the change committed is checked again once the broker has registered it (`WebSocketSecurityChannelInterceptor.afterMessageHandled`), and ended if access is gone.
+- Known gap: a revocation carries only the group and username, with no membership generation. If it is still queued for another instance when the user rejoins and subscribes there, it ends the new, authorized subscription, and the client does not resubscribe until it reconnects. Rare (needs a rejoin within the queue delay) and it fails closed. Fixing it needs a membership version in the revocation, or revocation serialized with rejoin; not planned yet.
+- Still no per-message check; the outbound interceptor stays commented out. The client still unsubscribes on `removed=true`, which is now a no-op on the server.
+- Tests: `e2e/tests/group-revocation.spec.ts` (raw STOMP clients that never unsubscribe, on two instances; it fails without the change), `GroupSubscriptionRevocationServiceTest`, `GroupMembershipRealtimePublisherTest`, `WebSocketGroupAccessIntegrationTest`.
 
 #### Task 12.6: Archived Group Realtime Guards
 

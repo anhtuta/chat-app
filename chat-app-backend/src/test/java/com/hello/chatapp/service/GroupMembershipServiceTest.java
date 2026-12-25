@@ -609,11 +609,18 @@ class GroupMembershipServiceTest {
         verify(groupAuthorizationService).requireActivePermission(actor, 100L, GroupPermission.UNBAN_MEMBERS);
     }
 
+    // GRP-022 Role change is pushed to the affected user at once
+    // Preconditions: user A may manage roles; user B is an elder.
+    // Expected: 1. Each change writes a promoted or demoted system message
+    // 2. B gets a sidebar update with the new role and permissions each time.
+
     /**
-     * Role changes should create a system message and immediately refresh the target's own access payload.
+     * GRP-022 step 1: a promotion writes a promoted system message and refreshes the target's own
+     * access payload.
      */
     @Test
-    void updateMemberRole_publishesRealtimeAccessRefreshForTarget() {
+    void grp022_promotionWritesPromotedEventAndPushesNewRole() {
+        // Step 1. A promotes B to co-leader
         GroupParticipant targetParticipant = new GroupParticipant(group, targetUser);
         targetParticipant.setRole(GroupRole.ELDER);
         List<GroupPermission> coLeaderPermissions = List.of(
@@ -631,6 +638,7 @@ class GroupMembershipServiceTest {
 
         GroupMemberResponse response = groupMembershipService.updateMemberRole(actor, 100L, 2L, GroupRole.CO_LEADER);
 
+        // Expected: a promoted system message, and B's sidebar update carries the new role and permissions
         assertThat(response.getRole()).isEqualTo(GroupRole.CO_LEADER);
         verify(groupAuthorizationService).requireCanManageTarget(actor, 100L, targetUser, GroupPermission.MANAGE_ROLES);
         verify(systemMessageService).recordGroupEvent(group, targetUser, actor, SystemEventType.USER_PROMOTED);
@@ -651,6 +659,49 @@ class GroupMembershipServiceTest {
         assertThat(targetUpdate.getLatestMessage()).isEqualTo(SystemEventType.USER_PROMOTED.latestPreview());
         assertThat(targetUpdate.getLatestMessageSender()).isEqualTo("System");
         assertThat(targetUpdate.getLatestMessageAt()).isEqualTo(systemMessage.getTimestamp());
+    }
+
+    /**
+     * GRP-022 step 2: a demotion writes a demoted system message and refreshes the target's own
+     * access payload.
+     */
+    @Test
+    void grp022_demotionWritesDemotedEventAndPushesNewRole() {
+        // Step 2. A demotes B (now a co-leader) to member
+        GroupParticipant targetParticipant = new GroupParticipant(group, targetUser);
+        targetParticipant.setRole(GroupRole.CO_LEADER);
+        List<GroupPermission> memberPermissions = List.of(
+                GroupPermission.READ_MESSAGES,
+                GroupPermission.SEND_MESSAGES);
+
+        when(groupRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(group));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(targetUser));
+        when(groupParticipantRepository.findByGroupIdAndUserId(100L, 2L)).thenReturn(Optional.of(targetParticipant));
+        when(groupParticipantRepository.save(targetParticipant)).thenReturn(targetParticipant);
+        when(systemMessageService.recordGroupEvent(group, targetUser, actor, SystemEventType.USER_DEMOTED))
+                .thenReturn(systemMessage);
+        when(groupAuthorizationService.getPermissions(GroupRole.MEMBER)).thenReturn(memberPermissions);
+
+        GroupMemberResponse response = groupMembershipService.updateMemberRole(actor, 100L, 2L, GroupRole.MEMBER);
+
+        // Expected: a demoted system message, and B's sidebar update carries the new role and permissions
+        assertThat(response.getRole()).isEqualTo(GroupRole.MEMBER);
+        verify(systemMessageService).recordGroupEvent(group, targetUser, actor, SystemEventType.USER_DEMOTED);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, GroupSummaryUpdate>> personalUpdatesCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(membershipRealtimePublisher).publishMembershipChange(
+                eq(group),
+                eq(systemMessage),
+                eq(SystemEventType.USER_DEMOTED.latestPreview()),
+                isNull(),
+                personalUpdatesCaptor.capture());
+
+        GroupSummaryUpdate targetUpdate = personalUpdatesCaptor.getValue().get("bob");
+        assertThat(targetUpdate).isNotNull();
+        assertThat(targetUpdate.getCurrentUserRole()).isEqualTo(GroupRole.MEMBER);
+        assertThat(targetUpdate.getCurrentUserPermissions()).containsExactlyElementsOf(memberPermissions);
+        assertThat(targetUpdate.getLatestMessage()).isEqualTo(SystemEventType.USER_DEMOTED.latestPreview());
     }
 
     /**

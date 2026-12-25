@@ -1,5 +1,6 @@
 package com.hello.chatapp.storage;
 
+import com.hello.chatapp.support.DockerAvailability;
 import io.minio.AbortMultipartUploadArgs;
 import io.minio.BucketExistsArgs;
 import io.minio.CompleteMultipartUploadArgs;

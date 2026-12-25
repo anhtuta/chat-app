@@ -11,6 +11,9 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
+import com.hello.chatapp.entity.User;
+
+import java.util.Map;
 
 /**
  * Interceptor that tracks STOMP SUBSCRIBE/UNSUBSCRIBE commands
@@ -46,7 +49,7 @@ public class RabbitMQSubscriptionInterceptor implements ChannelInterceptor {
             if (StompCommand.SUBSCRIBE.equals(command) && destination != null) {
                 logger.debug("Intercepting SUBSCRIBE: sessionId={}, subscriptionId={}, destination={}",
                         sessionId, subscriptionId, destination);
-                brokerHandler.handleSubscribe(sessionId, subscriptionId, destination);
+                brokerHandler.handleSubscribe(sessionId, subscriptionId, destination, username(accessor));
             }
 
             // Handle UNSUBSCRIBE command: the destination always = null (see brokerHandler for more details).
@@ -63,5 +66,13 @@ public class RabbitMQSubscriptionInterceptor implements ChannelInterceptor {
         }
 
         return message;
+    }
+
+    /**
+     * The username of the session's user, set at the handshake; null if missing.
+     */
+    private String username(StompHeaderAccessor accessor) {
+        Map<String, Object> attributes = accessor.getSessionAttributes();
+        return attributes != null && attributes.get("user") instanceof User user ? user.getUsername() : null;
     }
 }

@@ -65,9 +65,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      *
      * Why commented out:
      * Re-checking READ_MESSAGES for every outbound /topic/group.{id} frame adds authorization
-     * work to the message hot path. The current product relies on the immediate personal
-     * removed=true update plus client unsubscribe/navigation instead. Keep this snippet nearby
-     * so we can re-enable strict server-side stale-subscription revocation later if needed.
+     * work to the message hot path. Instead, GroupSubscriptionRevocationService ends a user's
+     * group subscriptions on every instance once their kick, ban or leave commits, and
+     * WebSocketSecurityChannelInterceptor re-checks a group subscribe after the broker has
+     * registered it. Keep this snippet nearby in case a per-message check is ever needed.
      */
 
     // STOMP stands for Simple Text Oriented Messaging Protocol. It is a messaging protocol that defines

@@ -10,16 +10,21 @@ import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.exception.NotFoundException;
 import com.hello.chatapp.service.GroupAuthorizationService;
+import com.hello.chatapp.service.GroupSubscriptionRevocationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.lang.NonNull;
+import org.springframework.lang.Nullable;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
+import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.ExecutorChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
@@ -30,9 +35,11 @@ import java.util.regex.Pattern;
 /**
  * Channel interceptor that validates WebSocket messages come from authenticated users.
  * Also validates that users can only subscribe to groups they are members of, and only send to {@code /app/...}.
+ * Once the broker has registered a group subscription, membership is checked again (see
+ * {@link #afterMessageHandled}).
  */
 @Component
-public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
+public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor, ExecutorChannelInterceptor {
 
     private static final Logger logger = LoggerFactory.getLogger(WebSocketSecurityChannelInterceptor.class);
 
@@ -40,6 +47,8 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
 
     /** Wildcards of Spring's {@code AntPathMatcher} and of RabbitMQ topic bindings. */
     private static final Pattern PATTERN_CHARACTERS = Pattern.compile("[*?#{}]");
+
+    private static final String GROUP_TOPIC_PREFIX = "/topic/group.";
 
     @Autowired
     @Lazy
@@ -50,6 +59,9 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
 
     @Autowired
     private GroupAuthorizationService groupAuthorizationService;
+
+    @Autowired
+    private GroupSubscriptionRevocationService groupSubscriptionRevocationService;
 
     @Override
     public org.springframework.messaging.Message<?> preSend(@NonNull org.springframework.messaging.Message<?> message,
@@ -90,6 +102,37 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor {
         }
 
         return message;
+    }
+
+    /**
+     * Runs after the in-memory broker has registered a SUBSCRIBE to a group topic, and ends the subscription if the
+     * user is no longer allowed to read the group. A kick, ban or leave that commits after
+     * {@link #validateSubscription} passed, but before the subscription existed, finds nothing to revoke; this check
+     * catches it. If the check still sees the user as a member, any later revocation finds the subscription.
+     */
+    @Override
+    public void afterMessageHandled(@NonNull org.springframework.messaging.Message<?> message,
+            @NonNull MessageChannel channel, @NonNull MessageHandler handler, @Nullable Exception ex) {
+        if (ex != null || !(handler instanceof SimpleBrokerMessageHandler)) {
+            return;
+        }
+        StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
+        String destination = accessor.getDestination();
+        if (!StompCommand.SUBSCRIBE.equals(accessor.getCommand())
+                || destination == null
+                || !destination.startsWith(GROUP_TOPIC_PREFIX)) {
+            return;
+        }
+        // preSend already refused a destination whose group id does not parse.
+        Long groupId = Long.parseLong(destination.substring(GROUP_TOPIC_PREFIX.length()));
+        try {
+            groupAuthorizationService.requireActivePermission(
+                    validateAuthentication(accessor), groupId, GroupPermission.READ_MESSAGES);
+        } catch (NotFoundException | ForbiddenException | BadRequestException | SecurityException e) {
+            logger.debug("[afterMessageHandled] Access to groupId={} revoked during subscribe: {}", groupId,
+                    e.getMessage());
+            groupSubscriptionRevocationService.revokeSubscription(accessor.getSessionId(), accessor.getSubscriptionId());
+        }
     }
 
     /**

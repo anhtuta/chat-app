@@ -154,6 +154,78 @@ class GroupArchiveHistoryIntegrationTest {
                 });
     }
 
+    // GRP-046 Every role change and removal writes a system message
+    // Preconditions: user A is the leader of a group with several members.
+    // Step 3. Read the group history (in each test)
+    // Expected: the history has one system message of the matching type for each action.
+
+    /** GRP-046 step 1: kick, ban and unban each write one system message. */
+    @Test
+    @SuppressWarnings("null")
+    void grp046_kickBanAndUnbanEachWriteOneSystemMessage() {
+        User leader = persistUser("grp046-remove-leader");
+        User kicked = persistUser("grp046-kicked");
+        User banned = persistUser("grp046-banned");
+        GroupResponse created = groupService.createGroup(
+                uniqueName("grp046-remove"), null, leader, List.of(kicked.getId(), banned.getId()), null);
+
+        // Step 1. A kicks, bans, unbans a member
+        groupMembershipService.kickMember(leader, created.getId(), kicked.getId());
+        groupMembershipService.banMember(leader, created.getId(), banned.getId(), "spam");
+        groupMembershipService.unbanMember(leader, created.getId(), banned.getId());
+
+        // Expected: one system message per action
+        assertThat(systemEventTypes(created.getId()))
+                .containsOnlyOnce(
+                        SystemEventType.USER_KICKED,
+                        SystemEventType.USER_BANNED,
+                        SystemEventType.USER_UNBANNED);
+    }
+
+    /** GRP-046 step 1: promote and demote each write one system message. */
+    @Test
+    @SuppressWarnings("null")
+    void grp046_promoteAndDemoteEachWriteOneSystemMessage() {
+        User leader = persistUser("grp046-role-leader");
+        User member = persistUser("grp046-role-member");
+        GroupResponse created = groupService.createGroup(
+                uniqueName("grp046-role"), null, leader, List.of(member.getId()), null);
+
+        // Step 1. A promotes, demotes a member
+        groupMembershipService.updateMemberRole(leader, created.getId(), member.getId(), GroupRole.ELDER);
+        groupMembershipService.updateMemberRole(leader, created.getId(), member.getId(), GroupRole.MEMBER);
+
+        // Expected: one system message per action
+        assertThat(systemEventTypes(created.getId()))
+                .containsOnlyOnce(SystemEventType.USER_PROMOTED, SystemEventType.USER_DEMOTED);
+    }
+
+    /** GRP-046 step 2: a leadership transfer writes one system message. */
+    @Test
+    @SuppressWarnings("null")
+    void grp046_transferWritesOneSystemMessage() {
+        User leader = persistUser("grp046-transfer-leader");
+        User member = persistUser("grp046-transfer-member");
+        GroupResponse created = groupService.createGroup(
+                uniqueName("grp046-transfer"), null, leader, List.of(member.getId()), null);
+
+        // Step 2. A transfers leadership
+        groupMembershipService.transferLeadership(leader, created.getId(), member.getId());
+
+        // Expected: one system message for the transfer
+        assertThat(systemEventTypes(created.getId())).containsOnlyOnce(SystemEventType.LEADERSHIP_TRANSFERRED);
+    }
+
+    /** System event types in the group's history. */
+    @SuppressWarnings("null")
+    private List<SystemEventType> systemEventTypes(Long groupId) {
+        Group group = groupRepository.findById(groupId).orElseThrow();
+        return messageHistoryService.getGroupMessages(group, null, null, 100).stream()
+                .filter(response -> response.getMessageType() == MessageType.SYSTEM)
+                .map(MessageResponse::getSystemEventType)
+                .toList();
+    }
+
     /** Persists a unique user for this integration suite. */
     private User persistUser(String suffix) {
         return userRepository.saveAndFlush(new User(

@@ -1,6 +1,8 @@
 # Test Taxonomy and Automation Plan
 
-> Status: in progress (Phases 1 to 4 done, Phase 5 started)
+> Status: done. The remaining tests are written from each feature's
+> `docs/testing/features/<feature>/plan.md`; their coverage is tracked in
+> `docs/testing/README.md`.
 
 ## Intro
 
@@ -40,17 +42,20 @@ reference docs it produces live in a new `docs/testing/` folder.
 | Weekly scope | `@mutate`, `@multi_instance`, Docker-backed backend integration tests, Gatling smoke profile. |
 | Branch protection | Not now; the PR workflow is not a required check. |
 | Failure reporting | A failed weekly run opens a GitHub issue labelled `weekly-e2e`, or comments on the open one. |
+| Remaining tests | Tracked per feature in `docs/testing/features/<feature>/plan.md` and the `P0` coverage table of `docs/testing/README.md`, not in this record. |
 
-## The five axes
+## The six axes
 
 A test has one value on each axis. No axis implies another: Playwright does not
 imply a database write, and an ephemeral stack does not imply `@mutate`.
+`dependency` and `tags` may hold several values.
 
 | Axis | Question answered | chat-app values |
 |---|---|---|
 | **Test level** | What product boundary is proven? | `unit`, `api`, `component`, `browser E2E`, `external integration`, `performance`, `manual` |
 | **Runner** | What executes the test? | `JUnit`, `Vitest`, `Playwright`, `Gatling` |
 | **Wiring** | How is the browser connected to the backend? | `be`, `be_stub` (empty when there is no browser) |
+| **Dependency** | Which real external system must behave correctly for the test to prove its point? | `postgres`, `redis`, `rabbitmq`, `object_storage`, `media_worker` (empty when none; H2 is not one) |
 | **Environment** | Where does it run? | `PR CI`, `local`, `ephemeral stack`, `staging` |
 | **Tags** | Which suite selection or side effects apply? | `@smoke`, `@mutate`, `@multi_instance` |
 
@@ -87,7 +92,8 @@ level: a `FooIntegrationTest` can be `api` (H2) or `external integration`
 
 There is no BFF and no Git host in chat-app, so `bff`, `bff_stub` and `live_git`
 are not used. Do not invent wiring values for H2 vs Postgres, single vs multiple
-instances, or STOMP vs REST: use `test_level`, `environment`, `tags` or `notes`.
+instances, or STOMP vs REST: use `test_level`, `dependency`, `environment`,
+`tags` or `notes`.
 
 ### Environments
 
@@ -132,8 +138,8 @@ For each new test or matrix row, answer in order:
 3. If it uses a browser: real backend (`be`), or named fakes (`be_stub` +
    `stub`)?
 4. Does it need a real external dependency (RabbitMQ fan-out, RustFS,
-   media-processing worker)? Then it is external integration; decide the
-   environment.
+   media-processing worker)? Then it is external integration; name it in
+   `dependency` and decide the environment.
 5. Does it need more than one backend instance? Tag `@multi_instance`.
 6. Can it successfully write app data from the browser? Tag `@mutate`, gate it,
    ephemeral stack only.
@@ -150,7 +156,7 @@ generator.
 Columns:
 
 `id`, `title`, `preconditions`, `steps`, `expected_result`, `feature`,
-`priority`, `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`, `test_id`,
+`priority`, `test_level`, `runner`, `wiring`, `stub`, `dependency`, `environment`, `tags`, `test_id`,
 `automation_status`, `notes`
 
 - `id`: feature prefix + number, e.g. `GRP-001`. Never reused.
@@ -158,7 +164,7 @@ Columns:
   numbered actions, and what must be true after them. Written once per row (not
   pipe-separated).
 - `priority`: `P0` / `P1` / `P2`.
-- `test_level`, `runner`, `wiring`, `stub`, `environment`, `tags`:
+- `test_level`, `runner`, `wiring`, `stub`, `dependency`, `environment`, `tags`:
   pipe-separated and aligned by position when a row is covered at more than one
   level (e.g. `api|browser E2E`, `JUnit|Playwright`). Collapse identical values
   (`PR CI|PR CI` → `PR CI`).
@@ -279,13 +285,23 @@ No code changes.
 
 ### Phase 5 — Traceability matrices
 
-> Started. Each feature has a folder, `docs/testing/features/<feature>/`, with
-> its `matrix.csv` and a `plan.md` for the missing tests; new features follow the
-> same steps (`docs/testing/README.md`). The reference matrix,
+> Done for this record. Each feature has a folder,
+> `docs/testing/features/<feature>/`, with its `matrix.csv` and a `plan.md` for
+> the missing tests; new features follow the same steps
+> (`docs/testing/README.md`). The reference matrix,
 > `group-roles-and-permissions`, was written first and its plan is approved. All
-> seven matrices now exist: 259 rows, with 41 of 80 `P0` rows `done` (per feature
-> in `docs/testing/README.md`). Order of work: write the other six plans, then
-> the missing tests starting with the `P0` gaps of all features.
+> seven matrices exist: 259 rows, with 41 of 80 `P0` rows `done` when this
+> record closed (per feature in `docs/testing/README.md`). Notes:
+>
+> - A sixth axis, `dependency`, names the real external system a test proves,
+>   instead of splitting `external integration` into several levels. Every
+>   matrix has the column.
+> - JUnit tests can run on a disposable Postgres: `PostgresContainerSupport`
+>   starts one container per test JVM and gives each test class its own
+>   database, migrated by Flyway. `PostgresSchemaIntegrationTest` uses it; it is
+>   tagged `docker`, so it runs weekly.
+> - The missing tests are written next, starting with the reference plan. The
+>   six other plans are deferred; each is written before that feature's tests.
 >
 > Decided for `GRP-039`: the server ends a user's group subscription when their
 > kick, ban or leave commits, instead of relying on the client (record 15 Task

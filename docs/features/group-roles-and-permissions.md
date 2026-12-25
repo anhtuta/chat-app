@@ -49,6 +49,7 @@ Other rules:
 - A banned user is removed from the group and cannot rejoin or be added until unbanned. Ban reason: at most 500 characters.
 - Kicked or banned users can no longer edit or delete their old messages in the group.
 - Every role change or removal writes a system message. The affected user gets an immediate sidebar update with their new role, or `removed=true`.
+- A kicked, banned or leaving user stops receiving the group's messages at once: the server ends their group subscriptions on every instance after the change commits, whatever their client does (see [realtime delivery](./realtime-delivery.md)).
 
 ## Concurrency
 
@@ -59,9 +60,13 @@ Other rules:
 
 - Moderated edits and deletes are not pushed to other clients in realtime (record 15, Task 12.4, planned).
 - Realtime guards for archived groups are not built yet (Task 12.6, planned). Some Phase 13 tests are also still planned.
+- The chat page never loads the caller's permissions, so leaders and co-leaders see no edit or delete on others' messages (record 53, not fixed).
+- The Group Details dialog can lose the permissions it fetched when the sidebar entry changes, hiding the member actions (record 54, not fixed).
 
 ## Records
 
 - [15 Group roles and permissions](../records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md): full design and permission table
 - [23 Message moderation vs membership auth race](../records/bugs/23_MESSAGE_MODERATION_MEMBERSHIP_AUTH_RACE.md)
 - [24 Membership mutation: lock before auth](../records/bugs/24_MEMBERSHIP_MUTATION_AUTH_LOCK_ORDER.md)
+- [53 Moderators see no edit or delete on others' messages](../records/bugs/53_MODERATORS_SEE_NO_MESSAGE_ACTIONS.md)
+- [54 Group Details loses its permissions when the sidebar changes](../records/bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md)
