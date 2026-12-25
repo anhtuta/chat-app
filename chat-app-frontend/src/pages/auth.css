@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gradient-brand);
+  background: var(--color-primary);
   padding: 24px;
 }
 
@@ -13,7 +13,7 @@
   background: var(--color-surface);
   border-radius: 16px;
   padding: 32px;
-  box-shadow: 0 20px 60px var(--color-shadow-strong);
+  box-shadow: 0 20px 60px var(--color-shadow);
 }
 
 .auth-header {
@@ -23,12 +23,12 @@
 
 .auth-header h1 {
   margin: 0 0 8px;
-  color: var(--color-primary-soft);
+  color: var(--color-link);
 }
 
 .auth-header p {
   margin: 0;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 
 .auth-form {
@@ -42,13 +42,13 @@
   flex-direction: column;
   gap: 8px;
   font-weight: 600;
-  color: var(--color-text-heading);
+  color: var(--color-text-primary);
 }
 
 .auth-input {
   padding: 12px;
   border-radius: 10px;
-  border: 2px solid var(--color-border-soft);
+  border: 2px solid var(--color-border);
   font-size: 16px;
   transition: border-color 0.2s ease;
 }
@@ -62,8 +62,8 @@
   margin-top: 8px;
   width: 100%;
   padding: 12px;
-  background: var(--gradient-brand);
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   border: none;
   border-radius: 10px;
   font-size: 16px;
@@ -76,7 +76,7 @@
 
 .auth-submit:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 20px var(--color-shadow-medium);
+  box-shadow: 0 10px 20px var(--color-shadow);
 }
 
 .auth-submit:active {
@@ -90,8 +90,8 @@
 }
 
 .auth-error {
-  background: var(--color-auth-error-bg);
-  color: var(--color-auth-error-text);
+  background: var(--color-warning-bg);
+  color: var(--color-error);
   padding: 12px;
   border-radius: 10px;
   margin-bottom: 12px;
@@ -101,10 +101,10 @@
 .auth-footer {
   margin-top: 16px;
   text-align: center;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 
 .auth-footer a {
-  color: var(--color-primary-soft);
+  color: var(--color-link);
   font-weight: 700;
 }

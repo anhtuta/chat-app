@@ -13,7 +13,6 @@ import PersonAddAlt1OutlinedIcon from "@mui/icons-material/PersonAddAlt1Outlined
 import { getGroupMembers } from "../../services/api";
 import type { GroupMember } from "../../types/groups";
 import { GROUP_ROLES } from "../../constant/groupRoles";
-import { groupDetailsTextFieldSx } from "./groupDetailsFieldSx";
 import GroupMemberListItem from "./GroupMemberListItem";
 import AddGroupMemberDialog from "./AddGroupMemberDialog";
 import {
@@ -222,7 +221,6 @@ function GroupMemberList({
           size="small"
           placeholder="Search by username or full name"
           className="group-details-text-field"
-          sx={groupDetailsTextFieldSx}
         />
 
         <Typography variant="subtitle2" className="group-details-section-subtitle">

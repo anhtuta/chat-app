@@ -37,7 +37,6 @@ import {
   transferGroupLeadership,
   updateGroupMemberRole,
 } from "../../services/api";
-import { groupDetailsTextFieldSx } from "./groupDetailsFieldSx";
 
 interface GroupMemberListItemProps {
   groupId: number | string;
@@ -328,7 +327,6 @@ function GroupMemberListItem({
             onChange={(event) => setBanReason(event.target.value)}
             disabled={isBanning}
             slotProps={{ htmlInput: { maxLength: 500 } }}
-            sx={groupDetailsTextFieldSx}
           />
         </DialogContent>
         <DialogActions>
@@ -353,7 +351,7 @@ function GroupMemberListItem({
             Update the role for {displayName} (@{member.username}). Leadership cannot be assigned here —
             use Transfer leadership instead.
           </DialogContentText>
-          <FormControl fullWidth size="small" sx={groupDetailsTextFieldSx}>
+          <FormControl fullWidth size="small">
             <InputLabel id={`member-role-label-${member.userId}`}>Role</InputLabel>
             <Select
               labelId={`member-role-label-${member.userId}`}

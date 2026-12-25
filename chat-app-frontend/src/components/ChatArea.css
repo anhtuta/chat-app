@@ -12,8 +12,8 @@
 }
 
 .chat-header {
-  background: var(--gradient-brand);
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   padding: 20px;
   display: flex;
   justify-content: space-between;
@@ -27,9 +27,9 @@
 
 .logout-button {
   padding: 8px 16px;
-  background: var(--color-button-ghost);
-  color: white;
-  border: 1px solid var(--color-button-ghost-border);
+  background: transparent;
+  color: var(--color-on-primary);
+  border: 1px solid var(--color-on-primary);
   border-radius: 8px;
   font-size: 14px;
   cursor: pointer;
@@ -37,7 +37,8 @@
 }
 
 .logout-button:hover {
-  background: var(--color-button-ghost-hover);
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
 }
 
 .status {
@@ -48,11 +49,11 @@
 }
 
 .status.connected {
-  color: var(--color-status-live-text);
+  color: var(--color-status-success-text);
 }
 
 .status.disconnected {
-  color: var(--color-status-live-error);
+  color: var(--color-status-warning);
 }
 
 .loading-indicator {
@@ -125,15 +126,15 @@
 
 .message.sent {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
   margin-left: auto;
   text-align: right;
 }
 
 .message.received {
   background: var(--color-surface);
-  color: var(--color-text-muted);
-  box-shadow: 0 2px 5px var(--color-shadow-soft);
+  color: var(--color-text-primary);
+  box-shadow: 0 2px 5px var(--color-shadow);
 }
 
 .message.system {
@@ -148,17 +149,17 @@
 }
 
 .message.system.connected {
-  color: var(--color-status-live-text);
+  color: var(--color-on-selection);
   font-weight: 500;
-  background: var(--color-status-success-soft);
+  background: var(--color-selection-bg);
   border-radius: 8px;
   padding: 8px 16px;
 }
 
 .message.system.disconnected {
-  color: var(--color-status-live-error);
+  color: var(--color-warning-text);
   font-weight: 500;
-  background: var(--color-status-error-soft);
+  background: var(--color-warning-bg);
   border-radius: 8px;
   padding: 8px 16px;
 }
@@ -196,8 +197,8 @@
 
 .send-button {
   padding: 12px 30px;
-  background: var(--gradient-brand);
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   border: none;
   border-radius: 10px;
   font-size: 16px;

@@ -91,7 +91,7 @@ function JoinGroupPage({ isAuthenticated }: JoinGroupPageProps) {
     <div className="join-group-page-wrapper">
       <Box
         sx={{
-          background: "var(--gradient-brand)",
+          background: "var(--color-primary)",
           minHeight: "100vh",
           display: "flex",
           alignItems: "center",
@@ -104,7 +104,7 @@ function JoinGroupPage({ isAuthenticated }: JoinGroupPageProps) {
             sx={{
               p: 4,
               borderRadius: 2,
-              boxShadow: "0 8px 32px 0 var(--color-shadow-brand)",
+              boxShadow: "0 8px 32px 0 var(--color-shadow)",
             }}
           >
             <Box sx={{ textAlign: "center", mb: 3 }}>
@@ -151,7 +151,7 @@ function JoinGroupPage({ isAuthenticated }: JoinGroupPageProps) {
                   disabled={isJoining || !tokenInput.trim()}
                   sx={{ py: 1.5, mb: 2 }}
                 >
-                  {isJoining ? <CircularProgress size={24} sx={{ color: "var(--color-surface)" }} /> : "Join group"}
+                  {isJoining ? <CircularProgress size={24} sx={{ color: "var(--color-on-primary)" }} /> : "Join group"}
                 </Button>
               </form>
             )}

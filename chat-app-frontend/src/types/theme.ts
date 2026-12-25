@@ -1,13 +1,4 @@
-export type KnownThemeId =
-  | "forest"
-  | "ocean"
-  | "arcticBlue"
-  | "mossNight"
-  | "darkSlate"
-  | "darkNeon"
-  | "darkForest"
-  | "darkOcean"
-  | "darkPurple";
+export type KnownThemeId = "forest" | "ocean" | "arcticBlue" | "darkSlate" | "darkForest" | "darkPurple";
 
 export type ThemeId = KnownThemeId | (string & {});
 
@@ -16,24 +7,42 @@ export interface ThemeOption {
   label: string;
 }
 
-export interface ThemeColorTokens {
-  primary: string;
-  primaryDark: string;
-  primarySoft: string;
-  surface: string;
-  shadowBrand: string;
-}
+/** A color role from the design canvas. Each maps onto one `--color-*` CSS variable. */
+export type TokenName =
+  | "bg"
+  | "side"
+  | "panel"
+  | "bubble"
+  | "line"
+  | "line2"
+  | "ink"
+  | "ink2"
+  | "muted"
+  | "acc"
+  | "accInk"
+  | "soft"
+  | "softInk"
+  | "hover"
+  | "field"
+  | "link"
+  | "danger"
+  | "dangerInk"
+  | "warnBg"
+  | "warnInk"
+  | "warnLine"
+  | "ok"
+  | "warnDot"
+  | "disabled"
+  | "avInk"
+  | "ring"
+  | "shadow"
+  | "overlay";
 
-export interface ThemeGradientTokens {
-  brand: string;
+export interface ThemePreset {
+  id: KnownThemeId;
+  label: string;
+  mode: "light" | "dark";
+  tokens: Record<TokenName, string>;
 }
 
 export type ThemeCssVars = Record<string, string>;
-
-export interface ResolvedTheme {
-  id: ThemeId;
-  label: string;
-  colorTokens: ThemeColorTokens;
-  gradientTokens: ThemeGradientTokens;
-  cssVars: ThemeCssVars;
-}

@@ -1,8 +1,4 @@
 /* ChatAreaHeader styling */
-.chat-area-header-appbar {
-  background-color: var(--color-primary) !important;
-}
-
 .chat-area-header-toolbar {
   justify-content: flex-start !important;
 }
@@ -20,9 +16,9 @@
 }
 
 .chat-area-header-status-box.connected {
-  background-color: var(--color-status-success-bg) !important;
+  background-color: var(--color-selection-bg);
 }
 
 .chat-area-header-status-box.disconnected {
-  background-color: var(--color-status-error-bg) !important;
+  background-color: var(--color-warning-bg);
 }

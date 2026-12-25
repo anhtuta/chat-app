@@ -17,7 +17,7 @@
   padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: var(--color-surface-muted);
+  background: var(--color-surface);
 }
 
 .chat-message-media-draft-header {
@@ -96,32 +96,11 @@
 .chat-message-media-error {
   display: block;
   margin-top: 10px !important;
-  color: var(--color-status-error-text) !important;
+  color: var(--color-error) !important;
 }
 
 .chat-message-input {
   width: 100%;
-}
-
-.chat-message-input .MuiOutlinedInput-root {
-  color: var(--color-text-primary);
-}
-
-.chat-message-input .MuiOutlinedInput-root fieldset {
-  border-color: var(--color-border);
-}
-
-.chat-message-input .MuiOutlinedInput-root:hover fieldset {
-  border-color: var(--color-border-strong);
-}
-
-.chat-message-input .MuiOutlinedInput-root.Mui-focused fieldset {
-  border-color: var(--color-primary);
-}
-
-.chat-message-input .MuiOutlinedInput-input::placeholder {
-  color: var(--color-text-secondary);
-  opacity: 0.7;
 }
 
 .chat-send-button {
@@ -137,7 +116,7 @@
 
 .chat-message-attach-button:hover {
   border-color: var(--color-border-strong) !important;
-  background: var(--color-surface-muted) !important;
+  background: var(--color-surface) !important;
 }
 
 .chat-send-button.Mui-disabled {
