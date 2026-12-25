@@ -327,7 +327,7 @@ Publish routing key "group.42"
 
 |          |                                                                                                                                                                                      |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Pros** | Fixed topology (3 exchanges total); selective instance delivery; one queue per instance; supports exact keys today; room for patterns later (e.g. `group.*`, `user.*.group-updates`) |
+| **Pros** | Fixed topology (one topic exchange per traffic class: public, groups, user updates; see [RabbitMQ topology](../rabbitmq-topology.md) for every exchange in use); selective instance delivery; one queue per instance; supports exact keys today; room for patterns later (e.g. `group.*`, `user.*.group-updates`) |
 | **Cons** | Must manage dynamic bindings on subscribe/unsubscribe; slightly more complex than fanout envelope                                                                                    |
 
 ## Side-by-side for our problem
