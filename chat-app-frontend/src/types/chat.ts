@@ -108,7 +108,7 @@ export interface PendingMediaCompletion {
   attachments: CompleteMediaAttachmentInput[];
 }
 
-export interface GroupMessagesQuery {
+export interface MessageHistoryQuery {
   beforeTimestamp?: string | null;
   beforeId?: number | null;
   size?: number;

@@ -7,16 +7,15 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **7 are resolved** and **41 remain**, 15 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **9 are resolved** and **39 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
 It is still not production-ready. Release blockers:
 
 1. Media completion trusts the client-declared size (DEBT-004).
 2. Malware scanning always succeeds (DEBT-005).
 
-Three findings became more important than the original audit suggested:
+Two open findings became more important than the original audit suggested:
 
-- **DEBT-036:** public chat history returns the *oldest* 100 messages, so newer ones disappear on reload.
 - **DEBT-037:** the `User` stored in the Redis session includes the BCrypt password hash.
 - **DEBT-005:** the placeholder scan also sleeps one second per attachment inside a database transaction.
 
@@ -27,11 +26,11 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 | Priority | Open | Partly fixed |
 |---|---|---|
 | **P0** | 004, 005 | |
-| **P1** | 009, 013, 015, 017, 018, 036 | 007, 011 |
-| **P2** | 020, 021, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 010, 012, 016, 019, 023, 029, 032, 035 |
+| **P1** | 009, 013, 015, 017, 018 | 007, 011 |
+| **P2** | 020, 021, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 001, 002, 003, 006, 034, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 006, 010, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -231,21 +230,6 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 - Production configuration fails fast when secrets are absent or equal known defaults.
 - Infrastructure is not internet-addressable.
 
-### DEBT-036: Public history returns the oldest 100 messages
-
-**Status:** open; raised from P3
-
-**Evidence:** `repository/MessageRepository.java:21` selects public message IDs with `ORDER BY m.timestamp ASC LIMIT 100`, and `MessageHistoryService.getPublicMessages` returns exactly those.
-
-**Impact:** once the public room has more than 100 messages, newer ones appear in realtime but vanish on reload. There is no way to page to them.
-
-**Remediation:** return the latest page and add the cursor pagination that group history already has.
-
-**Acceptance criteria**
-
-- With more than 100 public messages, a reload shows the newest ones.
-- Older messages can be reached by paging.
-
 ## P2 — Medium
 
 ### DEBT-008: Cookie-authenticated APIs opt out of CSRF protection
@@ -264,16 +248,6 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 - Hostile-origin writes are covered by a regression test.
 - Cookie attributes are explicit.
-
-### DEBT-010: A late public-chat response can overwrite the active group
-
-**Status:** partly fixed. Group loads now check the active chat before changing state (`pages/ChatPage.tsx:481`).
-
-**Remaining evidence:** `ChatPage.tsx:449-460` (`loadMessages`) has no such check. Opening the public chat and quickly switching to a group can show public messages under the group's header. It also clears the group's loading state early.
-
-**Remediation:** apply the same check to `loadMessages`.
-
-**Acceptance criteria:** a deterministic test switches from public to a group before the public response arrives.
 
 ### DEBT-012: Cross-service contracts are duplicated
 
@@ -539,7 +513,9 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 | **DEBT-002:** clients could spoof system messages | The `[SYSTEM]` prefix branch was removed ([record 49](records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)), and clients can no longer send directly to topics ([record 48](records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md)) | The legacy `classic.html` still decides by text (DEBT-033) |
 | **DEBT-003:** kicked or banned users kept group subscriptions | `GroupSubscriptionRevocationService` ends them on every instance after commit, and a re-check covers the subscribe race ([record 15](records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md)) | Incomplete on other instances if the broker publish fails (DEBT-026) |
 | **DEBT-006:** unauthenticated media trigger was on by default | `media-processing.local-trigger.enabled` defaults to false, and the controller is not registered without it | No authentication or bucket allowlist when enabled, so keep it to local use |
+| **DEBT-010:** a late public-chat response could overwrite the active group | The public chat uses the same guarded loader as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | None |
 | **DEBT-034:** unsupported frontend toolchain | Vite 8, Vitest 5, TypeScript 5.9 with `strict: true` ([record 14](records/tasks/14_FRONTEND_TYPESCRIPT_MIGRATION.md)) | None |
+| **DEBT-036:** public history returned the oldest 100 messages | It returns the newest page and has the same cursor paging as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | The legacy `classic.html` shows only the latest 100 |
 | **DEBT-046:** fragile ignore rules | Module `.gitignore` files cover environment files, Node output, build output, and `docker/data` | None found |
 | **DEBT-047:** stale operational documentation | `docs/features/` describes current behavior with known gaps, draft and in-progress records carry a status, and the `make` targets named in the feature, testing, and README docs exist | Commands are not checked in CI; older records were not re-checked |
 
@@ -573,12 +549,10 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ### Phase 1: Small fixes with high value
 
-1. Return the latest public messages (036).
-2. Guard the public-chat load (010).
-3. Move `RequireAuth` to module scope (028).
-4. Keep the draft when a send fails (029).
-5. Stop storing the password hash in sessions (037).
-6. Upgrade React Router (016).
+1. Move `RequireAuth` to module scope (028).
+2. Keep the draft when a send fails (029).
+3. Stop storing the password hash in sessions (037).
+4. Upgrade React Router (016).
 
 ### Phase 2: Protect accounts and deployments
 
@@ -602,9 +576,9 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 ## Suggested ownership
 
 - **Security/platform:** DEBT-008, 013-019, 032, 043-045.
-- **Backend/realtime:** DEBT-004, 005, 009, 015, 025, 026, 031, 036, 037.
+- **Backend/realtime:** DEBT-004, 005, 009, 015, 025, 026, 031, 037.
 - **Media platform:** DEBT-004, 005, 007, 011, 012, 020-024, 042.
-- **Frontend:** DEBT-009, 010, 016, 027-030, 033, 035, 038-041.
+- **Frontend:** DEBT-009, 016, 027-030, 033, 035, 038-041.
 - **Product/privacy:** DEBT-015, 024, 030, 048.
 
 ## Audit limitations

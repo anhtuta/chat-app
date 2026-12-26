@@ -63,3 +63,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 53 | [Moderators see no edit or delete on others' messages](./bugs/53_MODERATORS_SEE_NO_MESSAGE_ACTIONS.md) | bug | group-roles-and-permissions |
 | 54 | [Group Details loses its permissions when the sidebar changes](./bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md) | bug | group-roles-and-permissions |
 | 55 | [Frontend UI redesign](./tasks/55_FRONTEND_UI_REDESIGN.md) | feature | |
+| 56 | [Public history returns the oldest messages](./bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md) | bug | messaging |

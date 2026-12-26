@@ -7,7 +7,7 @@ import type { AuthCheckResponse, LoginResponse, RegisterResponse, ApiErrorRespon
 import type {
   ChatMessage,
   CompleteMediaAttachmentInput,
-  GroupMessagesQuery,
+  MessageHistoryQuery,
   PrepareMediaMessageRequest,
   PrepareMediaMessageResponse,
   RequestMultipartPartUrlsResponse,
@@ -425,24 +425,25 @@ export async function joinGroupByToken(token: string): Promise<GroupMember> {
 }
 
 /**
- * Get public chat messages
+ * Get a page of public chat messages
  */
-export async function getPublicMessages(): Promise<ChatMessage[]> {
-  const response = await fetch(`${API_BASE_URL}/api/messages/public`, {
-    credentials: "include",
-  });
-  if (response.ok) {
-    return response.json();
-  }
-  return handleErrorResponse(response);
+export async function getPublicMessages(query: MessageHistoryQuery = {}): Promise<ChatMessage[]> {
+  return getMessageHistory("/api/messages/public", query);
 }
 
 /**
- * Get group messages
+ * Get a page of group messages
  */
 export async function getGroupMessages(
   groupId: number | string,
-  { beforeTimestamp, beforeId, size = 10 }: GroupMessagesQuery = {},
+  query: MessageHistoryQuery = {},
+): Promise<ChatMessage[]> {
+  return getMessageHistory(`/api/messages/groups/${groupId}`, query);
+}
+
+async function getMessageHistory(
+  path: string,
+  { beforeTimestamp, beforeId, size = 10 }: MessageHistoryQuery,
 ): Promise<ChatMessage[]> {
   const queryParams = new URLSearchParams({ size: String(size) });
 
@@ -454,12 +455,9 @@ export async function getGroupMessages(
     queryParams.set("beforeId", String(beforeId));
   }
 
-  const response = await fetch(
-    `${API_BASE_URL}/api/messages/groups/${groupId}?${queryParams.toString()}`,
-    {
-      credentials: "include",
-    },
-  );
+  const response = await fetch(`${API_BASE_URL}${path}?${queryParams.toString()}`, {
+    credentials: "include",
+  });
   if (response.ok) {
     return response.json();
   }

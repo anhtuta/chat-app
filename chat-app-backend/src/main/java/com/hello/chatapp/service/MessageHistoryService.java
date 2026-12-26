@@ -26,12 +26,21 @@ public class MessageHistoryService {
         this.messageResponseMapper = messageResponseMapper;
     }
 
+    /**
+     * Returns the newest page of public messages, or the page before the cursor, oldest message first.
+     */
     @Transactional(readOnly = true)
-    public List<MessageResponse> getPublicMessages() {
-        List<Long> messageIds = messageRepository.findAllPublicMessageIds();
-        return toResponsesWithMedia(messageIds, false);
+    public List<MessageResponse> getPublicMessages(Instant beforeTimestamp, Long beforeId, int size) {
+        boolean hasCursor = beforeTimestamp != null && beforeId != null;
+        List<Long> messageIds = hasCursor
+                ? messageRepository.findPublicMessageIdsBeforeCursor(beforeTimestamp, beforeId, PageRequest.of(0, size))
+                : messageRepository.findLatestPublicMessageIds(PageRequest.of(0, size));
+        return toResponsesWithMedia(messageIds);
     }
 
+    /**
+     * Returns the newest page of a group's messages, or the page before the cursor, oldest message first.
+     */
     @Transactional(readOnly = true)
     public List<MessageResponse> getGroupMessages(
             Group group,
@@ -42,10 +51,13 @@ public class MessageHistoryService {
         List<Long> messageIds = hasCursor
                 ? messageRepository.findGroupMessageIdsBeforeCursor(group, beforeTimestamp, beforeId, PageRequest.of(0, size))
                 : messageRepository.findLatestGroupMessageIds(group, PageRequest.of(0, size));
-        return toResponsesWithMedia(messageIds, true);
+        return toResponsesWithMedia(messageIds);
     }
 
-    private List<MessageResponse> toResponsesWithMedia(List<Long> idsInQueryOrder, boolean ascendingOutput) {
+    /**
+     * Loads the messages with their media and returns them in reverse query order (oldest first).
+     */
+    private List<MessageResponse> toResponsesWithMedia(List<Long> idsInQueryOrder) {
         if (idsInQueryOrder.isEmpty()) {
             return Collections.emptyList();
         }
@@ -65,11 +77,8 @@ public class MessageHistoryService {
                 .toList();
 
         // Keep the response in ascending order so UI can prepend older pages safely.
-        if (ascendingOutput) {
-            java.util.ArrayList<MessageResponse> ascending = new java.util.ArrayList<>(responses);
-            Collections.reverse(ascending);
-            return ascending;
-        }
-        return responses;
+        java.util.ArrayList<MessageResponse> ascending = new java.util.ArrayList<>(responses);
+        Collections.reverse(ascending);
+        return ascending;
     }
 }

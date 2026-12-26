@@ -309,14 +309,13 @@ function ChatArea({
 
   useEffect(() => {
     if (
-      chatId === "public" ||
       isLoading ||
       isLoadingOlder ||
       !hasMoreMessages ||
       !onLoadOlderMessages ||
       !displayMessages.length
     ) {
-      if (chatId === "public" || !hasMoreMessages) {
+      if (!hasMoreMessages) {
         setShowLoadOlderFallback(false);
       }
       return;

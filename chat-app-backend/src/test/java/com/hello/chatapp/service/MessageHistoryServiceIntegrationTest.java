@@ -28,6 +28,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,13 +82,67 @@ class MessageHistoryServiceIntegrationTest {
         message.addAttachment(attachment);
         messageRepository.saveAndFlush(message);
 
-        List<MessageResponse> responses = messageHistoryService.getPublicMessages();
+        List<MessageResponse> responses = messageHistoryService.getPublicMessages(null, null, 10);
 
         assertThat(responses).hasSize(1);
         assertThat(responses.getFirst().getMessageType()).isEqualTo(MessageType.IMAGE);
         assertThat(responses.getFirst().getAttachments()).hasSize(1);
         assertThat(responses.getFirst().getAttachments().getFirst().getOriginalFilename()).isEqualTo("public-photo.png");
         assertThat(responses.getFirst().getAttachments().getFirst().getContentUrl()).isNotBlank();
+    }
+
+    /**
+     * MSG-033 Public history returns the newest page, oldest message first.
+     */
+    @Test
+    void msg033_getPublicMessages_returnsNewestPageOldestFirst() {
+        // Preconditions: more than 100 public messages and a newer group message.
+        User user = userRepository.saveAndFlush(new User("public-user", "secret", "Public User"));
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        List<Long> publicIds = new ArrayList<>();
+        for (int i = 0; i < 105; i++) {
+            publicIds.add(saveText(user, null, start.plusSeconds(i)).getId());
+        }
+        Group group = groupRepository.saveAndFlush(new Group("Other chat", user));
+        saveText(user, group, start.plusSeconds(1000));
+
+        // Step 1. Request the public history without a cursor.
+        List<MessageResponse> responses = messageHistoryService.getPublicMessages(null, null, 100);
+
+        // Expected: the newest 100 public messages, oldest first, without the group message.
+        assertThat(responses).extracting(MessageResponse::getId)
+                .containsExactlyElementsOf(publicIds.subList(5, 105));
+    }
+
+    /**
+     * MSG-034 Paging back through public history misses and repeats nothing.
+     */
+    @Test
+    void msg034_getPublicMessages_pagesBackWithoutGapsOrRepeats() {
+        // Preconditions: more than two pages; messages on both sides of a page border share one timestamp.
+        User user = userRepository.saveAndFlush(new User("public-user", "secret", "Public User"));
+        Group group = groupRepository.saveAndFlush(new Group("Other chat", user));
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        List<Long> publicIds = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            publicIds.add(saveText(user, null, start.plusSeconds(i / 4)).getId());
+        }
+        saveText(user, group, start);
+
+        // Steps 1 and 2. Request the newest page, then older pages with the oldest message as cursor.
+        List<Long> pagedIds = new ArrayList<>();
+        List<Integer> pageSizes = new ArrayList<>();
+        List<MessageResponse> page = messageHistoryService.getPublicMessages(null, null, 3);
+        while (!page.isEmpty()) {
+            pageSizes.add(page.size());
+            pagedIds.addAll(0, page.stream().map(MessageResponse::getId).toList());
+            MessageResponse oldest = page.getFirst();
+            page = messageHistoryService.getPublicMessages(oldest.getTimestamp(), oldest.getId(), 3);
+        }
+
+        // Expected: 1. Every public message is returned exactly once. 2. The last page is shorter.
+        assertThat(pagedIds).containsExactlyElementsOf(publicIds);
+        assertThat(pageSizes).containsExactly(3, 3, 1);
     }
 
     @Test
@@ -142,6 +197,16 @@ class MessageHistoryServiceIntegrationTest {
         assertThat(responses.getFirst().getDeletedAt()).isNotNull();
         assertThat(responses.getFirst().getDeletedBy()).isNotNull();
         assertThat(responses.getFirst().getDeletedBy().getUsername()).isEqualTo("moderator-user");
+    }
+
+    /**
+     * Saves a text message in the group, or in the public chat when the group is null.
+     */
+    private Message saveText(User user, Group group, Instant timestamp) {
+        Message message = new Message(user, "text");
+        message.setGroup(group);
+        message.setTimestamp(timestamp);
+        return messageRepository.saveAndFlush(message);
     }
 
     private MessageMedia buildAttachment(String filename, int order) {
