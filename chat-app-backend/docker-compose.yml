@@ -224,9 +224,12 @@ services:
       MEDIA_PROCESSING_ROUTING_KEY: ${MEDIA_PROCESSING_ROUTING_KEY:-media.processing.video}
       MEDIA_PROCESSING_CALLBACK_TOKEN: ${MEDIA_PROCESSING_CALLBACK_TOKEN:-change-me-in-production}
       SERVER_PORT: 9010
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
       LOGGING_LEVEL_COM_HELLO_CHATAPP: ${LOG_LEVEL:-INFO}
     ports:
       - "9010:9010"
+      # Actuator. Loopback only: it has no login.
+      - "127.0.0.1:9030:9030"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:9010/health"]
       interval: 30s
@@ -284,6 +287,7 @@ services:
       MEDIA_PROCESSING_ROUTING_KEY: ${MEDIA_PROCESSING_ROUTING_KEY:-media.processing.video}
       MEDIA_PROCESSING_CALLBACK_TOKEN: ${MEDIA_PROCESSING_CALLBACK_TOKEN:-change-me-in-production}
       SERVER_PORT: 9010
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
       LOGGING_LEVEL_COM_HELLO_CHATAPP: ${LOG_LEVEL:-INFO}
     ports:
       - "9011:9010"
@@ -346,6 +350,7 @@ services:
       MEDIA_PROCESSING_ROUTING_KEY: ${MEDIA_PROCESSING_ROUTING_KEY:-media.processing.video}
       MEDIA_PROCESSING_CALLBACK_TOKEN: ${MEDIA_PROCESSING_CALLBACK_TOKEN:-change-me-in-production}
       SERVER_PORT: 9010
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
       LOGGING_LEVEL_COM_HELLO_CHATAPP: ${LOG_LEVEL:-INFO}
     ports:
       - "9012:9010"

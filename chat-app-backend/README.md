@@ -96,6 +96,7 @@ Terminal 2 - Instance 2:
 ```bash
 java -jar target/chat-app-0.0.1-SNAPSHOT.jar \
   --server.port=9011 \
+  --management.server.port=9031 \
   --spring.application.instance-id=instance-2
 ```
 
@@ -104,6 +105,7 @@ Terminal 3 - Instance 3 (optional):
 ```bash
 java -jar target/chat-app-0.0.1-SNAPSHOT.jar \
   --server.port=9012 \
+  --management.server.port=9032 \
   --spring.application.instance-id=instance-3
 ```
 

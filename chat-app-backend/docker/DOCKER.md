@@ -73,7 +73,7 @@ For production deployment:
 
 4. **Health checks:**
    - `GET /health` is the liveness probe (process up; no database/broker check)
-   - `GET /actuator/health` is Actuator dependency health
+   - `GET /actuator/health` on the management port `9030` is Actuator dependency health. That port has no login: never publish it beyond loopback or a private network
    - Compose instances and the Dockerfile probe `http://localhost:9010/health`
 
 5. **Logging:**

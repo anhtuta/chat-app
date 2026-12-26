@@ -7,13 +7,12 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **6 are resolved** and **42 remain**, 15 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **7 are resolved** and **41 remain**, 15 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
 It is still not production-ready. Release blockers:
 
-1. Non-health Actuator endpoints are unauthenticated (DEBT-001).
-2. Media completion trusts the client-declared size (DEBT-004).
-3. Malware scanning always succeeds (DEBT-005).
+1. Media completion trusts the client-declared size (DEBT-004).
+2. Malware scanning always succeeds (DEBT-005).
 
 Three findings became more important than the original audit suggested:
 
@@ -27,12 +26,12 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 
 | Priority | Open | Partly fixed |
 |---|---|---|
-| **P0** | 001, 004, 005 | |
+| **P0** | 004, 005 | |
 | **P1** | 009, 013, 015, 017, 018, 036 | 007, 011 |
 | **P2** | 020, 021, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 010, 012, 016, 019, 023, 029, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 002, 003, 006, 034, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 006, 034, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -58,24 +57,6 @@ Priority changes since the audit:
 Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/chatapp/`, worker paths to `media-processing/src/main/java/com/hello/mediaprocessing/`, and frontend paths to `chat-app-frontend/src/`, unless they start with a module name.
 
 ## P0 — Critical
-
-### DEBT-001: Non-health Actuator endpoints are publicly accessible
-
-**Status:** open
-
-**Evidence**
-
-- `config/SecurityConfig.java:64` ends with `anyRequest().permitAll()`; only `/api/**` and `/ws/**` need a login. An anonymous request to `/actuator/threaddump` or `/actuator/prometheus` passes the security chain, while `/api/groups` gets 401.
-- `chat-app-backend/src/main/resources/application.yaml:50` exposes `metrics`, `prometheus`, `threaddump`, and `metrics-tags`.
-
-**Impact:** anonymous callers can read thread state, internal metrics, and route behavior. Thread dumps are also expensive enough to help a denial of service.
-
-**Remediation:** expose only health publicly. Put management endpoints on an internal port or network, or require an administrative identity for `/actuator/**`. Prometheus scrapes `/actuator/prometheus`, so give it access at the same time.
-
-**Acceptance criteria**
-
-- Anonymous requests to Prometheus, metrics, and thread-dump endpoints return 401/403 or are unreachable.
-- Security tests cover each exposed management endpoint.
 
 ### DEBT-004: Media size limits are bypassable at upload completion
 
@@ -490,7 +471,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 - `WebSocketProvider`, `services/api.ts`, and multipart upload have no direct tests.
 - The worker has no RabbitMQ consumer test.
 - `bot-simulator` has no tests.
-- Nothing covers Actuator access or hostile origins.
+- Nothing covers hostile origins.
 
 **Remediation:** add these alongside the fix for each related finding.
 
@@ -554,6 +535,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 | Finding | Resolution | Residual |
 |---|---|---|
+| **DEBT-001:** Actuator endpoints were public | Actuator runs on its own port (`management.server.port`, 9030), bound to loopback; Compose publishes it on the host's loopback only. `ActuatorExposureIntegrationTest` covers the exposed endpoints | No login on the management port, so it must stay off public networks |
 | **DEBT-002:** clients could spoof system messages | The `[SYSTEM]` prefix branch was removed ([record 49](records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)), and clients can no longer send directly to topics ([record 48](records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md)) | The legacy `classic.html` still decides by text (DEBT-033) |
 | **DEBT-003:** kicked or banned users kept group subscriptions | `GroupSubscriptionRevocationService` ends them on every instance after commit, and a re-check covers the subscribe race ([record 15](records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md)) | Incomplete on other instances if the broker publish fails (DEBT-026) |
 | **DEBT-006:** unauthenticated media trigger was on by default | `media-processing.local-trigger.enabled` defaults to false, and the controller is not registered without it | No authentication or bucket allowlist when enabled, so keep it to local use |
@@ -578,7 +560,7 @@ Run on 2026-12-26:
 - Backend integration tests on H2: **101 passed**.
 - Media-processing: **78 passed**.
 - Dependency audits: frontend 28 advisories (19 in production dependencies); `e2e` none.
-- Security probe (temporary, not committed): requests from a foreign origin to `/api/groups`, `/ws/info`, and a SockJS WebSocket path returned 403 `Invalid CORS request`. The same WebSocket path from an allowed origin returned 401. Anonymous Actuator requests were not blocked by the security chain.
+- Security probe (temporary, not committed): requests from a foreign origin to `/api/groups`, `/ws/info`, and a SockJS WebSocket path returned 403 `Invalid CORS request`. The same WebSocket path from an allowed origin returned 401. Anonymous Actuator requests were not blocked by the security chain (DEBT-001, fixed since).
 
 Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulator`. The security probe used Spring's MVC test slice, not a deployed server.
 
@@ -586,9 +568,8 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ### Phase 0: Close the release blockers
 
-1. Lock down Actuator (001).
-2. Enforce the real upload size in the backend and worker (004, 021).
-3. Add real malware scanning outside the transaction (005).
+1. Enforce the real upload size in the backend and worker (004, 021).
+2. Add real malware scanning outside the transaction (005).
 
 ### Phase 1: Small fixes with high value
 
@@ -620,7 +601,7 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ## Suggested ownership
 
-- **Security/platform:** DEBT-001, 008, 013-019, 032, 043-045.
+- **Security/platform:** DEBT-008, 013-019, 032, 043-045.
 - **Backend/realtime:** DEBT-004, 005, 009, 015, 025, 026, 031, 036, 037.
 - **Media platform:** DEBT-004, 005, 007, 011, 012, 020-024, 042.
 - **Frontend:** DEBT-009, 010, 016, 027-030, 033, 035, 038-041.

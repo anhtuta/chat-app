@@ -44,6 +44,11 @@ spring:
         await-termination-period: 30s
 
 management:
+  server:
+    # Actuator has no login, so it gets its own port that only this machine can reach.
+    # Compose binds it to all container interfaces but publishes it on the host's loopback only.
+    port: 9030
+    address: 127.0.0.1
   endpoints:
     web:
       exposure:
