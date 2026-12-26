@@ -1,8 +1,8 @@
 import { createTheme, type Theme } from "@mui/material";
-import type { KnownThemeId, ThemeCssVars, ThemeId, ThemeOption, ThemePreset, TokenName } from "../types/theme";
+import type { ThemeCssVars, ThemeId, ThemeOption, ThemePreset, TokenName } from "../types/theme";
 
 export const THEME_STORAGE_KEY = "chat-app-theme";
-export const DEFAULT_THEME_ID: KnownThemeId = "forest";
+export const DEFAULT_THEME_ID: ThemeId = "forest";
 
 /** Each token's CSS variable. Component CSS reads only these names. */
 export const TOKEN_CSS_VARS: Record<TokenName, string> = {
@@ -60,11 +60,11 @@ const darkStatus: Record<StatusTokenName, string> = {
     warnDot: "#FFB547",
 };
 
-function light(id: KnownThemeId, label: string, tokens: ModeTokens): ThemePreset {
+function light(id: ThemeId, label: string, tokens: ModeTokens): ThemePreset {
     return { id, label, mode: "light", tokens: { ...lightStatus, ...tokens } };
 }
 
-function dark(id: KnownThemeId, label: string, tokens: ModeTokens): ThemePreset {
+function dark(id: ThemeId, label: string, tokens: ModeTokens): ThemePreset {
     return { id, label, mode: "dark", tokens: { ...darkStatus, ...tokens } };
 }
 
@@ -212,7 +212,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 export const themeOptions: ThemeOption[] = THEME_PRESETS.map(({ id, label }) => ({ id, label }));
 
 /** The preset for a stored id, or the default preset when the id is unknown (e.g. a removed theme). */
-export function getThemePreset(themeId: ThemeId): ThemePreset {
+export function getThemePreset(themeId: string): ThemePreset {
     return (
         THEME_PRESETS.find((preset) => preset.id === themeId) ??
         THEME_PRESETS.find((preset) => preset.id === DEFAULT_THEME_ID)!

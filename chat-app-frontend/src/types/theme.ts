@@ -1,6 +1,4 @@
-export type KnownThemeId = "forest" | "ocean" | "arcticBlue" | "darkSlate" | "darkForest" | "darkPurple";
-
-export type ThemeId = KnownThemeId | (string & {});
+export type ThemeId = "forest" | "ocean" | "arcticBlue" | "darkSlate" | "darkForest" | "darkPurple";
 
 export interface ThemeOption {
   id: ThemeId;
@@ -39,7 +37,7 @@ export type TokenName =
   | "overlay";
 
 export interface ThemePreset {
-  id: KnownThemeId;
+  id: ThemeId;
   label: string;
   mode: "light" | "dark";
   tokens: Record<TokenName, string>;

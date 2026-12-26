@@ -157,7 +157,7 @@ function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
 
 function App() {
   const [selectedThemeId, setSelectedThemeId] = useState<ThemeId>(
-    () => (localStorage.getItem(THEME_STORAGE_KEY) || DEFAULT_THEME_ID) as ThemeId,
+    () => getThemePreset(localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID).id,
   );
 
   const preset = useMemo(() => getThemePreset(selectedThemeId), [selectedThemeId]);
