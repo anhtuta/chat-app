@@ -162,6 +162,21 @@ describe("ChatPage edits and deletes from other users", () => {
     expect(shown()?.[10]).toBe("deleted");
   });
 
+  it("shows a delete that follows an edit within the same millisecond", async () => {
+    openGroup();
+    await waitFor(() => expect(shown()).toHaveLength(10));
+
+    act(() => sendChatEvent({ ...edited(20, "changed"), freshnessKey: "2026-01-02T00:00:00.123100Z" }));
+    act(() => sendChatEvent({
+      ...edited(20, ""),
+      content: null,
+      deletedAt: "2026-01-02T00:00:00.123900Z",
+      freshnessKey: "2026-01-02T00:00:00.123900Z",
+    }));
+
+    expect(shown()?.[0]).toBe("deleted");
+  });
+
   it("keeps an edit that arrives while the first page is loading", async () => {
     let resolvePage: (messages: ChatMessage[]) => void = () => {};
     vi.mocked(api.getGroupMessages).mockReturnValue(new Promise((resolve) => { resolvePage = resolve; }));

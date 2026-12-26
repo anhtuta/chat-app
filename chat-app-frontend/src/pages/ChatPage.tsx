@@ -87,6 +87,11 @@ function ChatPage({
       return candidateMessage;
     }
 
+    // Dates have only milliseconds, so an edit and a delete can tie. A delete is final and wins.
+    if (freshnessDiff === 0 && candidateMessage.deletedAt && !currentMessage.deletedAt) {
+      return candidateMessage;
+    }
+
     return currentMessage;
   };
 
