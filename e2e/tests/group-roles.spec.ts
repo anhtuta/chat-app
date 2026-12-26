@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { expectMessageVisible, sendChatMessage } from "../helpers/chat";
+import { expectMessageVisible, messageItem, sendChatMessage } from "../helpers/chat";
 import { skipUnlessMutationAllowed } from "../helpers/gates";
 import {
   createGroupWithRoles,
@@ -254,11 +254,8 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       await openGroup(leader, group.id);
 
       // Step 1. A edits one message
-      await messageActions(leader, original).click();
-      await leader.getByRole("menuitem", { name: "Edit message" }).click();
-      // The aria-label sits on the TextField root, so find the field by its form.
-      const editor = leader.locator(".chat-message-edit-form textarea:not([aria-hidden])");
-      await editor.fill(edited);
+      await messageItem(leader, original).getByRole("button", { name: "Edit message" }).click();
+      await leader.getByRole("textbox", { name: "Edit message" }).fill(edited);
       await leader.getByRole("button", { name: "Save edit" }).click();
       await expectMessageVisible(leader, edited);
 
@@ -284,8 +281,7 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       await openGroup(leader, group.id);
 
       // Step 2. A deletes the other
-      await messageActions(leader, original).click();
-      await leader.getByRole("menuitem", { name: "Delete message" }).click();
+      await messageItem(leader, original).getByRole("button", { name: "Delete message" }).click();
       await leader.getByRole("button", { name: "Confirm delete" }).click();
       await expect(leader.getByText(original, { exact: true })).toHaveCount(0);
 
@@ -313,12 +309,4 @@ async function ban(group: GroupWithRoles, user: TestUser) {
 /** The "Your role" chip of the Group Details dialog. */
 function roleChip(dialog: Locator): Locator {
   return dialog.locator(".group-role-permissions-section-wrapper .group-details-chip").first();
-}
-
-/** The actions button of the message bubble with the given text. */
-function messageActions(page: Page, content: string): Locator {
-  return page
-    .locator(".chat-message-item-wrapper")
-    .filter({ hasText: content })
-    .getByRole("button", { name: "Message actions" });
 }

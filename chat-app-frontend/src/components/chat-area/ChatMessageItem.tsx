@@ -9,26 +9,25 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  IconButton,
-  Menu,
-  MenuItem,
-  Paper,
   TextField,
   Typography,
 } from "@mui/material";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { deleteMessage, updateMessage } from "../../services/api";
 import { canDeleteMessage, canEditMessage } from "../../utils/messageModeration";
 import { formatStructuredSystemMessage } from "../../utils/systemEventCopy";
-import { formatAbsoluteTimeVi, formatRelativeTime } from "../../utils/dateUtils";
+import { formatAbsoluteTimeVi, formatTimeOfDay } from "../../utils/dateUtils";
+import { getAvatarTint } from "../../theme/avatarTints";
 import type { ChatMessage, MessageType } from "../../types/chat";
 import { isMediaMessageType, MESSAGE_TYPES } from "./mediaUtils";
 import { type DisplayChatMessage } from "./displayChatMessage";
 import MessageMediaContent from "./MessageMediaContent";
+import InitialsAvatar from "../InitialsAvatar";
 
 interface ChatMessageItemProps {
   message: DisplayChatMessage;
   username: string | null;
+  /** Only the first message of a group shows the avatar, the name and the time. */
+  isFirstInGroup?: boolean;
   currentUserPermissions?: string[] | null;
   onRetryPendingMessage?: (localId: string) => void;
   onCancelPendingMessage?: (localId: string) => void;
@@ -49,10 +48,9 @@ interface FormattedChatBubble {
   displayName: string;
   content: string | null | undefined;
   timestamp: string | null | undefined;
-  relativeTimestamp: string;
+  timeOfDay: string;
   absoluteTimestamp: string;
-  isEdited: boolean;
-  editedByLabel: string;
+  editedLabel: string;
   messageType: MessageType;
 }
 
@@ -104,12 +102,11 @@ function formatMessage(message: DisplayChatMessage, username: string | null): Fo
     displayName,
     content: message.deletedAt ? "Message deleted" : message.content,
     timestamp: message.timestamp,
-    relativeTimestamp: formatRelativeTime(message.timestamp),
+    timeOfDay: formatTimeOfDay(message.timestamp),
     absoluteTimestamp: formatAbsoluteTimeVi(message.timestamp),
-    isEdited: Boolean(message.updatedAt) && !message.deletedAt,
-    editedByLabel: editedByOther && editorName
-      ? ` (edited by ${editorName})`
-      : (message.updatedAt && !message.deletedAt ? " (edited)" : ""),
+    editedLabel: editedByOther && editorName
+      ? `Edited by ${editorName}`
+      : (message.updatedAt && !message.deletedAt ? "Edited" : ""),
     messageType: message.messageType || MESSAGE_TYPES.TEXT,
   };
 }
@@ -117,13 +114,13 @@ function formatMessage(message: DisplayChatMessage, username: string | null): Fo
 function ChatMessageItem({
   message,
   username,
+  isFirstInGroup = true,
   currentUserPermissions,
   onRetryPendingMessage,
   onCancelPendingMessage,
   onDismissPendingMessage,
   onMessageModerated,
 }: ChatMessageItemProps) {
-  const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editDraft, setEditDraft] = useState("");
   const [editError, setEditError] = useState("");
@@ -136,7 +133,6 @@ function ChatMessageItem({
   const permissions = currentUserPermissions || [];
   const showEdit = canEditMessage({ message, username, permissions });
   const showDelete = canDeleteMessage({ message, username, permissions });
-  const showActions = (showEdit || showDelete) && !isEditing;
 
   if (formatted.type === "system") {
     const systemClass = formatted.isDisconnected
@@ -156,17 +152,9 @@ function ChatMessageItem({
   }
 
   const isOwnMessage = formatted.type === "sent";
-
-  const openMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setMenuAnchorEl(event.currentTarget);
-  };
-
-  const closeMenu = () => {
-    setMenuAnchorEl(null);
-  };
+  const side = isOwnMessage ? "own" : "other";
 
   const startEditing = () => {
-    closeMenu();
     setEditDraft(message.content || "");
     setEditError("");
     setIsEditing(true);
@@ -213,7 +201,6 @@ function ChatMessageItem({
   };
 
   const openDeleteConfirm = () => {
-    closeMenu();
     setDeleteError("");
     setDeleteConfirmOpen(true);
   };
@@ -248,37 +235,24 @@ function ChatMessageItem({
 
   return (
     <div className="chat-message-item-wrapper">
-      <Box className={`chat-message-bubble-wrapper ${isOwnMessage ? "own" : "other"}`}>
-        <Paper className={`chat-message-bubble ${isOwnMessage ? "own" : "other"}`}>
-          <Typography
-            variant="caption"
-            className={`chat-message-sender-info ${isOwnMessage ? "own" : ""}`}
-          >
-            <Box component="span" className="chat-message-sender-name">
-              {formatted.displayName}
-            </Box>
-            <Box className="chat-message-meta-actions">
-              <Box
-                component="span"
-                className="chat-message-timestamp"
-                title={formatted.absoluteTimestamp}
-              >
-                {formatted.relativeTimestamp}
-                {formatted.editedByLabel}
-              </Box>
-              {showActions ? (
-                <IconButton
-                  size="small"
-                  className="chat-message-actions-button"
-                  onClick={openMenu}
-                  title="Message actions"
-                  aria-label="Message actions"
-                >
-                  <MoreVertIcon fontSize="inherit" />
-                </IconButton>
-              ) : null}
-            </Box>
-          </Typography>
+      <div className={`chat-message-row ${side} ${isFirstInGroup ? "first" : ""}`}>
+        {!isOwnMessage && isFirstInGroup ? (
+          <InitialsAvatar
+            name={formatted.displayName}
+            tint={getAvatarTint(message.user?.username ?? "")}
+            shape="round"
+            size={32}
+          />
+        ) : null}
+        <div className="chat-message-column">
+          {isFirstInGroup ? (
+            <div className="chat-message-sender-info">
+              {isOwnMessage ? null : <span className="chat-message-sender-name">{formatted.displayName}</span>}
+              <span className="chat-message-timestamp" title={formatted.absoluteTimestamp}>
+                {formatted.timeOfDay}
+              </span>
+            </div>
+          ) : null}
 
           {isEditing ? (
             <Box className="chat-message-edit-form">
@@ -292,8 +266,7 @@ function ChatMessageItem({
                 size="small"
                 disabled={isSavingEdit}
                 autoFocus
-                title="Edit message"
-                aria-label="Edit message"
+                slotProps={{ htmlInput: { "aria-label": "Edit message" } }}
               />
               {editError ? (
                 <Alert severity="error" className="chat-message-moderation-alert">
@@ -326,52 +299,55 @@ function ChatMessageItem({
               </Box>
             </Box>
           ) : (
-            <>
-              <Typography variant="body2" className="chat-message-text">
-                {formatted.content}
-              </Typography>
-              {isMediaMessageType(formatted.messageType) && !message.deletedAt ? (
-                <MessageMediaContent
-                  message={message}
-                  onRetryPendingMessage={onRetryPendingMessage}
-                  onCancelPendingMessage={onCancelPendingMessage}
-                  onDismissPendingMessage={onDismissPendingMessage}
-                />
+            <div className="chat-message-bubble-row">
+              <div
+                className={`chat-message-bubble ${side} ${message.deletedAt ? "deleted" : ""}`}
+                title={formatted.absoluteTimestamp}
+              >
+                {formatted.content ? (
+                  <Typography variant="body2" className="chat-message-text">
+                    {formatted.content}
+                  </Typography>
+                ) : null}
+                {isMediaMessageType(formatted.messageType) && !message.deletedAt ? (
+                  <MessageMediaContent
+                    message={message}
+                    onRetryPendingMessage={onRetryPendingMessage}
+                    onCancelPendingMessage={onCancelPendingMessage}
+                    onDismissPendingMessage={onDismissPendingMessage}
+                  />
+                ) : null}
+              </div>
+              {showEdit || showDelete ? (
+                <div className="chat-message-actions">
+                  {showEdit ? (
+                    <Button size="small" onClick={startEditing} title="Edit message" aria-label="Edit message">
+                      Edit
+                    </Button>
+                  ) : null}
+                  {showDelete ? (
+                    <Button
+                      size="small"
+                      color="error"
+                      onClick={openDeleteConfirm}
+                      title="Delete message"
+                      aria-label="Delete message"
+                    >
+                      Delete
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
-            </>
+            </div>
           )}
-        </Paper>
-      </Box>
-
-      <Menu
-        anchorEl={menuAnchorEl}
-        open={Boolean(menuAnchorEl)}
-        onClose={closeMenu}
-        anchorOrigin={{ vertical: "bottom", horizontal: isOwnMessage ? "right" : "left" }}
-        transformOrigin={{ vertical: "top", horizontal: isOwnMessage ? "right" : "left" }}
-      >
-        {showEdit ? (
-          <MenuItem
-            onClick={startEditing}
-            title="Edit message"
-            aria-label="Edit message"
-          >
-            Edit
-          </MenuItem>
-        ) : null}
-        {showDelete ? (
-          <MenuItem
-            onClick={openDeleteConfirm}
-            title="Delete message"
-            aria-label="Delete message"
-          >
-            Delete
-          </MenuItem>
-        ) : null}
-      </Menu>
+          {formatted.editedLabel ? (
+            <span className="chat-message-edited">{formatted.editedLabel}</span>
+          ) : null}
+        </div>
+      </div>
 
       <Dialog open={deleteConfirmOpen} onClose={closeDeleteConfirm} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete message?</DialogTitle>
+        <DialogTitle>Delete this message?</DialogTitle>
         <DialogContent>
           {deleteError ? (
             <Alert severity="error" sx={{ mb: 1.5 }}>
@@ -379,7 +355,7 @@ function ChatMessageItem({
             </Alert>
           ) : null}
           <DialogContentText>
-            This removes the message content for everyone. The placeholder stays in the chat history.
+            Everyone will see "Message deleted" in its place.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

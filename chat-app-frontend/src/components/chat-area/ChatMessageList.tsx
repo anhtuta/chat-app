@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import type { ChatMessage } from "../../types/chat";
+import { groupMessages } from "../../utils/groupMessages";
 import ChatMessageItem from "./ChatMessageItem";
+import DayDivider from "./DayDivider";
 import { type DisplayChatMessage, getPendingLocalId } from "./displayChatMessage";
 import "./ChatMessageList.css";
 
@@ -40,6 +42,37 @@ function ChatMessageList({
   onDismissPendingMessage,
   onMessageModerated,
 }: ChatMessageListProps) {
+  const messageGroups = useMemo(() => groupMessages(messages, username), [messages, username]);
+
+  // One flat list keyed by message: if groups were elements, loading older messages of the same
+  // sender would change the group's key and remount its messages (an open edit, a playing video).
+  const rows: React.ReactNode[] = [];
+  let index = 0;
+  let previousDayKey = "";
+  messageGroups.forEach((group) => {
+    const firstTimestamp = group.messages[0].timestamp;
+    if (group.dayKey !== previousDayKey && firstTimestamp) {
+      rows.push(<DayDivider key={`day-${group.dayKey}`} timestamp={firstTimestamp} />);
+      previousDayKey = group.dayKey;
+    }
+    group.messages.forEach((message, indexInGroup) => {
+      rows.push(
+        <ChatMessageItem
+          key={message.id || getPendingLocalId(message) || index}
+          message={message}
+          username={username}
+          isFirstInGroup={indexInGroup === 0}
+          currentUserPermissions={currentUserPermissions}
+          onRetryPendingMessage={onRetryPendingMessage}
+          onCancelPendingMessage={onCancelPendingMessage}
+          onDismissPendingMessage={onDismissPendingMessage}
+          onMessageModerated={onMessageModerated}
+        />,
+      );
+      index += 1;
+    });
+  });
+
   return (
     <div className="chat-message-list-wrapper">
       {isLoading && (
@@ -75,18 +108,7 @@ function ChatMessageList({
             </Box>
           )}
 
-          {messages.map((message, index) => (
-            <ChatMessageItem
-              key={message.id || getPendingLocalId(message) || index}
-              message={message}
-              username={username}
-              currentUserPermissions={currentUserPermissions}
-              onRetryPendingMessage={onRetryPendingMessage}
-              onCancelPendingMessage={onCancelPendingMessage}
-              onDismissPendingMessage={onDismissPendingMessage}
-              onMessageModerated={onMessageModerated}
-            />
-          ))}
+          {rows}
 
           <div ref={messagesEndRef} />
         </div>

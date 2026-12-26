@@ -1,42 +1,4 @@
 /**
- * Formats a timestamp as a short relative string, e.g. "5min ago", "2d ago".
- */
-export function formatRelativeTime(timestamp?: string | number | Date | null): string {
-  if (!timestamp) {
-    return "just now";
-  }
-
-  const targetTime = new Date(timestamp).getTime();
-
-  if (Number.isNaN(targetTime)) {
-    return "just now";
-  }
-
-  const diffInSeconds = Math.max(0, Math.floor((Date.now() - targetTime) / 1000));
-
-  if (diffInSeconds < 60) {
-    return "just now";
-  }
-
-  const units = [
-    { label: "y", seconds: 60 * 60 * 24 * 365 },
-    { label: "mo", seconds: 60 * 60 * 24 * 30 },
-    { label: "d", seconds: 60 * 60 * 24 },
-    { label: "h", seconds: 60 * 60 },
-    { label: "min", seconds: 60 },
-  ];
-
-  for (const unit of units) {
-    if (diffInSeconds >= unit.seconds) {
-      const value = Math.floor(diffInSeconds / unit.seconds);
-      return `${value}${unit.label} ago`;
-    }
-  }
-
-  return "just now";
-}
-
-/**
  * Formats a timestamp as an absolute local date/time string, e.g. "29/04/2026, 14:30".
  * Uses the en-GB locale for a stable day/month order.
  */
@@ -94,4 +56,26 @@ export function formatChatListTime(timestamp?: string | number | Date | null): s
     return new Intl.DateTimeFormat("en-GB", { weekday: "short" }).format(date);
   }
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "short" }).format(date);
+}
+
+/** Formats a timestamp's day for a divider: "Today", "Yesterday", "Mon, 21 December", with the year if it isn't this one. */
+export function formatDayLabel(timestamp?: string | number | Date | null): string {
+  const date = new Date(timestamp ?? NaN);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const daysAgo = getDaysAgo(date);
+  if (daysAgo === 0) {
+    return "Today";
+  }
+  if (daysAgo === 1) {
+    return "Yesterday";
+  }
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  }).format(date);
 }

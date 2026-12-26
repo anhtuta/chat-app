@@ -28,6 +28,7 @@ import type {
   PreparedMediaAttachment,
 } from "../types/chat";
 import type { ChatGroup } from "../types/groups";
+import { SYSTEM_EVENT_TYPES, type SystemEventType } from "../constant/systemEventTypes";
 import type { DisplayChatMessage } from "./chat-area/displayChatMessage";
 import "./ChatArea.css";
 
@@ -36,6 +37,13 @@ const AUTO_FILL_MAX_BATCHES = 3;
 const AUTO_FILL_LAYOUT_SETTLE_MS = 150;
 const AUTO_FILL_MEDIA_WAIT_MS = 600;
 const NEAR_BOTTOM_PX = 120;
+
+const MEMBERSHIP_EVENTS: SystemEventType[] = [
+  SYSTEM_EVENT_TYPES.USER_JOINED,
+  SYSTEM_EVENT_TYPES.USER_LEFT,
+  SYSTEM_EVENT_TYPES.USER_KICKED,
+  SYSTEM_EVENT_TYPES.USER_BANNED,
+];
 
 type ChatRouteId = "public" | number;
 
@@ -129,6 +137,13 @@ function ChatArea({
     () => [...messages, ...visiblePendingMediaMessages],
     [messages, visiblePendingMediaMessages],
   );
+
+  const membershipRevision = useMemo(() => {
+    const latest = messages.findLast(({ systemEventType }) => (
+      systemEventType && MEMBERSHIP_EVENTS.includes(systemEventType)
+    ));
+    return latest?.id ?? null;
+  }, [messages]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
     const container = chatMessagesRef.current;
@@ -773,10 +788,12 @@ function ChatArea({
     <div className="chat-area-wrapper">
       <Box className="chat-area-flex-container">
         <ChatAreaHeader
+          chatId={chatId}
           chatName={chatName}
           isConnected={isConnected}
+          isLoading={isLoading}
+          membershipRevision={membershipRevision}
           onOpenGroupDetails={onOpenGroupDetails}
-          showGroupDetailsAction={chatId !== "public"}
         />
         <ChatMessageList
           chatMessagesRef={chatMessagesRef}
@@ -796,6 +813,7 @@ function ChatArea({
           onMessageModerated={onMessageModerated}
         />
         <ChatMessageComposer
+          chatName={chatName}
           onSendMessage={handleSendText}
           onSendMedia={handleSendMedia}
           selectedMedia={selectedMedia}
