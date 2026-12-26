@@ -2,6 +2,7 @@ package com.hello.chatapp.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -46,6 +47,8 @@ public class SecurityConfig {
                         .requestMatchers("/health").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        // Signed-out users see which group an invite is for. Rate-limited in the controller.
+                        .requestMatchers(HttpMethod.GET, "/api/groups/join-links/*/preview").permitAll()
                         // Service-authenticated inside InternalMediaProcessingController.
                         .requestMatchers("/api/internal/media-processing/**").permitAll()
                         // SPA entry points and static assets

@@ -1,6 +1,6 @@
 # Frontend UI Redesign
 
-> Status: draft
+> Status: done
 
 ## Intro
 
@@ -86,7 +86,7 @@ Out of scope: mobile layouts (the design is desktop only), new chat features (re
 **A. New endpoint `GET /api/groups/join-links/{token}/preview`.** It looks up the link by token hash, the same way join does, and returns `{ groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`, where `status` is `ACTIVE`, `EXPIRED`, `REVOKED` or `FULL`. It requires no login, so signed-out users can see it.
 - Chosen: the preview works without login (decision 3).
 - Pros: matches the design, and users learn that a group is full or a link is dead before they try to join.
-- Cons: anyone holding the token can read the group's name and description. The token is already a secret that lets you join, so this exposes less than joining does. Needs rate limiting like the auth endpoints.
+- Cons: anyone holding the token can read the group's name and description. The token is already a secret that lets you join, so this exposes less than joining does. Needs rate limiting. The app had none, not even on the auth endpoints, so Phase 7 adds it for this endpoint.
 - Recommended: Yes.
 
 **B. No preview. Show the result only after `POST …/join`.**
@@ -150,14 +150,14 @@ Core models (frontend):
 - `JoinLinkPreview { groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`.
 
 API draft:
-- `GET /api/groups/join-links/{token}/preview`, no login required, returning `200 JoinLinkPreview`. An unknown token returns `404`. Rate-limited per IP.
+- `GET /api/groups/join-links/{token}/preview`, no login required, returning `200 JoinLinkPreview`. An expired or revoked link returns only its `status`. An unknown token returns `404`, an archived group `400`. Limited to 60 requests a minute per IP, then `429`.
 - No other new endpoints. `createGroup(name, participants, maxMembers, description)` already sends a description ([api.ts](../../../chat-app-frontend/src/services/api.ts)), and the backend accepts it (`CreateGroupRequest.description`).
 
 ## Implementation details
 
 Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go in any order after Phase 1. Each phase saves before and after screenshots of the screens it changes in `docs/records/photo/`, as `55_<phase>_<screen>_before.png` and `55_<phase>_<screen>_after.png`.
 
-- **Phase 1 – Theme tokens and MUI theme:** themes are data that one function reads. There are no theme-specific components (`ThemedButton`, `DarkSidebar`, …). The pattern:
+- **Phase 1 – Theme tokens and MUI theme:** **Done.** themes are data that one function reads. There are no theme-specific components (`ThemedButton`, `DarkSidebar`, …). The pattern:
   1. **One token contract.** `TokenName` names a role, not a color. `tokens: Record<TokenName, string>` makes a preset that misses a token fail to compile.
   2. **Presets written out in full, from the canvas.** Each preset in `tokens.ts` is a flat map of the canvas's hand-tuned values. `mix()`, `alpha()` and the luminance check go away. Derived colors are why Forest fails contrast today, and a formula can't pick the canvas's choices, such as dark text on the cyan and green accents but white text on purple. Tokens that are the same across a mode go in one shared object per mode (`lightStatus`, `darkStatus`: `danger`, `dangerInk`, `warn*`, `ok`, `warnDot`), spread into each preset.
   3. **One adapter.** `buildTheme(preset)` returns both the `--color-*` CSS variables and the MUI theme. The MUI theme sets `palette.mode`, `primary` (`acc` / `accInk`), `background` (`bg` / `panel`), `text` (`ink` / `ink2`), `error` (`danger`), `divider` (`line`), `shape.borderRadius: 10`, Inter, `MuiButton` `textTransform: none`, plus `styleOverrides` for `MuiOutlinedInput`, `MuiDialog`, `MuiMenu` and `MuiDrawer`. With those overrides MUI parts follow the theme by themselves, so `groupDetailsFieldSx.ts` and the `!important` color rules on MUI classes can be deleted. `App.tsx` calls it once per theme change, as `resolveThemeTokens` is called today.
@@ -201,28 +201,35 @@ Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go i
     | (none) | header Logout button, which moves to the account menu (Phase 3) | | `button-ghost`, `button-ghost-hover`, `button-ghost-border` |
 
   - `text-muted` is used for body text today (received messages, form labels in `ChatArea.css` and `CreateGroupModal.css`). Point those rules at `--color-text-primary` in this phase, or they turn grey.
-  - TODO: on the dark Chat screens the canvas keeps the light pastel avatar tints (e.g. `#E8D7F1`). Decide whether to accept that or add a small tint/ink pair set per mode (about 6 pairs) for `Avatar`.
-- **Phase 2 – Auth pages:**
+  - Avatars keep the canvas's light pastel tints (e.g. `#E8D7F1`) in the dark themes too, so there is one tint set (`theme/avatarTints.ts`).
+- **Phase 2 – Auth pages:** **Done.**
   - Add `AuthLayout` and update Login and Register: show password, inline hints, disabled submit.
   - The buttons say "Sign in" (decision 1). Update `login.spec.ts`, `auth.setup.ts` and the other specs that click the `Login` button.
-- **Phase 3 – Sidebar:**
+- **Phase 3 – Sidebar:** **Done.**
   - Search, avatars, latest message time from `latestMessageAt`, badge styling.
   - Account menu with theme swatches and Log out; the theme `<Select>` goes away.
   - The heading drops the emoji, so update the `/💬 Chats/` selector.
-- **Phase 4 – Chat header, message list and composer:**
+- **Phase 4 – Chat header, message list and composer:** **Done.**
   - Add `groupMessages()` with unit tests: grouping by sender, system messages breaking a group, day changes.
   - Day dividers, inline actions instead of the ⋮ menu (keep the accessible names "Edit message" and "Delete message"), "Edited" label, reconnect banner.
   - Member count from Possible Solutions A.
   - Update `chat.spec.ts` (it uses `menuitem` and "🟢 Connected").
-- **Phase 5 – Create group:** description field, people chips and search, "No limit" checkbox. No API change.
-- **Phase 6 – Group details panel:**
+- **Phase 5 – Create group:** **Done.** description field, people chips and search, "No limit" checkbox. No API change. The people list (`PeopleCheckList`) is shared with the "Add members" dialog.
+- **Phase 6 – Group details panel:** **Done.**
   - Drawer with Tabs. `RoleSummary` maps `currentUserPermissions` to sentences.
   - Row menu for member actions. Keep the confirm dialogs and their names, or update `group-roles.spec.ts` in the same change.
-- **Phase 7 – Join invite preview:**
+  - Set role applies from the menu at once, without the old "Change role" dialog, as on the canvas. Kick, ban and transfer still ask first.
+  - Saving the profile keeps the panel open and shows "Saved". The old dialog closed.
+  - Tab panels stay mounted while hidden, because a new invite link's token exists only in the links tab's state.
+  - Bug [54](../bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md) is not fixed here. When it strikes, the row menus and the Invite links and Banned tabs disappear, and an open one falls back to Overview.
+- **Phase 7 – Join invite preview:** **Done.**
   - Backend: the preview endpoint, an integration test (statuses: active, expired, revoked, full) and the rate limit.
   - Frontend: `InvitePreviewCard`, with the token field moved into a "Have a token instead?" disclosure.
-- **Phase 8 – Docs and screenshots:**
-  - Update `docs/features/` for each changed screen: group-chat, sidebar-and-unread, group-roles-and-permissions, authentication.
+  - Opening a link while signed in no longer joins at once. The user sees the invite and presses "Join <group>".
+  - A full group's page still offers "Already a member? Open the group", because the preview doesn't know who is asking.
+  - `RateLimitService` counts requests in Redis, so the limit holds across instances. If Redis fails, requests pass. It counts by the connection's address, so behind a reverse proxy set `server.forward-headers-strategy`, or all users share one limit.
+- **Phase 8 – Docs and screenshots:** **Done.**
+  - Update `docs/features/` for each changed screen: group-chat, sidebar-and-unread, group-roles-and-permissions, authentication and messaging.
   - Update the traceability rows in `docs/testing/features/` for any e2e that changed.
 
 Decisions (2026-12-24):

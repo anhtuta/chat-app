@@ -9,7 +9,6 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  Typography,
 } from "@mui/material";
 import ExitToAppOutlinedIcon from "@mui/icons-material/ExitToAppOutlined";
 import { getGroupMembers, leaveGroup } from "../../services/api";
@@ -93,17 +92,16 @@ function LeaveGroupSection({
   };
 
   return (
-    <div className="leave-group-section-wrapper group-details-section">
-      <Typography variant="subtitle1" className="group-details-section-title">
-        Leave group
-      </Typography>
-      <Typography variant="body2" className="group-details-muted-text" sx={{ mb: 1.5 }}>
-        You will lose access to this chat until you are added again
+    <div className="leave-group-section-wrapper group-details-card">
+      <p className="leave-group-section-title">Leave group</p>
+      <p className="group-details-muted">
+        You'll lose access until someone adds you again
         {isLeader ? ". Leaders must transfer leadership first unless they are the last member." : "."}
-      </Typography>
+      </p>
       <Button
         color="error"
         variant="outlined"
+        size="small"
         startIcon={<ExitToAppOutlinedIcon />}
         onClick={() => {
           void openConfirm();

@@ -6,7 +6,7 @@
 
 The Group Details dialog fetches the caller's role and permissions, then can lose the permissions a moment later. The member rows lose their kick, ban, change-role and transfer buttons, and "Your access" shows "No explicit permissions available." while the role is still shown.
 
-`GroupDetailsDialog` has an effect that copies role and permissions from the `initialGroup` prop whenever that prop changes:
+`GroupDetailsDialog` (now `GroupDetailsPanel`, [55](../tasks/55_FRONTEND_UI_REDESIGN.md)) has an effect that copies role and permissions from the `initialGroup` prop whenever that prop changes:
 
 ```tsx
 currentUserPermissions: initialGroup.currentUserPermissions ?? previous.currentUserPermissions,

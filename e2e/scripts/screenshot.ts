@@ -18,6 +18,8 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
   login: { signedIn: false, open: (page) => goto(page, "/login") },
   register: { signedIn: false, open: (page) => goto(page, "/register") },
   join: { signedIn: true, open: (page) => goto(page, "/join") },
+  "join-invite": { signedIn: false, open: (page) => openInvite(page, "ACTIVE") },
+  "join-full": { signedIn: true, open: (page) => openInvite(page, "FULL") },
   chat: {
     signedIn: true,
     open: async (page) => {
@@ -50,7 +52,32 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
       await page.getByRole("dialog").waitFor();
     },
   },
+  "group-details-members": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Members") },
+  "group-details-links": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Invite links") },
 };
+
+async function openGroupDetailsTab(page: Page, tab: string) {
+  await SCREENS["group-details"].open(page);
+  await page.getByRole("tab", { name: tab }).click();
+}
+
+/** Opens an invite with a stubbed preview, so no join link has to be created. */
+async function openInvite(page: Page, status: "ACTIVE" | "FULL") {
+  await page.route("**/api/groups/join-links/*/preview", (route) =>
+    route.fulfill({
+      json: {
+        status,
+        groupName: "Backend Guild",
+        description: "Migrations, realtime delivery and everything behind the API. Ask here before touching Flyway.",
+        memberCount: status === "FULL" ? 50 : 6,
+        maxMembers: 50,
+        createdByFullname: "Minh Pham",
+        expiresAt: "2030-12-31T12:00:00Z",
+      },
+    }),
+  );
+  await goto(page, "/join/sample-token");
+}
 
 function parseArgs(argv: string[]) {
   const args: Record<string, string> = {};

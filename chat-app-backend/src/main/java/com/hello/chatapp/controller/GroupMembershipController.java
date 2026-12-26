@@ -7,12 +7,15 @@ import com.hello.chatapp.dto.GroupBanResponse;
 import com.hello.chatapp.dto.GroupJoinLinkResponse;
 import com.hello.chatapp.dto.GroupMemberPageResponse;
 import com.hello.chatapp.dto.GroupMemberResponse;
+import com.hello.chatapp.dto.JoinLinkPreviewResponse;
 import com.hello.chatapp.dto.TransferLeadershipRequest;
 import com.hello.chatapp.dto.UpdateGroupMemberRoleRequest;
 import com.hello.chatapp.dto.UserResponse;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.UnauthorizedException;
 import com.hello.chatapp.service.GroupMembershipService;
+import com.hello.chatapp.service.RateLimitService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -35,10 +39,17 @@ import java.util.List;
 @RequestMapping("/api/groups")
 public class GroupMembershipController {
 
-    private final GroupMembershipService groupMembershipService;
+    private static final int MAX_PREVIEWS_PER_WINDOW = 60;
+    private static final Duration PREVIEW_WINDOW = Duration.ofMinutes(1);
 
-    public GroupMembershipController(GroupMembershipService groupMembershipService) {
+    private final GroupMembershipService groupMembershipService;
+    private final RateLimitService rateLimitService;
+
+    public GroupMembershipController(
+            GroupMembershipService groupMembershipService,
+            RateLimitService rateLimitService) {
         this.groupMembershipService = groupMembershipService;
+        this.rateLimitService = rateLimitService;
     }
 
     @GetMapping("/{groupId}/members")
@@ -179,6 +190,19 @@ public class GroupMembershipController {
             HttpSession session) {
         groupMembershipService.revokeJoinLink(getAuthenticatedUser(session), groupId, joinLinkId);
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * Shows what a join link leads to. Needs no login, so it is rate-limited per IP.
+     * Behind a reverse proxy, set {@code server.forward-headers-strategy}, or all users share the proxy's limit.
+     */
+    @GetMapping("/join-links/{token}/preview")
+    public ResponseEntity<JoinLinkPreviewResponse> previewJoinLink(
+            @PathVariable String token,
+            HttpServletRequest request) {
+        rateLimitService.check(
+                "join-link-preview", request.getRemoteAddr(), MAX_PREVIEWS_PER_WINDOW, PREVIEW_WINDOW);
+        return ResponseEntity.ok(groupMembershipService.previewJoinLink(token));
     }
 
     @PostMapping("/join-links/{token}/join")

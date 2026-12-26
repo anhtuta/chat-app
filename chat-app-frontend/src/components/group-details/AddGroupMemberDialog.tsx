@@ -3,21 +3,18 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
-  FormGroup,
   TextField,
   Typography,
 } from "@mui/material";
 import { addGroupMembers, getAddableGroupUsers } from "../../services/api";
 import type { SelectableUser } from "../../types/groups";
 import { GROUP_MEMBER_LIMIT_REACHED_MESSAGE } from "../../utils/groupMemberLimit";
-import "../CreateGroupModal.css";
+import PeopleCheckList from "../PeopleCheckList";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const ADDABLE_USERS_CAP = 500;
@@ -111,9 +108,16 @@ function AddGroupMemberDialog({
 
   const selectionAtSeatCap = remainingSeats !== null && selectedUserIds.length >= remainingSeats;
 
+  let addLabel = "Add";
+  if (isSubmitting) {
+    addLabel = "Adding...";
+  } else if (selectedUserIds.length) {
+    addLabel = `Add ${selectedUserIds.length} ${selectedUserIds.length === 1 ? "person" : "people"}`;
+  }
+
   const handleSubmit = async () => {
     if (!selectedUserIds.length) {
-      setError("Select at least one user to add");
+      setError("Select at least one person to add");
       return;
     }
     if (remainingSeats !== null && selectedUserIds.length > remainingSeats) {
@@ -139,7 +143,7 @@ function AddGroupMemberDialog({
   return (
     <div className="add-group-member-dialog-wrapper">
       <Dialog open={open} onClose={isSubmitting ? undefined : onClose} maxWidth="sm" fullWidth>
-        <DialogTitle>Add members</DialogTitle>
+        <DialogTitle>Add people</DialogTitle>
         <DialogContent dividers>
           {error ? (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -158,8 +162,8 @@ function AddGroupMemberDialog({
           <TextField
             fullWidth
             size="small"
-            label="Search users"
-            placeholder="Username or full name"
+            label="Search people"
+            placeholder="Name or username"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             disabled={isSubmitting}
@@ -171,37 +175,13 @@ function AddGroupMemberDialog({
               <CircularProgress size={24} />
             </Box>
           ) : users.length ? (
-            <Box className="create-group-users-container">
-              <FormGroup>
-                {users.map((user) => (
-                  <Box
-                    key={user.id}
-                    className={`create-group-user-item ${selectedUserIds.includes(user.id) ? "selected" : ""}`}
-                    onClick={() => toggleUser(user.id)}
-                  >
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          checked={selectedUserIds.includes(user.id)}
-                          disabled={remainingSeats === 0 || (selectionAtSeatCap && !selectedUserIds.includes(user.id))}
-                          onChange={() => toggleUser(user.id)}
-                          onClick={(event) => event.stopPropagation()}
-                        />
-                      }
-                      label={
-                        <Box>
-                          <Typography variant="body2" className="create-group-user-fullname">
-                            {user.fullname || user.username}
-                          </Typography>
-                          <Typography variant="caption" className="create-group-user-username">
-                            @{user.username}
-                          </Typography>
-                        </Box>
-                      }
-                    />
-                  </Box>
-                ))}
-              </FormGroup>
+            <Box>
+              <PeopleCheckList
+                users={users}
+                selectedUserIds={selectedUserIds}
+                isFull={selectionAtSeatCap}
+                onToggle={toggleUser}
+              />
               {users.length >= ADDABLE_USERS_CAP ? (
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
                   Showing first {ADDABLE_USERS_CAP} matches. Refine your search to narrow results.
@@ -211,8 +191,8 @@ function AddGroupMemberDialog({
           ) : (
             <Typography variant="body2" color="text.secondary">
               {debouncedSearch
-                ? "No users match your search."
-                : "No other users are available to add."}
+                ? "No people match your search."
+                : "Nobody else can be added."}
             </Typography>
           )}
         </DialogContent>
@@ -225,7 +205,7 @@ function AddGroupMemberDialog({
             variant="contained"
             disabled={isLoadingUsers || isSubmitting || selectedUserIds.length === 0 || remainingSeats === 0}
           >
-            {isSubmitting ? "Adding..." : "Add"}
+            {addLabel}
           </Button>
         </DialogActions>
       </Dialog>

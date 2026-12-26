@@ -6,13 +6,15 @@ Users register and log in with a username and password. The server keeps the log
 
 - Register a new account.
 - Log in and stay logged in for up to 12 hours of inactivity.
-- Log out.
+- Log out, from the account menu in the sidebar.
+
+The sign-in and register pages can show the password. The register page checks its fields as the user types. Both keep the submit button disabled until the form is complete.
 
 ## How it works
 
 1. `POST /api/auth/login` checks the password (BCrypt) in `AuthService`, then `AuthController` stores the Spring Security context and the `user` attribute in the HTTP session.
 2. Spring Session saves the session in Redis and sets the `CHATAPP_SESSION` cookie. Because the session lives in Redis, every backend instance accepts the same cookie.
-3. Each REST request sends the cookie. Spring Security loads the session and requires authentication on `/api/**` and `/ws/**`; controllers read the current user from `session.getAttribute("user")`. An unauthenticated request gets a 401 `ErrorResponse` JSON body.
+3. Each REST request sends the cookie. Spring Security loads the session and requires authentication on `/api/**` and `/ws/**`, except the auth endpoints, the [join-link preview](./group-chat.md) and the media worker's callbacks, which use their own token; controllers read the current user from `session.getAttribute("user")`. An unauthenticated request gets a 401 `ErrorResponse` JSON body.
 4. The WebSocket handshake to `/ws` (SockJS + STOMP) also needs the cookie. `WebSocketHandshakeInterceptor` copies `user` from the HTTP session into the WebSocket session attributes, and `WebSocketSecurityChannelInterceptor` requires that attribute on every STOMP frame.
 
 After the handshake, the WebSocket uses that copy of `user`. It does not look up Redis again for each frame.
@@ -36,6 +38,7 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 
 ## Known gaps
 
+- Login and registration have no rate limit.
 - Logout does not close open WebSocket connections. A socket opened before logout keeps working until it disconnects. Planned fix: [18](../records/tasks/18_LOGOUT_WEBSOCKET_SESSION_LIFECYCLE.md) (draft).
 
 ## Records
@@ -46,3 +49,4 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 - [36 API error response](../records/tasks/36_API_ERROR_RESPONSE.md)
 - [47 Wildcard username in sidebar subscriptions](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md)
 - [52 Mobile auth with a header session token](../records/tasks/52_MOBILE_HEADER_SESSION_TOKEN.md) (draft)
+- [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): the sign-in and register pages

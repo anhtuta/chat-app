@@ -1,15 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Box,
   Button,
   CircularProgress,
-  List,
-  Stack,
-  TextField,
-  Typography,
+  OutlinedInput,
 } from "@mui/material";
-import PersonAddAlt1OutlinedIcon from "@mui/icons-material/PersonAddAlt1Outlined";
 import { getGroupMembers } from "../../services/api";
 import type { GroupMember } from "../../types/groups";
 import { GROUP_ROLES } from "../../constant/groupRoles";
@@ -33,6 +28,8 @@ interface GroupMemberListProps {
   currentUserRole?: string | null;
   currentUserPermissions?: string[];
   roleChangeSignal?: number;
+  /** Called when members were added or removed here. */
+  onMembersChanged?: () => void;
   onMemberBanned?: () => void;
   onLeadershipTransferred?: () => void;
 }
@@ -45,6 +42,7 @@ function GroupMemberList({
   currentUserRole,
   currentUserPermissions = [],
   roleChangeSignal = 0,
+  onMembersChanged,
   onMemberBanned,
   onLeadershipTransferred,
 }: GroupMemberListProps) {
@@ -184,80 +182,76 @@ function GroupMemberList({
 
   const refreshMembers = () => {
     setReloadToken((previous) => previous + 1);
+    onMembersChanged?.();
+  };
+
+  const removeMember = (userId: number) => {
+    setMembers((previous) => previous.filter((item) => item.userId !== userId));
+    setTotalElements((previous) => Math.max(0, previous - 1));
+    setRosterCount((previous) => Math.max(0, previous - 1));
+    onMembersChanged?.();
   };
 
   const atMemberLimit = isGroupAtOrOverMemberLimit(rosterCount, maxMembers);
   const remainingSeats = remainingMemberSeats(rosterCount, maxMembers);
   const addButtonTitle = atMemberLimit
     ? GROUP_MEMBER_LIMIT_REACHED_MESSAGE
-    : "Add members";
+    : "Add people";
+
+  let summary = "Loading members";
+  if (!isLoading) {
+    summary = debouncedSearch ? `${totalElements} found` : `${totalElements} in this group`;
+    if (atMemberLimit) {
+      summary += ` · ${GROUP_MEMBER_LIMIT_REACHED_MESSAGE}`;
+    } else if (remainingSeats !== null && !debouncedSearch) {
+      summary += ` · ${remainingSeats} seat${remainingSeats === 1 ? "" : "s"} left`;
+    }
+  }
 
   return (
-    <div className="group-member-list-wrapper group-details-section">
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1.5 }}>
-        <Typography variant="subtitle1" className="group-details-section-title" sx={{ mb: "0 !important" }}>
-          Members
-        </Typography>
+    <div className="group-member-list-wrapper">
+      <div className="group-member-list-toolbar">
+        <OutlinedInput
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search members"
+          inputProps={{ "aria-label": "Search members" }}
+          fullWidth
+          size="small"
+        />
         {canAddMembers && groupId !== null && groupId !== undefined ? (
           <Button
-            size="small"
-            variant="outlined"
-            startIcon={<PersonAddAlt1OutlinedIcon />}
+            variant="contained"
             onClick={() => setAddDialogOpen(true)}
             disabled={atMemberLimit}
             title={addButtonTitle}
-            aria-label={addButtonTitle}
           >
-            Add
+            Add people
           </Button>
         ) : null}
-      </Box>
-      <Stack spacing={1.5}>
-        <TextField
-          label="Search members"
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-          fullWidth
-          size="small"
-          placeholder="Search by username or full name"
-          className="group-details-text-field"
-        />
+      </div>
+      <p className="group-details-muted" role="status">{summary}</p>
 
-        <Typography variant="subtitle2" className="group-details-section-subtitle">
-          Roster ({isLoading ? "…" : `${members.length}${totalElements > members.length ? ` of ${totalElements}` : ""}`})
-          {remainingSeats !== null && !isLoading
-            ? ` · ${atMemberLimit ? GROUP_MEMBER_LIMIT_REACHED_MESSAGE : `${remainingSeats} seat${remainingSeats === 1 ? "" : "s"} left`}`
-            : ""}
-        </Typography>
+      {error ? <Alert severity="error">{error}</Alert> : null}
 
-        {error ? (
-          <Alert severity="error">{error}</Alert>
-        ) : null}
-
-        {isLoading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
-            <CircularProgress size={24} />
-          </Box>
-        ) : (
-          <Box onScroll={handleScroll} className="group-details-member-scroll">
-            <List dense disablePadding>
-              {members.map((member) => (
+      {isLoading ? (
+        <div className="group-details-spinner">
+          <CircularProgress size={24} />
+        </div>
+      ) : (
+        <div onScroll={handleScroll} className="group-member-list-scroll">
+          <ul>
+            {members.map((member) => (
+              <li key={member.userId}>
                 <GroupMemberListItem
-                  key={member.userId}
                   groupId={groupId as number | string}
                   member={member}
                   currentUsername={currentUsername}
                   currentUserRole={currentUserRole}
                   currentUserPermissions={currentUserPermissions}
-                  onMemberKickedOut={(userId) => {
-                    setMembers((previous) => previous.filter((item) => item.userId !== userId));
-                    setTotalElements((previous) => Math.max(0, previous - 1));
-                    setRosterCount((previous) => Math.max(0, previous - 1));
-                  }}
+                  onMemberKickedOut={removeMember}
                   onMemberBanned={(userId) => {
-                    setMembers((previous) => previous.filter((item) => item.userId !== userId));
-                    setTotalElements((previous) => Math.max(0, previous - 1));
-                    setRosterCount((previous) => Math.max(0, previous - 1));
+                    removeMember(userId);
                     onMemberBanned?.();
                   }}
                   onMemberRoleUpdated={(updatedMember) => {
@@ -285,26 +279,22 @@ function GroupMemberList({
                   }}
                   onError={setError}
                 />
-              ))}
-              {!members.length ? (
-                <Typography variant="body2" className="group-details-muted-text" sx={{ px: 1.5, py: 2 }}>
-                  {debouncedSearch ? "No members match your search." : "No members found."}
-                </Typography>
-              ) : null}
-            </List>
-            {isLoadingMore ? (
-              <Box sx={{ display: "flex", justifyContent: "center", py: 1.5 }}>
-                <CircularProgress size={20} />
-              </Box>
-            ) : null}
-            {!hasNext && members.length > 0 ? (
-              <Typography variant="caption" className="group-details-muted-text" sx={{ display: "block", px: 1.5, py: 1 }}>
-                End of member list
-              </Typography>
-            ) : null}
-          </Box>
-        )}
-      </Stack>
+              </li>
+            ))}
+          </ul>
+          {!members.length ? (
+            <p className="group-details-muted group-details-empty">
+              <strong>{debouncedSearch ? `No members match “${debouncedSearch}”` : "No members found"}</strong>
+              {debouncedSearch ? "Search covers names and usernames." : null}
+            </p>
+          ) : null}
+          {isLoadingMore ? (
+            <div className="group-details-spinner">
+              <CircularProgress size={20} />
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {groupId !== null && groupId !== undefined ? (
         <AddGroupMemberDialog

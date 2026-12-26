@@ -1,27 +1,21 @@
 import React, { useMemo, useState } from "react";
 import {
-  Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  FormControl,
+  Divider,
   IconButton,
-  InputLabel,
-  ListItem,
-  ListItemText,
+  Menu,
   MenuItem,
-  Select,
   TextField,
-  Typography,
 } from "@mui/material";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import KickOutOutlinedIcon from "@mui/icons-material/PersonRemoveOutlined";
-import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
-import SwapHorizOutlinedIcon from "@mui/icons-material/SwapHorizOutlined";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import CheckIcon from "@mui/icons-material/Check";
+import { getAvatarTint } from "../../theme/avatarTints";
+import InitialsAvatar from "../InitialsAvatar";
 import type { GroupMember, GroupRole } from "../../types/groups";
 import {
   canPreviewManageTarget,
@@ -29,7 +23,6 @@ import {
   getAssignableGroupRoles,
   normalizeGroupRole,
 } from "../../utils/groupRoles";
-import { GROUP_ROLES } from "../../constant/groupRoles";
 import { formatAbsoluteTimeVi } from "../../utils/dateUtils";
 import {
   banGroupMember,
@@ -65,17 +58,16 @@ function GroupMemberListItem({
 }: GroupMemberListItemProps) {
   const [kickConfirmOpen, setKickConfirmOpen] = useState(false);
   const [banConfirmOpen, setBanConfirmOpen] = useState(false);
-  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [transferConfirmOpen, setTransferConfirmOpen] = useState(false);
   const [banReason, setBanReason] = useState("");
-  const [selectedRole, setSelectedRole] = useState<GroupRole>(normalizeGroupRole(member.role));
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [isKickingOut, setIsKickingOut] = useState(false);
   const [isBanning, setIsBanning] = useState(false);
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
 
   const isSelf = Boolean(currentUsername && member.username === currentUsername);
-  const isLeader = normalizeGroupRole(member.role) === GROUP_ROLES.LEADER;
+  const memberRole = normalizeGroupRole(member.role);
   const canKick = canPreviewManageTarget({
     actorUsername: currentUsername,
     actorRole: currentUserRole,
@@ -107,20 +99,13 @@ function GroupMemberListItem({
     () => getAssignableGroupRoles(currentUserRole),
     [currentUserRole],
   );
-  const actionCount =
-    (canKick ? 1 : 0) +
-    (canBan ? 1 : 0) +
-    (canManageRoles ? 1 : 0) +
-    (canTransferLeadership ? 1 : 0);
+  const hasActions = canKick || canBan || canManageRoles || canTransferLeadership;
   const isBusy = isKickingOut || isBanning || isUpdatingRole || isTransferring;
 
-  const openRoleDialog = () => {
-    const currentRole = normalizeGroupRole(member.role);
-    const initialRole = assignableRoles.includes(currentRole)
-      ? currentRole
-      : (assignableRoles[0] || GROUP_ROLES.MEMBER);
-    setSelectedRole(initialRole);
-    setRoleDialogOpen(true);
+  /** Closes the menu, then opens the confirm dialog. */
+  const openFromMenu = (openDialog: (open: boolean) => void) => {
+    setMenuAnchor(null);
+    openDialog(true);
   };
 
   const handleConfirmKickOut = async () => {
@@ -152,16 +137,15 @@ function GroupMemberListItem({
     }
   };
 
-  const handleConfirmRoleUpdate = async () => {
-    if (selectedRole === normalizeGroupRole(member.role)) {
-      setRoleDialogOpen(false);
+  const handleRoleSelect = async (role: GroupRole) => {
+    setMenuAnchor(null);
+    if (role === memberRole) {
       return;
     }
 
     setIsUpdatingRole(true);
     try {
-      const updatedMember = await updateGroupMemberRole(groupId, member.userId, selectedRole);
-      setRoleDialogOpen(false);
+      const updatedMember = await updateGroupMemberRole(groupId, member.userId, role);
       onMemberRoleUpdated?.(updatedMember);
     } catch (roleError: unknown) {
       console.error("Error updating member role:", roleError);
@@ -189,105 +173,73 @@ function GroupMemberListItem({
 
   return (
     <div className="group-member-list-item-wrapper">
-      <ListItem
-        alignItems="flex-start"
-        className="group-details-member-item"
-        sx={{
-          px: 1.5,
-          py: 1.25,
-          pr: actionCount > 0 ? 10 + actionCount * 4 : 12,
-        }}
-        secondaryAction={
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            <Chip
-              size="small"
-              label={formatGroupRoleLabel(member.role)}
-              color={isLeader ? "secondary" : "default"}
-              className="group-details-chip"
-            />
-            {canManageRoles ? (
-              <IconButton
-                edge="end"
-                title={`Change role for ${displayName}`}
-                aria-label={`Change role for ${displayName}`}
-                onClick={openRoleDialog}
-                size="small"
-                disabled={isBusy || assignableRoles.length === 0}
-              >
-                <ManageAccountsOutlinedIcon fontSize="small" />
-              </IconButton>
-            ) : null}
-            {canTransferLeadership ? (
-              <IconButton
-                edge="end"
-                title={`Transfer leadership to ${displayName}`}
-                aria-label={`Transfer leadership to ${displayName}`}
-                onClick={() => setTransferConfirmOpen(true)}
-                size="small"
-                disabled={isBusy}
-              >
-                <SwapHorizOutlinedIcon fontSize="small" />
-              </IconButton>
-            ) : null}
-            {canBan ? (
-              <IconButton
-                edge="end"
-                title={`Ban ${displayName}`}
-                aria-label={`Ban ${displayName}`}
-                onClick={() => setBanConfirmOpen(true)}
-                size="small"
-                disabled={isBusy}
-              >
-                <BlockOutlinedIcon fontSize="small" />
-              </IconButton>
-            ) : null}
-            {canKick ? (
-              <IconButton
-                edge="end"
-                title={`Kick out ${displayName}`}
-                aria-label={`Kick out ${displayName}`}
-                onClick={() => setKickConfirmOpen(true)}
-                size="small"
-                disabled={isBusy}
-              >
-                <KickOutOutlinedIcon fontSize="small" />
-              </IconButton>
-            ) : null}
-          </Box>
-        }
+      <div className="group-details-row">
+        <InitialsAvatar name={displayName} tint={getAvatarTint(member.username)} shape="round" size={36} />
+        <div className="group-details-row-text">
+          <span className="group-details-row-name">
+            {displayName}
+            {isSelf ? " (you)" : ""}
+          </span>
+          <span
+            className="group-details-muted"
+            title={member.joinedAt ? `Joined ${formatAbsoluteTimeVi(member.joinedAt)}` : undefined}
+          >
+            @{member.username}
+          </span>
+        </div>
+        <span className={`group-member-role ${memberRole.toLowerCase()}`}>{formatGroupRoleLabel(memberRole)}</span>
+        {hasActions ? (
+          <IconButton
+            size="small"
+            title={`Actions for ${displayName}`}
+            aria-label={`Actions for ${displayName}`}
+            aria-haspopup="menu"
+            aria-expanded={Boolean(menuAnchor)}
+            onClick={(event) => setMenuAnchor(event.currentTarget)}
+            disabled={isBusy}
+          >
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+        ) : (
+          <span className="group-member-no-actions" />
+        )}
+      </div>
+
+      <Menu
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={() => setMenuAnchor(null)}
+        slotProps={{ list: { dense: true, "aria-label": `Actions for ${displayName}` } }}
       >
-        <ListItemText
-          primary={
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {displayName}
-              </Typography>
-              {isSelf ? (
-                <Chip size="small" label="You" variant="outlined" className="group-details-chip" />
-              ) : null}
-              {isLeader ? (
-                <Chip
-                  size="small"
-                  label="Protected"
-                  color="warning"
-                  variant="outlined"
-                  className="group-details-chip"
-                />
-              ) : null}
-            </Box>
-          }
-          secondary={
-            <Box>
-              <Typography variant="body2" className="group-details-muted-text">
-                @{member.username}
-              </Typography>
-              <Typography variant="caption" className="group-details-muted-text">
-                Joined {formatAbsoluteTimeVi(member.joinedAt)}
-              </Typography>
-            </Box>
-          }
-        />
-      </ListItem>
+        {canManageRoles
+          ? [
+            <li key="label" className="group-member-menu-label" role="presentation">Set role</li>,
+            ...assignableRoles.map((role) => (
+              <MenuItem
+                key={role}
+                role="menuitemradio"
+                aria-checked={role === memberRole}
+                onClick={() => {
+                  void handleRoleSelect(role);
+                }}
+              >
+                {formatGroupRoleLabel(role)}
+                {role === memberRole ? <CheckIcon fontSize="small" sx={{ ml: "auto" }} /> : null}
+              </MenuItem>
+            )),
+            <Divider key="divider" />,
+          ]
+          : null}
+        {canTransferLeadership ? (
+          <MenuItem onClick={() => openFromMenu(setTransferConfirmOpen)}>Transfer leadership</MenuItem>
+        ) : null}
+        {canKick ? <MenuItem onClick={() => openFromMenu(setKickConfirmOpen)}>Kick out</MenuItem> : null}
+        {canBan ? (
+          <MenuItem className="group-member-menu-danger" onClick={() => openFromMenu(setBanConfirmOpen)}>
+            Ban
+          </MenuItem>
+        ) : null}
+      </Menu>
 
       <Dialog open={kickConfirmOpen} onClose={isKickingOut ? undefined : () => setKickConfirmOpen(false)}>
         <DialogTitle>Kick out member?</DialogTitle>
@@ -340,49 +292,6 @@ function GroupMemberListItem({
       </Dialog>
 
       <Dialog
-        open={roleDialogOpen}
-        onClose={isUpdatingRole ? undefined : () => setRoleDialogOpen(false)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle>Change role</DialogTitle>
-        <DialogContent>
-          <DialogContentText sx={{ mb: 2 }}>
-            Update the role for {displayName} (@{member.username}). Leadership cannot be assigned here —
-            use Transfer leadership instead.
-          </DialogContentText>
-          <FormControl fullWidth size="small">
-            <InputLabel id={`member-role-label-${member.userId}`}>Role</InputLabel>
-            <Select
-              labelId={`member-role-label-${member.userId}`}
-              label="Role"
-              value={selectedRole}
-              onChange={(event) => setSelectedRole(event.target.value as GroupRole)}
-              disabled={isUpdatingRole}
-            >
-              {assignableRoles.map((role) => (
-                <MenuItem key={role} value={role}>
-                  {formatGroupRoleLabel(role)}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRoleDialogOpen(false)} disabled={isUpdatingRole}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleConfirmRoleUpdate}
-            variant="contained"
-            disabled={isUpdatingRole || selectedRole === normalizeGroupRole(member.role)}
-          >
-            {isUpdatingRole ? "Saving..." : "Save role"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog
         open={transferConfirmOpen}
         onClose={isTransferring ? undefined : () => setTransferConfirmOpen(false)}
       >
@@ -399,7 +308,6 @@ function GroupMemberListItem({
           </Button>
           <Button
             onClick={handleConfirmTransfer}
-            color="warning"
             variant="contained"
             disabled={isTransferring}
           >

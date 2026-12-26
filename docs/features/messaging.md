@@ -9,6 +9,8 @@ Users send text messages to the public chat or to a group, scroll back through h
 - Edit their own text messages.
 - Delete their own messages. Group leaders and co-leaders can also edit and delete other members' messages (see [group roles and permissions](./group-roles-and-permissions.md)).
 
+The chat groups consecutive messages from one sender under a single avatar and name, and separates days with a divider. Edit and Delete appear on a message when it is hovered or focused. Edited messages are labelled, and deleted ones leave a "Message deleted" placeholder. The header shows the member count and connection state, with a banner while the connection is down.
+
 ## How it works
 
 **Sending.** The client sends a STOMP frame to `/app/chat.send` (public) or `/app/group.send` (with `groupId`). `WebSocketController` checks group membership, saves the message through `MessageService`, and publishes the `MessageResponse` to `/topic/public` or `/topic/group.{id}` on every instance (see [realtime delivery](./realtime-delivery.md)). A group message also updates the group's latest message and members' sidebars (see [sidebar and unread](./sidebar-and-unread.md)).
@@ -56,3 +58,4 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 - [42 Message freshness key](../records/bugs/42_MESSAGE_FRESHNESS_KEY.md)
 - [45 Database writes after commit](../records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md)
 - [49 Users can fake system messages](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)
+- [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): message grouping, inline actions and reconnect banner
