@@ -1,5 +1,6 @@
 package com.hello.chatapp.storage;
 
+import java.io.InputStream;
 import java.util.OptionalLong;
 /**
  * Strategy interface for one object-storage provider implementation.
@@ -22,7 +23,8 @@ public interface ObjectStorageProvider {
      * Builds a time-limited presigned PUT URL for a single-part object upload to {@code objectKey}.
      *
      * @param objectKey destination object key in the provider bucket
-     * @param sizeBytes size the client declared; the S3 provider signs it, so storage refuses any other size
+     * @param sizeBytes size the client declared; the S3 provider signs it, so storage refuses any other size.
+     *        That URL also stores a file only once, and the client must send {@code If-None-Match: *} with it.
      * @return URL the client can PUT the full object bytes to
      */
     String buildUploadUrl(String objectKey, long sizeBytes);
@@ -79,6 +81,14 @@ public interface ObjectStorageProvider {
      * @return size in bytes, or empty if the object is missing
      */
     OptionalLong getObjectSize(String objectKey);
+
+    /**
+     * Opens the stored object for reading. The caller closes the stream.
+     *
+     * @param objectKey object key in the provider bucket
+     * @return the object's content
+     */
+    InputStream openObject(String objectKey);
 
     /**
      * Returns whether an object currently exists at {@code objectKey}.

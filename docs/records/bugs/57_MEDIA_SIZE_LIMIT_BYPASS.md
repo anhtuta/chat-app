@@ -65,5 +65,5 @@ Tests: MED-056 to MED-058 in the [media-messages matrix](../../testing/features/
 
 - The parts of a multipart upload that is never completed are not limited or removed. That needs a storage lifecycle rule (DEBT-024).
 - The MinIO provider, kept for rollback, does not sign the size. There only the check at completion applies.
-- A single-part file can still be replaced by another one of the same size until its URL expires. This matters once uploads are really scanned (DEBT-005).
+- With the MinIO provider, a single-part file can still be replaced until its URL expires. S3 upload URLs store a file only once since [record 33](./33_MEDIA_SCAN_AND_COMPLETE_TX.md).
 - Signing was tested against RustFS. Check it on Cloudflare R2 before the production migration ([43](../tasks/43_OBJECT_STORAGE_REPLACEMENT.md)).

@@ -29,6 +29,8 @@ import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.exception.NotFoundException;
+import com.hello.chatapp.exception.ServiceUnavailableException;
+import com.hello.chatapp.model.MalwareScanResult;
 import com.hello.chatapp.repository.MediaUploadRepository;
 import com.hello.chatapp.repository.MessageRepository;
 import com.hello.chatapp.storage.ObjectStorageProvider;
@@ -40,6 +42,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.HashMap;
 import java.time.Instant;
@@ -56,6 +59,7 @@ import java.util.UUID;
 public class MediaUploadSessionService {
 
     private static final Logger logger = LoggerFactory.getLogger(MediaUploadSessionService.class);
+    private static final int MAX_SCAN_DETAIL_LENGTH = 255;
 
     private final MediaUploadRepository mediaUploadRepository;
     private final MessageRepository messageRepository;
@@ -68,6 +72,7 @@ public class MediaUploadSessionService {
     private final MediaProcessingIntegrationProperties mediaProcessingProperties;
     private final MessageResponseMapper messageResponseMapper;
     private final RealtimeMessageDeliveryService realtimeMessageDeliveryService;
+    private final TransactionOperations transactionOperations;
 
     public MediaUploadSessionService(
             MediaUploadRepository mediaUploadRepository,
@@ -80,7 +85,8 @@ public class MediaUploadSessionService {
             MediaProcessingService mediaProcessingService,
             MediaProcessingIntegrationProperties mediaProcessingProperties,
             MessageResponseMapper messageResponseMapper,
-            RealtimeMessageDeliveryService realtimeMessageDeliveryService) {
+            RealtimeMessageDeliveryService realtimeMessageDeliveryService,
+            TransactionOperations transactionOperations) {
         this.mediaUploadRepository = mediaUploadRepository;
         this.messageRepository = messageRepository;
         this.groupAuthorizationService = groupAuthorizationService;
@@ -92,6 +98,7 @@ public class MediaUploadSessionService {
         this.mediaProcessingProperties = mediaProcessingProperties;
         this.messageResponseMapper = messageResponseMapper;
         this.realtimeMessageDeliveryService = realtimeMessageDeliveryService;
+        this.transactionOperations = transactionOperations;
     }
 
     /**
@@ -153,6 +160,10 @@ public class MediaUploadSessionService {
 
         ensureUploadBelongsToUser(mediaUpload, user);
         ensureNotExpired(mediaUpload);
+        if (mediaUpload.getStatus() != UploadSessionStatus.UPLOAD_INITIATED
+                && mediaUpload.getStatus() != UploadSessionStatus.UPLOAD_IN_PROGRESS) {
+            throw new BadRequestException("Attachment is already uploaded");
+        }
         if (resolveUploadStrategy(mediaUpload.getRequestedSizeBytes()) != UploadStrategy.MULTIPART) {
             throw new BadRequestException("Attachment does not use multipart upload");
         }
@@ -184,9 +195,29 @@ public class MediaUploadSessionService {
                 .build();
     }
 
-    @Transactional
+    /**
+     * Turns an uploaded session into a message: finalize the objects, scan them, then save the message. The scan runs
+     * between two short transactions, so this method must not be called inside one (record 33).
+     */
     public MessageResponse completeUploadSession(User user, String uploadSessionId, CompleteMediaMessageRequest request) {
         logger.debug("Complete upload session for user {} with uploadSessionId {}", user.getUsername(), uploadSessionId);
+        FinalizedSession session = Objects.requireNonNull(transactionOperations.execute(
+                status -> finalizeUploads(user, uploadSessionId, request)));
+        if (session.completedMessage() != null) {
+            return session.completedMessage();
+        }
+        session.uploads().stream()
+                .filter(upload -> upload.getScanStatus() != MediaScanStatus.SCAN_PASSED)
+                .forEach(this::scanUpload);
+        return Objects.requireNonNull(transactionOperations.execute(
+                status -> createMessage(user, uploadSessionId)));
+    }
+
+    /**
+     * First transaction: validates the request and makes sure every object is in storage. It commits
+     * {@code UPLOAD_COMPLETED}, so a retry after a failed scan does not finalize a multipart upload twice.
+     */
+    private FinalizedSession finalizeUploads(User user, String uploadSessionId, CompleteMediaMessageRequest request) {
         // Lock the session's rows so a repeated or simultaneous /complete waits for this one (record 50).
         List<MediaUpload> uploads = mediaUploadRepository.findByUploadSessionIdForUpdate(uploadSessionId);
         if (uploads.isEmpty()) {
@@ -199,18 +230,14 @@ public class MediaUploadSessionService {
         // Already completed, e.g. a retry after a lost response: return the same message and
         // save, publish or enqueue nothing. Checked before expiry so a late retry still succeeds.
         if (firstUpload.getMessageId() != null) {
-            // Same check as group history: a user who left or was kicked gets no fresh media URLs.
-            if (firstUpload.getGroup() != null) {
-                groupAuthorizationService.requirePermission(
-                        user, Objects.requireNonNull(firstUpload.getGroup().getId()), GroupPermission.READ_MESSAGES);
-            }
-            return loadCompletedMessage(firstUpload.getMessageId());
+            return new FinalizedSession(loadCompletedMessage(user, firstUpload), List.of());
         }
         // Completed before message_id existed (V19): the message is unknown, so refuse instead of duplicating it.
         if (firstUpload.getStatus() == UploadSessionStatus.UPLOAD_SESSION_COMPLETED) {
             throw new BadRequestException("Upload session was already completed");
         }
         ensureNotExpired(firstUpload);
+        uploads.forEach(this::ensureNotBlocked);
 
         // Validate that the attachmentIds in the request are unique.
         // This is to ensure that the same attachment is not uploaded multiple times.
@@ -244,10 +271,55 @@ public class MediaUploadSessionService {
                 throw new BadRequestException("Missing completion metadata for attachment " + upload.getUploadId());
             }
             validateCompletionRequest(upload, attachmentRequest);
-            finalizeAndVerifyUploadedObject(upload, attachmentRequest);
-            malwareScanService.assertClean(upload);
-            upload.setStatus(UploadSessionStatus.UPLOAD_COMPLETED);
+            // Already done by an earlier attempt whose scan gave no verdict.
+            if (upload.getStatus() != UploadSessionStatus.UPLOAD_COMPLETED) {
+                finalizeAndVerifyUploadedObject(upload, attachmentRequest);
+                upload.setStatus(UploadSessionStatus.UPLOAD_COMPLETED);
+            }
         }
+        return new FinalizedSession(null, uploads);
+    }
+
+    /**
+     * Scans one upload outside any transaction and stores the verdict. Fails closed: without a clean verdict the
+     * completion stops here. Malware is deleted; after a scanner problem the object stays, so the client can retry.
+     */
+    private void scanUpload(MediaUpload upload) {
+        MalwareScanResult result = malwareScanService.scan(upload);
+        String detail = result.detail() == null || result.detail().length() <= MAX_SCAN_DETAIL_LENGTH
+                ? result.detail()
+                : result.detail().substring(0, MAX_SCAN_DETAIL_LENGTH);
+        transactionOperations.executeWithoutResult(status -> mediaUploadRepository.recordScanResult(
+                Objects.requireNonNull(upload.getId()), result.status(), detail, Instant.now()));
+
+        if (result.status() == MediaScanStatus.SCAN_BLOCKED) {
+            deleteRejectedObject(objectStorageProviderRegistry.getProvider(upload.getStorageProvider()), upload);
+            throw blockedByScan(upload);
+        }
+        if (result.status() != MediaScanStatus.SCAN_PASSED) {
+            throw new ServiceUnavailableException("The malware scan is unavailable. Please try again later.");
+        }
+    }
+
+    /**
+     * Second transaction: saves the message if every upload of the session has passed the scan.
+     */
+    private MessageResponse createMessage(User user, String uploadSessionId) {
+        List<MediaUpload> uploads = mediaUploadRepository.findByUploadSessionIdForUpdate(uploadSessionId);
+        MediaUpload firstUpload = uploads.getFirst();
+        // A simultaneous completion of the same session may have finished during the scan.
+        if (firstUpload.getMessageId() != null) {
+            return loadCompletedMessage(user, firstUpload);
+        }
+        uploads.forEach(this::ensureNotBlocked);
+        if (uploads.stream().anyMatch(upload -> upload.getScanStatus() != MediaScanStatus.SCAN_PASSED)) {
+            throw new IllegalStateException("Upload session " + uploadSessionId + " has files without a clean scan");
+        }
+        // Check again: the user may have been kicked or banned during the scan.
+        validateScopeAndMembership(
+                user,
+                firstUpload.getChatScope(),
+                firstUpload.getGroup() == null ? null : firstUpload.getGroup().getId());
 
         Message message = persistFinalMessage(user, uploads);
         uploads.forEach(upload -> {
@@ -266,13 +338,36 @@ public class MediaUploadSessionService {
     }
 
     /**
+     * Refuses an upload in which an earlier scan found malware.
+     */
+    private void ensureNotBlocked(MediaUpload upload) {
+        if (upload.getScanStatus() == MediaScanStatus.SCAN_BLOCKED) {
+            throw blockedByScan(upload);
+        }
+    }
+
+    /**
+     * Builds the error for an infected file. The malware's name stays in the logs and the database.
+     */
+    private BadRequestException blockedByScan(MediaUpload upload) {
+        return new BadRequestException(
+                "File " + upload.getRequestedFilename() + " was blocked by the malware scan");
+    }
+
+    /**
      * Returns the message an earlier completion of the session created.
      *
-     * @param messageId id stored on the session's upload rows
+     * @param user user repeating the completion
+     * @param upload an upload row of the session, with its message id
      * @return the message as it is now (edits and deletes included)
      */
-    private MessageResponse loadCompletedMessage(Long messageId) {
-        Message message = messageRepository.findWithMediaById(messageId)
+    private MessageResponse loadCompletedMessage(User user, MediaUpload upload) {
+        // Same check as group history: a user who left or was kicked gets no fresh media URLs.
+        if (upload.getGroup() != null) {
+            groupAuthorizationService.requirePermission(
+                    user, Objects.requireNonNull(upload.getGroup().getId()), GroupPermission.READ_MESSAGES);
+        }
+        Message message = messageRepository.findWithMediaById(upload.getMessageId())
                 .orElseThrow(() -> new NotFoundException("Message of the completed upload session not found"));
         return Objects.requireNonNull(messageResponseMapper.toResponse(message));
     }
@@ -436,9 +531,9 @@ public class MediaUploadSessionService {
     }
 
     /**
-     * Deletes an object that failed verification. This runs before the transaction ends because the rejection rolls it
-     * back. The session's rows are locked and have no message, so nothing refers to the object. A failed delete is
-     * only logged, so the client still gets the rejection.
+     * Deletes an object that failed verification or the malware scan. It does not wait for a commit: a failed
+     * verification rolls its transaction back, and a scan runs outside one. No message refers to the object. A failed
+     * delete is only logged, so the client still gets the rejection.
      */
     private void deleteRejectedObject(ObjectStorageProvider provider, MediaUpload upload) {
         try {
@@ -544,7 +639,7 @@ public class MediaUploadSessionService {
         media.setOriginalFilename(upload.getRequestedFilename());
         media.setDeclaredMimeType(upload.getRequestedMimeType());
         media.setSizeBytes(upload.getRequestedSizeBytes());
-        media.setScanStatus(MediaScanStatus.SCAN_PASSED);
+        media.setScanStatus(upload.getScanStatus());
         media.setStatus(resolveInitialMediaStatus(upload.getRequestedMessageType()));
         return media;
     }
@@ -622,5 +717,14 @@ public class MediaUploadSessionService {
         String safeFilename = filename == null ? "upload.bin" : filename.replaceAll("[^A-Za-z0-9._-]", "_");
         Long userId = Objects.requireNonNull(user.getId());
         return "media/" + userId + "/" + messageType.name().toLowerCase() + "/" + UUID.randomUUID() + "-" + safeFilename;
+    }
+
+    /**
+     * Result of the first transaction of a completion.
+     *
+     * @param completedMessage the message, if an earlier completion already created it; otherwise {@code null}
+     * @param uploads finalized uploads to scan
+     */
+    private record FinalizedSession(MessageResponse completedMessage, List<MediaUpload> uploads) {
     }
 }

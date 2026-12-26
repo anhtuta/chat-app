@@ -18,7 +18,7 @@ Monorepo with independent build units (no root build):
 Backend (run from `chat-app-backend/`; Make targets source `.env.local`, created from `.env.local.example` on first run):
 
 ```sh
-make upd                 # infra only in Docker: Postgres(5434), Redis, RabbitMQ, RustFS
+make upd                 # infra only in Docker: Postgres(5434), Redis, RabbitMQ, RustFS, ClamAV
 make db.migrate          # Flyway migrations (Flyway is disabled at app startup; run this explicitly)
 make run.be              # backend on :9010
 make run.local           # build FE into static/ then run backend

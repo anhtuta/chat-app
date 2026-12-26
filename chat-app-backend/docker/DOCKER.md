@@ -100,6 +100,11 @@ For production deployment:
 - Verify Redis is healthy: `docker-compose ps redis`
 - Test connection: `docker exec -it chat-app-redis redis-cli -a redis123 ping`
 
+### Media messages fail with 503
+
+- Every upload is scanned by ClamAV, and refused while it is unavailable. It needs about 1 GB of memory and half a minute to start
+- Check it: `docker-compose ps clamav` and `docker-compose logs clamav`
+
 ### Port conflicts
 
 - Change ports in `docker-compose.yml`

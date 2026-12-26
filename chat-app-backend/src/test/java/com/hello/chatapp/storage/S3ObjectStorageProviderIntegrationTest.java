@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -100,6 +101,7 @@ class S3ObjectStorageProviderIntegrationTest {
 
         HttpRequest uploadRequest = HttpRequest.newBuilder()
                 .uri(URI.create(provider.buildUploadUrl(objectKey, body.length)))
+                .header("If-None-Match", "*")
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(body))
                 .timeout(Duration.ofSeconds(10))
                 .build();
@@ -136,15 +138,36 @@ class S3ObjectStorageProviderIntegrationTest {
         String uploadUrl = provider.buildUploadUrl(objectKey, 10);
 
         // Step 1. Upload 11 bytes. Expected: refused, and nothing is stored.
-        assertThat(uploadPart(uploadUrl, repeatedBytes(11, (byte) 'A')).statusCode()).isEqualTo(403);
+        assertThat(uploadFile(uploadUrl, repeatedBytes(11, (byte) 'A')).statusCode()).isEqualTo(403);
         assertThat(provider.getObjectSize(objectKey)).isEmpty();
 
         // Step 2. Upload 10 bytes. Expected: stored.
-        assertThat(uploadPart(uploadUrl, repeatedBytes(10, (byte) 'A')).statusCode()).isEqualTo(200);
+        assertThat(uploadFile(uploadUrl, repeatedBytes(10, (byte) 'A')).statusCode()).isEqualTo(200);
 
         // Step 3. Upload 11 bytes to the same URL again. Expected: refused, and the first file stays.
-        assertThat(uploadPart(uploadUrl, repeatedBytes(11, (byte) 'A')).statusCode()).isEqualTo(403);
+        assertThat(uploadFile(uploadUrl, repeatedBytes(11, (byte) 'A')).statusCode()).isEqualTo(403);
         assertThat(provider.getObjectSize(objectKey)).hasValue(10);
+    }
+
+    /**
+     * MED-059 A scanned file cannot be replaced through its upload URL.
+     */
+    @Test
+    void med059_uploadUrl_cannotReplaceTheFile() throws Exception {
+        // Precondition: user A uploaded a file with an upload URL.
+        String objectKey = "provider/" + UUID.randomUUID() + "/once.bin";
+        String uploadUrl = provider.buildUploadUrl(objectKey, 10);
+        byte[] original = repeatedBytes(10, (byte) 'A');
+        assertThat(uploadFile(uploadUrl, original).statusCode()).isEqualTo(200);
+
+        // Step 1. Upload another file of the same size to the URL. Expected: refused.
+        assertThat(uploadFile(uploadUrl, repeatedBytes(10, (byte) 'B')).statusCode()).isEqualTo(412);
+
+        // Step 2. Try again without the If-None-Match header. Expected: refused, and the first file stays.
+        assertThat(uploadPart(uploadUrl, repeatedBytes(10, (byte) 'B')).statusCode()).isEqualTo(403);
+        try (InputStream content = provider.openObject(objectKey)) {
+            assertThat(content.readAllBytes()).isEqualTo(original);
+        }
     }
 
     /**
@@ -225,6 +248,19 @@ class S3ObjectStorageProviderIntegrationTest {
     private HttpResponse<Void> uploadPart(String url, byte[] body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(body))
+                .timeout(Duration.ofSeconds(20))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+    }
+
+    /**
+     * Uploads a whole file as the browser does, with the header that the URL's signature requires.
+     */
+    private HttpResponse<Void> uploadFile(String url, byte[] body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("If-None-Match", "*")
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(body))
                 .timeout(Duration.ofSeconds(20))
                 .build();

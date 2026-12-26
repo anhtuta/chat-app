@@ -54,7 +54,7 @@ Stop all: `make stop`
 
 ### Using docker for infra only, and build static FE + run BE locally for development
 
-We can start only infra services (Postgres, Redis, RabbitMQ) in docker, and start Chat App from IDE or terminal for debugging:
+We can start only infra services (Postgres, Redis, RabbitMQ, RustFS, ClamAV) in docker, and start Chat App from IDE or terminal for debugging:
 
 ```sh
 make upd

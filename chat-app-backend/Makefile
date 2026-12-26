@@ -94,21 +94,21 @@ start.all: check.env
 
 # Minimal infrastructure services
 upd: check.env
-	@echo "Starting infrastructure services (Postgres, Redis, RabbitMQ, RustFS) for IDE debugging..."
+	@echo "Starting infrastructure services (Postgres, Redis, RabbitMQ, RustFS, ClamAV) for IDE debugging..."
 	@echo "Bringing up infrastructure containers without chat instances..."
-	docker-compose up -d postgres redis rabbitmq rustfs rustfs-bootstrap
+	docker-compose up -d postgres redis rabbitmq rustfs rustfs-bootstrap clamav
 	@echo "Infra ready. Run the chat application from your IDE against postgres:5432, redis:6379, rabbitmq:5672."
 
 upd.full: check.env
 	@echo "Starting infrastructure services (Postgres, Redis, RabbitMQ, Prometheus, Grafana, RustFS) for IDE debugging..."
 	@echo "Bringing up infrastructure containers without chat instances..."
-	docker-compose up -d postgres redis rabbitmq prometheus grafana rustfs rustfs-bootstrap instance-2
+	docker-compose up -d postgres redis rabbitmq prometheus grafana rustfs rustfs-bootstrap clamav instance-2
 	@echo "Infra ready. Run the chat application from your IDE against postgres:5432, redis:6379, rabbitmq:5672."
 
 upbd: check.env
 	@echo "Starting infrastructure services (Postgres, Redis, RabbitMQ, Prometheus, Grafana, RustFS) for IDE debugging..."
 	@echo "Bringing up infrastructure containers without chat instances..."
-	docker-compose up -d --build postgres redis rabbitmq prometheus grafana rustfs rustfs-bootstrap instance-2
+	docker-compose up -d --build postgres redis rabbitmq prometheus grafana rustfs rustfs-bootstrap clamav instance-2
 	@echo "Infra ready. Run the chat application from your IDE against postgres:5432, redis:6379, rabbitmq:5672."
 
 upbd.instance-2: check.env

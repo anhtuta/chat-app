@@ -7,14 +7,13 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **11 are resolved** and **37 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **12 are resolved** and **36 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
-It is still not production-ready. Release blocker: malware scanning always succeeds (DEBT-005).
+No P0 finding is open, but it is still not production-ready: the P1 findings below remain.
 
-Two open findings became more important than the original audit suggested:
+One open finding became more important than the original audit suggested:
 
 - **DEBT-037:** the `User` stored in the Redis session includes the BCrypt password hash.
-- **DEBT-005:** the placeholder scan also sleeps one second per attachment inside a database transaction.
 
 Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` and `/ws/**` (DEBT-008, DEBT-014).
 
@@ -22,12 +21,12 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 
 | Priority | Open | Partly fixed |
 |---|---|---|
-| **P0** | 005 | |
+| **P0** | | |
 | **P1** | 009, 013, 015, 017, 018 | 007, 011 |
 | **P2** | 020, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 001, 002, 003, 004, 006, 010, 021, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 004, 005, 006, 010, 021, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -54,25 +53,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 ## P0 — Critical
 
-### DEBT-005: Malware scanning is a production no-op
-
-**Status:** open
-
-**Evidence**
-
-- `service/NoOpMalwareScanService.java` is the only implementation and always succeeds. Attachments are then stored as `SCAN_PASSED`.
-- It sleeps one second per attachment. `MediaUploadSessionService.java:247` calls it inside the completion transaction, which holds row locks. An image message may have 50 attachments, so one completion can hold a database connection for about 50 seconds.
-- Any `image/*` type is accepted, including SVG (`docs/features/media-messages.md`, Known gaps).
-
-**Impact:** malware can be distributed through signed download URLs, and large image batches can exhaust the connection pool.
-
-**Remediation:** quarantine uploads until a real scanner returns a durable result, and fail closed on timeout or error. Run the scan outside the transaction, as drafted in [record 33](records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md).
-
-**Acceptance criteria**
-
-- Infected, timeout, and scanner-unavailable cases never become downloadable messages.
-- Scan status is persisted and auditable.
-- No database transaction is open while a scan runs.
+None open.
 
 ## P1 — High
 
@@ -482,6 +463,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 | **DEBT-002:** clients could spoof system messages | The `[SYSTEM]` prefix branch was removed ([record 49](records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)), and clients can no longer send directly to topics ([record 48](records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md)) | The legacy `classic.html` still decides by text (DEBT-033) |
 | **DEBT-003:** kicked or banned users kept group subscriptions | `GroupSubscriptionRevocationService` ends them on every instance after commit, and a re-check covers the subscribe race ([record 15](records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md)) | Incomplete on other instances if the broker publish fails (DEBT-026) |
 | **DEBT-004:** media size limits could be bypassed | Completion compares the stored size with the declared one and deletes mismatches, and S3 upload URLs accept only the declared size ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Parts of a multipart upload that is never completed are not limited (DEBT-024) |
+| **DEBT-005:** malware scanning always succeeded | ClamAV scans every upload outside any transaction, before the message is saved. Malware, errors and timeouts are refused, and the result is stored ([record 33](records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md)) | Older uploads were never scanned. Any `image/*` type is still accepted, including SVG. ClamAV's size limit must be raised together with the video limit |
 | **DEBT-006:** unauthenticated media trigger was on by default | `media-processing.local-trigger.enabled` defaults to false, and the controller is not registered without it | No authentication or bucket allowlist when enabled, so keep it to local use |
 | **DEBT-010:** a late public-chat response could overwrite the active group | The public chat uses the same guarded loader as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | None |
 | **DEBT-021:** worker downloads had no size limit | Sources above `media-processing.storage.max-source-bytes` are refused, and the copy stops at the limit ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Must be raised together with the backend's video limit |
@@ -513,9 +495,9 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ## Recommended remediation sequence
 
-### Phase 0: Close the release blocker
+### Phase 0: Close the release blockers
 
-1. Add real malware scanning outside the transaction (005).
+Done.
 
 ### Phase 1: Small fixes with high value
 
@@ -546,8 +528,8 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 ## Suggested ownership
 
 - **Security/platform:** DEBT-008, 013-019, 032, 043-045.
-- **Backend/realtime:** DEBT-005, 009, 015, 025, 026, 031, 037.
-- **Media platform:** DEBT-005, 007, 011, 012, 020, 022-024, 042.
+- **Backend/realtime:** DEBT-009, 015, 025, 026, 031, 037.
+- **Media platform:** DEBT-007, 011, 012, 020, 022-024, 042.
 - **Frontend:** DEBT-009, 016, 027-030, 033, 035, 038-041.
 - **Product/privacy:** DEBT-015, 024, 030, 048.
 

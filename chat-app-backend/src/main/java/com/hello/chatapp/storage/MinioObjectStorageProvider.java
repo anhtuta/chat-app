@@ -5,6 +5,7 @@ import io.minio.AbortMultipartUploadArgs;
 import io.minio.BucketExistsArgs;
 import io.minio.CompleteMultipartUploadArgs;
 import io.minio.CreateMultipartUploadArgs;
+import io.minio.GetObjectArgs;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.Http;
 import io.minio.MinioAsyncClient;
@@ -19,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -83,7 +85,8 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Builds a presigned upload URL. The size is not signed here, so only the check at completion enforces it.
+     * Builds a presigned upload URL. Neither the size nor {@code If-None-Match} is signed here, so
+     * only the check at completion enforces the size, and a file can be replaced until the URL expires.
      */
     @Override
     public String buildUploadUrl(String objectKey, long sizeBytes) {
@@ -180,6 +183,21 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
             throw new IllegalStateException("Failed to read object metadata from MinIO", e);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to read object metadata from MinIO", e);
+        }
+    }
+
+    /**
+     * Opens one object of the configured MinIO bucket for reading.
+     */
+    @Override
+    public InputStream openObject(String objectKey) {
+        try {
+            return minioClient().getObject(GetObjectArgs.builder()
+                    .bucket(mediaStorageProperties.getMinio().getBucket())
+                    .object(objectKey)
+                    .build());
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to read object from MinIO", e);
         }
     }
 

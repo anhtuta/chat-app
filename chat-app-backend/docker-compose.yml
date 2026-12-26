@@ -96,6 +96,28 @@ services:
     networks:
       - chat-network
 
+  # Scans every upload. Needs about 1 GB of memory and half a minute to start. It updates its own signatures.
+  # The app starts without it, but refuses media messages with 503 until it is up.
+  clamav:
+    # Docker Hub, clamav/clamav-debian:1.4 (LTS). The Alpine image has no arm64 build.
+    image: clamav/clamav-debian@sha256:81a6fd83eccc2ef9b6363a5c078f201694b8795c91b28bc1c1be7679e17c3b97
+    container_name: chat-app-clamav
+    environment:
+      # Above the largest upload (CHAT_MEDIA_MAX_SIZE_VIDEO_BYTES, 200 MB); raise them together.
+      CLAMD_CONF_StreamMaxLength: 210M
+      CLAMD_CONF_MaxFileSize: 210M
+      CLAMD_CONF_MaxScanSize: 1000M
+      # Report a file that is too complex to scan fully, instead of calling it clean.
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      # Do not hold two copies of the signatures in memory during an update.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    ports:
+      # Loopback only: clamd has no login.
+      - "127.0.0.1:3310:3310"
+    networks:
+      - chat-network
+    restart: unless-stopped
+
   # One-shot bucket bootstrap so local browser uploads see the same CORS rules every time.
   rustfs-bootstrap:
     # Docker Hub, not public.ecr.aws: ECR's anonymous pull limit fails CI runs. Version 2.27.41.
@@ -218,6 +240,7 @@ services:
       CHAT_MEDIA_S3_BUCKET: chat-media
       CHAT_MEDIA_S3_REGION: us-east-1
       CHAT_MEDIA_S3_PATH_STYLE_ACCESS: "true"
+      CHAT_MEDIA_MALWARE_SCAN_HOST: clamav
       MEDIA_PROCESSING_ENABLED: ${MEDIA_PROCESSING_ENABLED:-false}
       MEDIA_PROCESSING_EXCHANGE: ${MEDIA_PROCESSING_EXCHANGE:-media.processing}
       MEDIA_PROCESSING_QUEUE: ${MEDIA_PROCESSING_QUEUE:-media.processing.jobs}
@@ -281,6 +304,7 @@ services:
       CHAT_MEDIA_S3_BUCKET: chat-media
       CHAT_MEDIA_S3_REGION: us-east-1
       CHAT_MEDIA_S3_PATH_STYLE_ACCESS: "true"
+      CHAT_MEDIA_MALWARE_SCAN_HOST: clamav
       MEDIA_PROCESSING_ENABLED: ${MEDIA_PROCESSING_ENABLED:-false}
       MEDIA_PROCESSING_EXCHANGE: ${MEDIA_PROCESSING_EXCHANGE:-media.processing}
       MEDIA_PROCESSING_QUEUE: ${MEDIA_PROCESSING_QUEUE:-media.processing.jobs}
@@ -344,6 +368,7 @@ services:
       CHAT_MEDIA_S3_BUCKET: chat-media
       CHAT_MEDIA_S3_REGION: us-east-1
       CHAT_MEDIA_S3_PATH_STYLE_ACCESS: "true"
+      CHAT_MEDIA_MALWARE_SCAN_HOST: clamav
       MEDIA_PROCESSING_ENABLED: ${MEDIA_PROCESSING_ENABLED:-false}
       MEDIA_PROCESSING_EXCHANGE: ${MEDIA_PROCESSING_EXCHANGE:-media.processing}
       MEDIA_PROCESSING_QUEUE: ${MEDIA_PROCESSING_QUEUE:-media.processing.jobs}

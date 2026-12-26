@@ -36,6 +36,7 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.UploadPartPresignRequest;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Comparator;
@@ -140,7 +141,8 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
 
     /**
      * Builds a presigned single-part upload URL for one object key. The size is part of the signature, so the URL
-     * cannot store a larger object, not even over an upload that was already completed.
+     * cannot store a larger object. {@code If-None-Match: *} is signed too, so it cannot replace a file that was already
+     * uploaded and scanned.
      *
      * @param objectKey destination object key
      * @param sizeBytes exact size of the upload
@@ -152,6 +154,7 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
                 .bucket(s3.getBucket())
                 .key(objectKey)
                 .contentLength(sizeBytes)
+                .overrideConfiguration(override -> override.putHeader("If-None-Match", "*"))
                 .build();
         return presigner().presignPutObject(PutObjectPresignRequest.builder()
                         .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
@@ -287,6 +290,20 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
             }
             throw new IllegalStateException("Failed to read object metadata from S3", e);
         }
+    }
+
+    /**
+     * Opens one object of the configured bucket for reading.
+     *
+     * @param objectKey object key to read
+     * @return the object's content
+     */
+    @Override
+    public InputStream openObject(String objectKey) {
+        return s3Client().getObject(GetObjectRequest.builder()
+                .bucket(s3.getBucket())
+                .key(objectKey)
+                .build());
     }
 
     /**

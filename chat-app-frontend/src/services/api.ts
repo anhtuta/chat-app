@@ -680,6 +680,7 @@ export function uploadBlobToPresignedUrl(
   url: string,
   blob: Blob,
   { onProgress }: UploadProgressOptions = {},
+  headers: Record<string, string> = {},
 ): UploadHandle {
   const xhr = new XMLHttpRequest();
 
@@ -714,6 +715,7 @@ export function uploadBlobToPresignedUrl(
     if (blob.type) {
       xhr.setRequestHeader("Content-Type", blob.type);
     }
+    Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
     xhr.send(blob);
   });
 
@@ -724,14 +726,15 @@ export function uploadBlobToPresignedUrl(
 }
 
 /**
- * Upload a file directly to a storage-provider presigned URL.
+ * Upload a file directly to a storage-provider presigned URL. The URL is signed with this header, so that
+ * it stores the file only once and nobody can replace it after the malware scan.
  */
 export function uploadFileToPresignedUrl(
   url: string,
   file: File,
   options: UploadProgressOptions = {},
 ): UploadHandle {
-  return uploadBlobToPresignedUrl(url, file, options);
+  return uploadBlobToPresignedUrl(url, file, options, { "If-None-Match": "*" });
 }
 
 async function handleErrorResponse(response: Response): Promise<never> {

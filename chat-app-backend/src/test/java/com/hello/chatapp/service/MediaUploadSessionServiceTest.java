@@ -4,6 +4,7 @@ import com.hello.chatapp.config.MediaProcessingIntegrationProperties;
 import com.hello.chatapp.config.MediaStorageProperties;
 import com.hello.chatapp.constant.ChatScope;
 import com.hello.chatapp.constant.GroupPermission;
+import com.hello.chatapp.constant.MediaScanStatus;
 import com.hello.chatapp.constant.MediaStatus;
 import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.constant.UploadSessionStatus;
@@ -21,6 +22,7 @@ import com.hello.chatapp.entity.MessageMedia;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.exception.ForbiddenException;
+import com.hello.chatapp.model.MalwareScanResult;
 import com.hello.chatapp.repository.MediaUploadRepository;
 import com.hello.chatapp.repository.MessageRepository;
 import com.hello.chatapp.storage.ObjectStorageProvider;
@@ -35,7 +37,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -54,6 +58,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -103,6 +108,10 @@ class MediaUploadSessionServiceTest {
 
     @Mock
     private ObjectStorageProvider objectStorageProvider;
+
+    /** Runs the callbacks directly, so after-commit work stays registered for the tests to trigger. */
+    @Spy
+    private TransactionOperations transactionOperations = TransactionOperations.withoutTransaction();
 
     @InjectMocks
     private MediaUploadSessionService mediaUploadSessionService;
@@ -247,7 +256,8 @@ class MediaUploadSessionServiceTest {
                 UPLOAD_SESSION_ID,
                 completionRequest(ATTACHMENT_ID));
 
-        verify(groupAuthorizationService).requireActivePermission(user, 100L, GroupPermission.SEND_MESSAGES);
+        // Once before the scan and once after it.
+        verify(groupAuthorizationService, times(2)).requireActivePermission(user, 100L, GroupPermission.SEND_MESSAGES);
         verify(messageService).saveGroupMediaMessage(eq(group), eq(user), eq(MessageType.IMAGE), anyList());
 
         triggerAfterCommit();
@@ -507,6 +517,7 @@ class MediaUploadSessionServiceTest {
                 .thenReturn(objectStorageProvider);
         when(objectStorageProvider.getObjectSize(upload.getObjectKey()))
                 .thenReturn(OptionalLong.of(20L * 1024 * 1024));
+        stubCleanScan(upload);
         when(messageService.savePublicMediaMessage(eq(user), eq(MessageType.VIDEO), anyList()))
                 .thenReturn(savedMessage);
         when(messageResponseMapper.toResponse(savedMessage)).thenReturn(response);
@@ -714,7 +725,7 @@ class MediaUploadSessionServiceTest {
                 .hasMessageContaining("does not match the declared size");
 
         verify(objectStorageProvider).deleteObject(upload.getObjectKey());
-        verify(malwareScanService, never()).assertClean(any());
+        verify(malwareScanService, never()).scan(any());
         verify(messageService, never()).savePublicMediaMessage(any(), any(), anyList());
     }
 
@@ -730,6 +741,18 @@ class MediaUploadSessionServiceTest {
         return captor.getValue();
     }
 
+    /**
+     * Lets the scan pass and stores its verdict on the upload, as the update query does.
+     */
+    private void stubCleanScan(MediaUpload upload) {
+        when(malwareScanService.scan(upload)).thenReturn(new MalwareScanResult(MediaScanStatus.SCAN_PASSED, null));
+        when(mediaUploadRepository.recordScanResult(eq(upload.getId()), eq(MediaScanStatus.SCAN_PASSED), any(), any()))
+                .thenAnswer(invocation -> {
+                    upload.setScanStatus(MediaScanStatus.SCAN_PASSED);
+                    return 1;
+                });
+    }
+
     private MessageResponse stubSuccessfulCompletion(MessageType messageType) {
         MediaUpload upload = buildUpload(messageType, ChatScope.PUBLIC, null);
         Message savedMessage = buildMessage(messageType, null);
@@ -741,6 +764,7 @@ class MediaUploadSessionServiceTest {
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
                 .thenReturn(objectStorageProvider);
         when(objectStorageProvider.getObjectSize(anyString())).thenReturn(OptionalLong.of(1024L));
+        stubCleanScan(upload);
         when(messageService.savePublicMediaMessage(eq(user), eq(messageType), anyList()))
                 .thenReturn(savedMessage);
         when(messageResponseMapper.toResponse(savedMessage)).thenReturn(response);
@@ -758,6 +782,7 @@ class MediaUploadSessionServiceTest {
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
                 .thenReturn(objectStorageProvider);
         when(objectStorageProvider.getObjectSize(anyString())).thenReturn(OptionalLong.of(1024L));
+        stubCleanScan(upload);
         when(groupAuthorizationService.requireActivePermission(user, group.getId(), GroupPermission.SEND_MESSAGES))
                 .thenReturn(group);
         when(messageService.saveGroupMediaMessage(eq(group), eq(user), eq(messageType), anyList()))
