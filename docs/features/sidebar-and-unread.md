@@ -4,9 +4,12 @@ The left sidebar lists the user's groups, each with its latest message preview a
 
 ## What users see
 
-- Groups sorted by latest activity, each showing the latest message, its sender and time.
+- Groups sorted by latest activity, each with an initials avatar and the latest message, its sender and time. The user's own messages read "You: …".
+- A search box that filters the loaded groups by name, in the browser.
 - A per-group unread badge and a total unread count.
 - Changes to their groups as they happen: new messages, members joining or leaving, renames, their own role changing, or being removed from a group.
+- Buttons to create a group or join with a link.
+- An account menu with the theme picker (six themes, remembered in the browser) and Log out.
 
 ## How it works
 
@@ -51,3 +54,4 @@ Every event that publishes a `GroupSummaryUpdate`, with example payloads: [38](.
 - [38 `GroupSummaryUpdate` payload](../records/tasks/38_GROUP_SUMMARY_UPDATE.md)
 - [41 Read cursor write scaling](../records/tasks/41_READ_CURSOR_WRITE_SCALING.md)
 - [51 A group rename is lost when a message follows it](../records/bugs/51_SIDEBAR_RENAME_LOST_IN_BUFFER.md)
+- [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): search, avatars and account menu

@@ -24,6 +24,8 @@ The matrix lives in `GroupAuthorizationService.permissionsForRole`. `GET /api/gr
 - Transfer leadership; the old leader becomes a `MEMBER`.
 - Edit any text message or delete any message in the group (moderation). Everyone can edit or delete their own messages; see [messaging](./messaging.md).
 
+In the UI these actions are in the Group details side panel. The Members tab has a menu on each row with only the actions the user may take on that member. A new role applies at once; kick, ban and transfer ask for confirmation. The Banned tab lists bans, and Overview explains the user's own role in plain words.
+
 ## API
 
 | Endpoint | Purpose |
@@ -61,7 +63,7 @@ Other rules:
 - Moderated edits and deletes are not pushed to other clients in realtime (record 15, Task 12.4, planned).
 - Realtime guards for archived groups are not built yet (Task 12.6, planned). Some Phase 13 tests are also still planned.
 - The chat page never loads the caller's permissions, so leaders and co-leaders see no edit or delete on others' messages (record 53, not fixed).
-- The Group Details dialog can lose the permissions it fetched when the sidebar entry changes, hiding the member actions (record 54, not fixed).
+- The Group details panel can lose the permissions it fetched when the sidebar entry changes, hiding the row menus and the Invite links and Banned tabs (record 54, not fixed).
 
 ## Records
 
@@ -70,3 +72,4 @@ Other rules:
 - [24 Membership mutation: lock before auth](../records/bugs/24_MEMBERSHIP_MUTATION_AUTH_LOCK_ORDER.md)
 - [53 Moderators see no edit or delete on others' messages](../records/bugs/53_MODERATORS_SEE_NO_MESSAGE_ACTIONS.md)
 - [54 Group Details loses its permissions when the sidebar changes](../records/bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md)
+- [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): the side panel and row menu

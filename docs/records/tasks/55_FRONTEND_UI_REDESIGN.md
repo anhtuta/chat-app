@@ -1,6 +1,6 @@
 # Frontend UI Redesign
 
-> Status: in progress (phases 1–7 done)
+> Status: done
 
 ## Intro
 
@@ -228,8 +228,8 @@ Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go i
   - Opening a link while signed in no longer joins at once. The user sees the invite and presses "Join <group>".
   - A full group's page still offers "Already a member? Open the group", because the preview doesn't know who is asking.
   - `RateLimitService` counts requests in Redis, so the limit holds across instances. If Redis fails, requests pass. It counts by the connection's address, so behind a reverse proxy set `server.forward-headers-strategy`, or all users share one limit.
-- **Phase 8 – Docs and screenshots:**
-  - Update `docs/features/` for each changed screen: group-chat, sidebar-and-unread, group-roles-and-permissions, authentication.
+- **Phase 8 – Docs and screenshots:** **Done.**
+  - Update `docs/features/` for each changed screen: group-chat, sidebar-and-unread, group-roles-and-permissions, authentication and messaging.
   - Update the traceability rows in `docs/testing/features/` for any e2e that changed.
 
 Decisions (2026-12-24):

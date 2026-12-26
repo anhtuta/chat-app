@@ -11,7 +11,7 @@ The chat page takes the current user's permissions from the sidebar list, which 
 - `ChatPage` loads the sidebar with `getGroups()` (`GET /api/groups`) and uses that entry as `currentGroup`. `ChatArea` passes `currentGroup?.currentUserPermissions` to each `ChatMessageItem`.
 - `GroupService.getUserGroups` returns role and unread count only, by design: "Sidebar list: role + unread only. Permissions stay on getGroupDetails." `GroupResponse.fromGroup` turns the missing permissions into an empty list.
 - `canEditMessage` and `canDeleteMessage` (`utils/messageModeration.ts`) need `EDIT_ANY_TEXT_MESSAGE` or `DELETE_ANY_MESSAGE` for another member's message. With an empty list both are false, so `ChatMessageItem` hides the button.
-- Only `GroupDetailsDialog` calls `getGroupDetails`. It keeps the result in its own state and passes it to `onGroupUpdated` only after a save or a leadership transfer, so `currentGroup` keeps the empty list.
+- Only `GroupDetailsDialog` (now `GroupDetailsPanel`, [55](../tasks/55_FRONTEND_UI_REDESIGN.md)) calls `getGroupDetails`. It keeps the result in its own state and passes it to `onGroupUpdated` only after a save or a leadership transfer, so `currentGroup` keeps the empty list.
 - A personal access update (`buildAccessSummaryUpdate`, sent to a user whose role changed) carries permissions, so a member promoted while online does get the button.
 
 The server is not affected: `PATCH` and `DELETE /api/messages/{id}` check the permission themselves.
