@@ -48,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 
@@ -317,7 +318,9 @@ public class MediaUploadSessionService {
                 .attachmentId(uploadId)
                 .objectKey(objectKey)
                 .uploadStrategy(uploadStrategy)
-                .presignedUrl(uploadStrategy == UploadStrategy.SINGLE_PART ? provider.buildUploadUrl(objectKey) : null)
+                .presignedUrl(uploadStrategy == UploadStrategy.SINGLE_PART
+                        ? provider.buildUploadUrl(objectKey, attachment.getSizeBytes())
+                        : null)
                 .recommendedPartSize(uploadStrategy == UploadStrategy.MULTIPART
                         ? mediaStorageProperties.getMultipartThresholdBytes()
                         : null)
@@ -405,6 +408,9 @@ public class MediaUploadSessionService {
         }
     }
 
+    /**
+     * Completes a multipart upload, then checks that the object is in storage with the declared size.
+     */
     private void finalizeAndVerifyUploadedObject(MediaUpload upload, CompleteMediaAttachmentRequest request) {
         ObjectStorageProvider provider = objectStorageProviderRegistry.getProvider(upload.getStorageProvider());
         UploadStrategy uploadStrategy = resolveUploadStrategy(upload.getRequestedSizeBytes());
@@ -415,8 +421,30 @@ public class MediaUploadSessionService {
                     toStorageCompletedParts(Objects.requireNonNull(request.getParts())));
         }
 
-        if (!provider.objectExists(upload.getObjectKey())) {
+        OptionalLong storedSize = provider.getObjectSize(upload.getObjectKey());
+        if (storedSize.isEmpty()) {
             throw new BadRequestException("Uploaded object not found in storage for attachment " + upload.getUploadId());
+        }
+        // Prepare checked the declared size against the type's limit, so a matching object is within it too.
+        if (storedSize.getAsLong() != upload.getRequestedSizeBytes()) {
+            logger.warn("Rejected attachment {}: declared {} bytes, stored {} bytes",
+                    upload.getUploadId(), upload.getRequestedSizeBytes(), storedSize.getAsLong());
+            deleteRejectedObject(provider, upload);
+            throw new BadRequestException(
+                    "Uploaded file size does not match the declared size for attachment " + upload.getUploadId());
+        }
+    }
+
+    /**
+     * Deletes an object that failed verification. This runs before the transaction ends because the rejection rolls it
+     * back. The session's rows are locked and have no message, so nothing refers to the object. A failed delete is
+     * only logged, so the client still gets the rejection.
+     */
+    private void deleteRejectedObject(ObjectStorageProvider provider, MediaUpload upload) {
+        try {
+            provider.deleteObject(upload.getObjectKey());
+        } catch (RuntimeException e) {
+            logger.error("Failed to delete rejected object {}", upload.getObjectKey(), e);
         }
     }
 

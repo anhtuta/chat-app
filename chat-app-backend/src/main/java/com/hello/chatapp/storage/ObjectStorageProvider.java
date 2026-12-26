@@ -1,5 +1,6 @@
 package com.hello.chatapp.storage;
 
+import java.util.OptionalLong;
 /**
  * Strategy interface for one object-storage provider implementation.
  * Used by media upload sessions to create presigned URLs and manage multipart uploads
@@ -21,9 +22,10 @@ public interface ObjectStorageProvider {
      * Builds a time-limited presigned PUT URL for a single-part object upload to {@code objectKey}.
      *
      * @param objectKey destination object key in the provider bucket
+     * @param sizeBytes size the client declared; the S3 provider signs it, so storage refuses any other size
      * @return URL the client can PUT the full object bytes to
      */
-    String buildUploadUrl(String objectKey);
+    String buildUploadUrl(String objectKey, long sizeBytes);
 
     /**
      * Starts a multipart upload for {@code objectKey} and returns the provider upload id.
@@ -71,12 +73,22 @@ public interface ObjectStorageProvider {
     String buildReadUrl(String objectKey);
 
     /**
+     * Returns the size of the stored object, as reported by the storage and not by the client.
+     *
+     * @param objectKey object key in the provider bucket
+     * @return size in bytes, or empty if the object is missing
+     */
+    OptionalLong getObjectSize(String objectKey);
+
+    /**
      * Returns whether an object currently exists at {@code objectKey}.
      *
      * @param objectKey object key in the provider bucket
      * @return {@code true} if the object exists; {@code false} if missing
      */
-    boolean objectExists(String objectKey);
+    default boolean objectExists(String objectKey) {
+        return getObjectSize(objectKey).isPresent();
+    }
 
     /**
      * Deletes an object that is no longer referenced by a media row.

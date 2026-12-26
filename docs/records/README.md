@@ -64,3 +64,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 54 | [Group Details loses its permissions when the sidebar changes](./bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md) | bug | group-roles-and-permissions |
 | 55 | [Frontend UI redesign](./tasks/55_FRONTEND_UI_REDESIGN.md) | feature | |
 | 56 | [Public history returns the oldest messages](./bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md) | bug | messaging |
+| 57 | [Media size limits can be bypassed](./bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md) | bug | media-messages |

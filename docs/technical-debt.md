@@ -7,12 +7,9 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **9 are resolved** and **39 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **11 are resolved** and **37 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
-It is still not production-ready. Release blockers:
-
-1. Media completion trusts the client-declared size (DEBT-004).
-2. Malware scanning always succeeds (DEBT-005).
+It is still not production-ready. Release blocker: malware scanning always succeeds (DEBT-005).
 
 Two open findings became more important than the original audit suggested:
 
@@ -25,12 +22,12 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 
 | Priority | Open | Partly fixed |
 |---|---|---|
-| **P0** | 004, 005 | |
+| **P0** | 005 | |
 | **P1** | 009, 013, 015, 017, 018 | 007, 011 |
-| **P2** | 020, 021, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
+| **P2** | 020, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 001, 002, 003, 006, 010, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 004, 006, 010, 021, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -56,25 +53,6 @@ Priority changes since the audit:
 Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/chatapp/`, worker paths to `media-processing/src/main/java/com/hello/mediaprocessing/`, and frontend paths to `chat-app-frontend/src/`, unless they start with a module name.
 
 ## P0 — Critical
-
-### DEBT-004: Media size limits are bypassable at upload completion
-
-**Status:** open
-
-**Evidence**
-
-- `service/MediaUploadSessionService.java:364` validates only the client-declared `sizeBytes`, at prepare time.
-- `MediaUploadSessionService.java:418` checks only that the object exists, and line 518 stores the declared size as the real one.
-- `storage/ObjectStorageProvider.java` has no method that returns an object's size.
-
-**Impact:** a client can declare a small file and upload a much larger one, consuming storage, bandwidth, worker disk, and transcoding capacity beyond the limits.
-
-**Remediation:** return object metadata from storage, and check the actual size against the declaration and the per-type maximum before scanning or publishing. Apply it to multipart completion too.
-
-**Acceptance criteria**
-
-- Oversized and mismatched objects are rejected and removed or quarantined.
-- Integration tests use real object-storage metadata.
 
 ### DEBT-005: Malware scanning is a production no-op
 
@@ -300,16 +278,6 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 **Remediation:** a durable lease keyed by media operation, with expiry.
 
-### DEBT-021: Worker source downloads have no size limit
-
-**Status:** open
-
-**Evidence:** `storage/S3ObjectStorageDownloader.java:75-81` reads the object metadata but copies the whole stream to disk without checking its length.
-
-**Impact:** together with DEBT-004, an oversized object can fill the worker's disk.
-
-**Remediation:** reject objects above a configured limit before download, and cap the stream.
-
 ### DEBT-022: Worker configuration advertises controls that do nothing
 
 **Status:** open
@@ -341,6 +309,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 - `chat.media.retention-days` is returned to clients, but no cleanup job or storage lifecycle rule uses it.
 - Deleting a message does not delete its storage objects.
+- Nothing removes the parts of multipart uploads that are never completed.
 
 **Impact:** storage grows without limit, and users are told about a retention period that does not exist.
 
@@ -512,8 +481,10 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 | **DEBT-001:** Actuator endpoints were public | Actuator runs on its own port (`management.server.port`, 9030), bound to loopback; Compose publishes it on the host's loopback only. `ActuatorExposureIntegrationTest` covers the exposed endpoints | No login on the management port, so it must stay off public networks |
 | **DEBT-002:** clients could spoof system messages | The `[SYSTEM]` prefix branch was removed ([record 49](records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)), and clients can no longer send directly to topics ([record 48](records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md)) | The legacy `classic.html` still decides by text (DEBT-033) |
 | **DEBT-003:** kicked or banned users kept group subscriptions | `GroupSubscriptionRevocationService` ends them on every instance after commit, and a re-check covers the subscribe race ([record 15](records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md)) | Incomplete on other instances if the broker publish fails (DEBT-026) |
+| **DEBT-004:** media size limits could be bypassed | Completion compares the stored size with the declared one and deletes mismatches, and S3 upload URLs accept only the declared size ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Parts of a multipart upload that is never completed are not limited (DEBT-024) |
 | **DEBT-006:** unauthenticated media trigger was on by default | `media-processing.local-trigger.enabled` defaults to false, and the controller is not registered without it | No authentication or bucket allowlist when enabled, so keep it to local use |
 | **DEBT-010:** a late public-chat response could overwrite the active group | The public chat uses the same guarded loader as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | None |
+| **DEBT-021:** worker downloads had no size limit | Sources above `media-processing.storage.max-source-bytes` are refused, and the copy stops at the limit ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Must be raised together with the backend's video limit |
 | **DEBT-034:** unsupported frontend toolchain | Vite 8, Vitest 5, TypeScript 5.9 with `strict: true` ([record 14](records/tasks/14_FRONTEND_TYPESCRIPT_MIGRATION.md)) | None |
 | **DEBT-036:** public history returned the oldest 100 messages | It returns the newest page and has the same cursor paging as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | The legacy `classic.html` shows only the latest 100 |
 | **DEBT-046:** fragile ignore rules | Module `.gitignore` files cover environment files, Node output, build output, and `docker/data` | None found |
@@ -542,10 +513,9 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ## Recommended remediation sequence
 
-### Phase 0: Close the release blockers
+### Phase 0: Close the release blocker
 
-1. Enforce the real upload size in the backend and worker (004, 021).
-2. Add real malware scanning outside the transaction (005).
+1. Add real malware scanning outside the transaction (005).
 
 ### Phase 1: Small fixes with high value
 
@@ -576,8 +546,8 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 ## Suggested ownership
 
 - **Security/platform:** DEBT-008, 013-019, 032, 043-045.
-- **Backend/realtime:** DEBT-004, 005, 009, 015, 025, 026, 031, 037.
-- **Media platform:** DEBT-004, 005, 007, 011, 012, 020-024, 042.
+- **Backend/realtime:** DEBT-005, 009, 015, 025, 026, 031, 037.
+- **Media platform:** DEBT-005, 007, 011, 012, 020, 022-024, 042.
 - **Frontend:** DEBT-009, 016, 027-030, 033, 035, 038-041.
 - **Product/privacy:** DEBT-015, 024, 030, 048.
 

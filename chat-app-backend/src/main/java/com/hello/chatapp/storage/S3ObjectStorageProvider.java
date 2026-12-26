@@ -40,6 +40,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
+import java.util.OptionalLong;
 
 /**
  * S3-compatible provider implementation backed by AWS SDK v2.
@@ -138,16 +139,19 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Builds a presigned single-part upload URL for one object key.
+     * Builds a presigned single-part upload URL for one object key. The size is part of the signature, so the URL
+     * cannot store a larger object, not even over an upload that was already completed.
      *
      * @param objectKey destination object key
+     * @param sizeBytes exact size of the upload
      * @return presigned PUT URL
      */
     @Override
-    public String buildUploadUrl(String objectKey) {
+    public String buildUploadUrl(String objectKey, long sizeBytes) {
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(s3.getBucket())
                 .key(objectKey)
+                .contentLength(sizeBytes)
                 .build();
         return presigner().presignPutObject(PutObjectPresignRequest.builder()
                         .signatureDuration(Duration.ofMinutes(mediaStorageProperties.getUploadUrlTtlMinutes()))
@@ -262,26 +266,26 @@ public class S3ObjectStorageProvider implements ObjectStorageProvider {
     }
 
     /**
-     * Returns whether the configured bucket currently contains the object key.
+     * Returns the stored size of one object in the configured bucket.
      *
      * @param objectKey object key to inspect
-     * @return {@code true} when the object exists
+     * @return size in bytes, or empty when the object is missing
      */
     @Override
-    public boolean objectExists(String objectKey) {
+    public OptionalLong getObjectSize(String objectKey) {
         try {
-            s3Client().headObject(HeadObjectRequest.builder()
-                    .bucket(s3.getBucket())
-                    .key(objectKey)
-                    .build());
-            return true;
+            return OptionalLong.of(s3Client().headObject(HeadObjectRequest.builder()
+                            .bucket(s3.getBucket())
+                            .key(objectKey)
+                            .build())
+                    .contentLength());
         } catch (NoSuchKeyException e) {
-            return false;
+            return OptionalLong.empty();
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
-                return false;
+                return OptionalLong.empty();
             }
-            throw new IllegalStateException("Failed to verify object existence in S3", e);
+            throw new IllegalStateException("Failed to read object metadata from S3", e);
         }
     }
 

@@ -99,7 +99,7 @@ class S3ObjectStorageProviderIntegrationTest {
         byte[] body = "aws-sdk-provider-contract".getBytes(StandardCharsets.UTF_8);
 
         HttpRequest uploadRequest = HttpRequest.newBuilder()
-                .uri(URI.create(provider.buildUploadUrl(objectKey)))
+                .uri(URI.create(provider.buildUploadUrl(objectKey, body.length)))
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(body))
                 .timeout(Duration.ofSeconds(10))
                 .build();
@@ -108,6 +108,7 @@ class S3ObjectStorageProviderIntegrationTest {
 
         assertThat(uploadResponse.statusCode()).isEqualTo(200);
         assertThat(provider.objectExists(objectKey)).isTrue();
+        assertThat(provider.getObjectSize(objectKey)).hasValue(body.length);
 
         HttpRequest readRequest = HttpRequest.newBuilder()
                 .uri(URI.create(provider.buildReadUrl(objectKey)))
@@ -123,6 +124,27 @@ class S3ObjectStorageProviderIntegrationTest {
         provider.deleteObject(objectKey);
 
         assertThat(provider.objectExists(objectKey)).isFalse();
+    }
+
+    /**
+     * MED-057 An upload URL accepts only the declared size.
+     */
+    @Test
+    void med057_uploadUrl_acceptsOnlyTheDeclaredSize() throws Exception {
+        // Precondition: user A has an upload URL for a file of 10 bytes.
+        String objectKey = "provider/" + UUID.randomUUID() + "/declared.bin";
+        String uploadUrl = provider.buildUploadUrl(objectKey, 10);
+
+        // Step 1. Upload 11 bytes. Expected: refused, and nothing is stored.
+        assertThat(uploadPart(uploadUrl, repeatedBytes(11, (byte) 'A')).statusCode()).isEqualTo(403);
+        assertThat(provider.getObjectSize(objectKey)).isEmpty();
+
+        // Step 2. Upload 10 bytes. Expected: stored.
+        assertThat(uploadPart(uploadUrl, repeatedBytes(10, (byte) 'A')).statusCode()).isEqualTo(200);
+
+        // Step 3. Upload 11 bytes to the same URL again. Expected: refused, and the first file stays.
+        assertThat(uploadPart(uploadUrl, repeatedBytes(11, (byte) 'A')).statusCode()).isEqualTo(403);
+        assertThat(provider.getObjectSize(objectKey)).hasValue(10);
     }
 
     /**
@@ -152,7 +174,7 @@ class S3ObjectStorageProviderIntegrationTest {
                         new ObjectStorageCompletedPart(1, responseEtag(uploadPartOne)),
                         new ObjectStorageCompletedPart(2, responseEtag(uploadPartTwo))));
 
-        assertThat(provider.objectExists(objectKey)).isTrue();
+        assertThat(provider.getObjectSize(objectKey)).hasValue(expected.length);
 
         HttpRequest readRequest = HttpRequest.newBuilder()
                 .uri(URI.create(provider.buildReadUrl(objectKey)))

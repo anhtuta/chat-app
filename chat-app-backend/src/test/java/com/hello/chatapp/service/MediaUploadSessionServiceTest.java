@@ -30,6 +30,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -39,6 +41,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.Instant;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +52,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -501,7 +505,8 @@ class MediaUploadSessionServiceTest {
         when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
                 .thenReturn(objectStorageProvider);
-        when(objectStorageProvider.objectExists(upload.getObjectKey())).thenReturn(true);
+        when(objectStorageProvider.getObjectSize(upload.getObjectKey()))
+                .thenReturn(OptionalLong.of(20L * 1024 * 1024));
         when(messageService.savePublicMediaMessage(eq(user), eq(MessageType.VIDEO), anyList()))
                 .thenReturn(savedMessage);
         when(messageResponseMapper.toResponse(savedMessage)).thenReturn(response);
@@ -517,7 +522,7 @@ class MediaUploadSessionServiceTest {
                                 new CompletedMultipartPartRequest(1, "\"etag-1\""))))));
 
         verify(objectStorageProvider).completeMultipartUpload(eq(upload.getObjectKey()), eq("provider-upload-id"), anyList());
-        verify(objectStorageProvider).objectExists(upload.getObjectKey());
+        verify(objectStorageProvider).getObjectSize(upload.getObjectKey());
         verify(messageService).savePublicMediaMessage(eq(user), eq(MessageType.VIDEO), anyList());
         assertThat(upload.getStatus()).isEqualTo(UploadSessionStatus.UPLOAD_SESSION_COMPLETED);
     }
@@ -655,6 +660,65 @@ class MediaUploadSessionServiceTest {
     }
 
     /**
+     * MED-056 step 1: a file larger or smaller than declared is refused and removed.
+     */
+    @ParameterizedTest
+    @ValueSource(longs = {1023L, 1025L, 500L * 1024 * 1024})
+    void med056_singlePartWithAnotherSize_isRefusedAndDeleted(long storedSize) {
+        // Precondition: user A declared a 1024-byte photo and uploaded a file of another size.
+        MediaUpload upload = buildUpload(MessageType.IMAGE, ChatScope.PUBLIC, null);
+
+        // Step 1. Complete the upload. Expected: refused, removed, no scan and no message.
+        assertRefusedAndDeleted(upload, storedSize, completionRequest(ATTACHMENT_ID));
+    }
+
+    /**
+     * MED-056 step 2: the same holds for an upload in parts, whose size is known only once it is assembled.
+     */
+    @Test
+    void med056_multipartWithAnotherSize_isRefusedAndDeleted() {
+        // Precondition: user A declared a 20 MB video and uploaded parts of 500 MB in total.
+        MediaUpload upload = buildUpload(MessageType.VIDEO, ChatScope.PUBLIC, null);
+        upload.setRequestedSizeBytes(20L * 1024 * 1024);
+        upload.setMultipartUploadId("provider-upload-id");
+
+        // Step 2. Complete the upload. Expected: refused, removed, no scan and no message.
+        assertRefusedAndDeleted(upload, 500L * 1024 * 1024, new CompleteMediaMessageRequest(List.of(
+                new CompleteMediaAttachmentRequest(
+                        ATTACHMENT_ID, null, List.of(new CompletedMultipartPartRequest(1, "\"etag-1\""))))));
+    }
+
+    /**
+     * Not a matrix row: when the storage cannot delete the object, the client still gets the 400.
+     */
+    @Test
+    void completeUploadSession_rejectedObjectCannotBeDeleted_isStillRefused() {
+        doThrow(new IllegalStateException("storage down")).when(objectStorageProvider).deleteObject(anyString());
+
+        assertRefusedAndDeleted(
+                buildUpload(MessageType.IMAGE, ChatScope.PUBLIC, null), 1025L, completionRequest(ATTACHMENT_ID));
+    }
+
+    /**
+     * Completes the upload while storage reports the given size, and checks that it is refused and cleaned up.
+     */
+    private void assertRefusedAndDeleted(MediaUpload upload, long storedSize, CompleteMediaMessageRequest request) {
+        when(mediaUploadRepository.findByUploadSessionIdForUpdate(UPLOAD_SESSION_ID)).thenReturn(List.of(upload));
+        when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
+        when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
+                .thenReturn(objectStorageProvider);
+        when(objectStorageProvider.getObjectSize(upload.getObjectKey())).thenReturn(OptionalLong.of(storedSize));
+
+        assertThatThrownBy(() -> mediaUploadSessionService.completeUploadSession(user, UPLOAD_SESSION_ID, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("does not match the declared size");
+
+        verify(objectStorageProvider).deleteObject(upload.getObjectKey());
+        verify(malwareScanService, never()).assertClean(any());
+        verify(messageService, never()).savePublicMediaMessage(any(), any(), anyList());
+    }
+
+    /**
      * Captures the media rows passed to the public media-message save.
      *
      * @return saved media rows
@@ -676,7 +740,7 @@ class MediaUploadSessionServiceTest {
         when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
                 .thenReturn(objectStorageProvider);
-        when(objectStorageProvider.objectExists(anyString())).thenReturn(true);
+        when(objectStorageProvider.getObjectSize(anyString())).thenReturn(OptionalLong.of(1024L));
         when(messageService.savePublicMediaMessage(eq(user), eq(messageType), anyList()))
                 .thenReturn(savedMessage);
         when(messageResponseMapper.toResponse(savedMessage)).thenReturn(response);
@@ -693,7 +757,7 @@ class MediaUploadSessionServiceTest {
         when(mediaStorageProperties.getMultipartThresholdBytes()).thenReturn(10L * 1024 * 1024);
         when(objectStorageProviderRegistry.getProvider(ObjectStorageProviderType.MINIO))
                 .thenReturn(objectStorageProvider);
-        when(objectStorageProvider.objectExists(anyString())).thenReturn(true);
+        when(objectStorageProvider.getObjectSize(anyString())).thenReturn(OptionalLong.of(1024L));
         when(groupAuthorizationService.requireActivePermission(user, group.getId(), GroupPermission.SEND_MESSAGES))
                 .thenReturn(group);
         when(messageService.saveGroupMediaMessage(eq(group), eq(user), eq(messageType), anyList()))

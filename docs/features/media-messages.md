@@ -12,9 +12,9 @@ The file picker accepts any file. The frontend picks the message type from the f
 
 ## How it works
 
-1. **Prepare.** The client calls `POST /api/media/messages/prepare` with the chat, message type and file sizes. `MediaUploadSessionService` creates an upload session and returns a presigned upload URL per file. Files larger than 10 MB use multipart upload; the client asks for part URLs in batches.
+1. **Prepare.** The client calls `POST /api/media/messages/prepare` with the chat, message type and file sizes. `MediaUploadSessionService` creates an upload session and returns a presigned upload URL per file. The URL accepts only the declared size. Files larger than 10 MB use multipart upload; the client asks for part URLs in batches.
 2. **Upload.** The browser uploads directly to object storage with those URLs.
-3. **Complete.** `POST .../upload-sessions/{id}/complete` checks that every object exists, runs the malware scan hook, and saves the message. Videos and photos start as `PROCESSING_PENDING`; audio and files are ready at once (`MEDIA_READY`). After the transaction commits, the message is published to the chat topic.
+3. **Complete.** `POST .../upload-sessions/{id}/complete` checks that every object exists with exactly the declared size, runs the malware scan hook, and saves the message. Videos and photos start as `PROCESSING_PENDING`; audio and files are ready at once (`MEDIA_READY`). After the transaction commits, the message is published to the chat topic.
 4. **Process.** Also after commit, `RabbitMediaProcessingService` puts one job per video or photo on the `media.processing` exchange. Videos go to the `media.processing.jobs` queue and photos to `media.processing.image.jobs`, so photos never wait behind a long transcode. The `media-processing` worker (Micronaut) handles both:
    - **Video:** extracts metadata, makes a poster, transcodes a canonical H.264/AAC MP4, and adds a 480p MP4 when the source is larger.
    - **Photo:** reads the display size (after the phone's rotation tag) and writes a 320 px thumbnail and a 1280 px preview JPEG, flattened onto white. A copy is skipped when the photo already fits that size. GIF, HEIC and anything ffprobe cannot read keep only the original.
@@ -41,6 +41,8 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 | Read URL lifetime | 60 min |
 
 - A completion request must list every prepared file exactly once, with its ETag (and its part ETags for multipart).
+- A file whose stored size differs from the declared one is deleted, and the completion is refused with 400 ([57](../records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)).
+- The worker refuses a source above `MEDIA_PROCESSING_MAX_SOURCE_BYTES` (200 MB). Raise it together with the backend's video limit.
 - Media processing is off unless `MEDIA_PROCESSING_ENABLED=true`. When off, videos stay `PROCESSING_PENDING` and photos start `MEDIA_READY` with only the original.
 
 ## Concurrency
@@ -52,6 +54,7 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 ## Known gaps
 
 - The malware scan is a no-op (`NoOpMalwareScanService`).
+- Parts of a multipart upload that is never completed are neither limited nor removed ([57](../records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)).
 - No adaptive streaming (HLS), video or image search text, or durable job table yet ([29](../records/tasks/29_MEDIA_PROCESSING_SERVICE.md) phases 10, 11, 12b and 13).
 - Deleting a message removes no storage objects, and any `image/*` type is accepted, including SVG ([29](../records/tasks/29_MEDIA_PROCESSING_SERVICE.md), Known gaps).
 - If storage completes a multipart upload but the database transaction then fails, the object is left behind ([32](../records/bugs/32_MEDIA_MULTIPART_COMPLETE_COMPENSATION.md), draft). Moving the scan out of the completion transaction is also still a draft ([33](../records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md)).
@@ -69,3 +72,4 @@ Defaults from `chat.media` in `application.yaml`, each overridable by environmen
 - [43 Object storage replacement](../records/tasks/43_OBJECT_STORAGE_REPLACEMENT.md)
 - [45 Database writes after commit](../records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md)
 - [50 Completing an upload twice creates two messages](../records/bugs/50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md)
+- [57 Media size limits can be bypassed](../records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)
