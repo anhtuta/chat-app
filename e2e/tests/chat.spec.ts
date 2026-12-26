@@ -14,10 +14,10 @@ test.describe("Chat page", () => {
   });
 
   test("shows sidebar with public chat and seeded groups", { tag: "@smoke" }, async ({ page }) => {
-    await expect(page.getByRole("heading", { name: /💬 Chats/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Chats/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Public Chat Everyone" })).toBeVisible();
     await expect(page.getByText("Everyone")).toBeVisible();
-    await expect(page.getByRole("button", { name: "New Group" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create group" })).toBeVisible();
 
     await expect(page.getByText(SEED_GROUP_NAME, { exact: true })).toBeVisible({
       timeout: 15_000,

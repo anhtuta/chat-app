@@ -3,6 +3,9 @@ export type ThemeId = "forest" | "ocean" | "arcticBlue" | "darkSlate" | "darkFor
 export interface ThemeOption {
   id: ThemeId;
   label: string;
+  /** Preview colors for the theme picker. */
+  accent: string;
+  background: string;
 }
 
 /** A color role from the design canvas. Each maps onto one `--color-*` CSS variable. */

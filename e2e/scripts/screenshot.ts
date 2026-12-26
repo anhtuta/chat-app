@@ -26,6 +26,14 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
       await page.locator(".chat-message-list-loading-header").waitFor({ state: "hidden" });
     },
   },
+  "account-menu": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      await page.getByTitle("Account menu").click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
   "create-group": {
     signedIn: true,
     open: async (page) => {
