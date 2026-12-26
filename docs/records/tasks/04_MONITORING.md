@@ -30,6 +30,11 @@ Prometheus scrapes the app target from:
 - docker/prometheus.yml
 - target: host.docker.internal:9030 (so Prometheus in Docker can scrape app running in your IDE)
 
+This target is meant for Docker Desktop, which forwards `host.docker.internal` to the host's loopback. On Linux with plain Docker Engine it does not work: the name is not defined by default, and even when mapped with `host-gateway` it points to the Docker bridge, not to loopback, where port `9030` listens. There:
+
+- **App in Compose:** use the target `instance-1:9030`, which is commented out in `docker/prometheus.yml`.
+- **App in the IDE:** set `MANAGEMENT_SERVER_ADDRESS` to the address of the Docker bridge that Prometheus reaches, and map `host.docker.internal` to that address with `extra_hosts` on the `prometheus` service. Do not use `0.0.0.0`, because Actuator has no login.
+
 Grafana connects to Prometheus via provisioning:
 
 - docker/grafana/provisioning/datasources/prometheus.yml
@@ -76,7 +81,7 @@ If you are new, always verify in this exact order:
 1. App endpoint works:
    - http://localhost:9030/actuator/prometheus returns text metrics
 2. Prometheus can scrape app:
-   - http://localhost:9090/targets shows host.docker.internal:9030 as UP
+   - http://localhost:9090/targets shows host.docker.internal:9030 as UP (on Linux, see section 2)
 3. Grafana datasource works:
    - In Grafana, Data sources -> Prometheus should be healthy
 4. Dashboard has data:
