@@ -18,7 +18,6 @@ import { addGroupMembers, getAddableGroupUsers } from "../../services/api";
 import type { SelectableUser } from "../../types/groups";
 import { GROUP_MEMBER_LIMIT_REACHED_MESSAGE } from "../../utils/groupMemberLimit";
 import "../CreateGroupModal.css";
-import { groupDetailsTextFieldSx } from "./groupDetailsFieldSx";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const ADDABLE_USERS_CAP = 500;
@@ -164,7 +163,7 @@ function AddGroupMemberDialog({
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             disabled={isSubmitting}
-            sx={{ ...groupDetailsTextFieldSx, mb: 2 }}
+            sx={{ mb: 2 }}
           />
 
           {isLoadingUsers ? (

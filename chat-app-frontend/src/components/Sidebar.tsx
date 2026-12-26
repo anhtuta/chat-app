@@ -133,32 +133,12 @@ function Sidebar({
             <InputLabel id="theme-selector-label" className="theme-selector-label">
               Theme
             </InputLabel>
-            {/* MUI's Select dropdown menu renders as a "portal" (outside the normal DOM tree), so CSS selectors targeting it don't work.
-                That's why we use the `sx` prop to apply styles directly. */}
             <Select
               labelId="theme-selector-label"
               value={selectedThemeId}
               label="Theme"
               onChange={(event) => onThemeChange(event.target.value as ThemeId)}
               className="theme-selector-select"
-              MenuProps={{
-                sx: {
-                  "& .MuiMenu-paper": {
-                    backgroundColor: "var(--color-surface)",
-                    color: "var(--color-text-primary)",
-                  },
-                  "& .MuiMenuItem-root": {
-                    color: "var(--color-text-primary)",
-                    backgroundColor: "var(--color-surface)",
-                    "&:hover": {
-                      backgroundColor: "var(--color-surface-hover)",
-                    },
-                    "&.Mui-selected": {
-                      backgroundColor: "var(--color-selection-bg)",
-                    },
-                  },
-                },
-              }}
             >
               {themeOptions.map((theme) => (
                 <MenuItem key={theme.id} value={theme.id} className="theme-selector-menu-item">

@@ -1,22 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { ThemeProvider, createTheme, Box, CircularProgress } from "@mui/material";
+import { ThemeProvider, Box, CircularProgress } from "@mui/material";
 import { checkAuth, logout as apiLogout } from "./services/api";
 import ChatPage from "./pages/ChatPage";
 import JoinGroupPage from "./pages/JoinGroupPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, resolveThemeTokens, themeOptions } from "./theme/tokens";
+import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, buildTheme, getThemePreset, themeOptions } from "./theme/tokens";
 import { WebSocketProvider } from "./context/WebSocketProvider";
 import { getSafeInternalPath } from "./utils/joinLinks";
 import type { AuthState } from "./types/auth";
-import type { ResolvedTheme, ThemeId } from "./types/theme";
+import type { ThemeId } from "./types/theme";
 import "./App.css";
 
 interface AppRoutesProps {
   selectedThemeId: ThemeId;
   onThemeChange: (themeId: ThemeId) => void;
-  resolvedTheme: ResolvedTheme;
 }
 
 interface RequireAuthProps {
@@ -39,7 +38,7 @@ function LoginRoute({ isAuth, onLoginSuccess }: LoginRouteProps) {
   return <LoginPage onLoginSuccess={onLoginSuccess} redirectTo={redirectTo} />;
 }
 
-function AppRoutes({ selectedThemeId, onThemeChange, resolvedTheme }: AppRoutesProps) {
+function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
   const navigate = useNavigate();
   const [authState, setAuthState] = useState<AuthState>({
     checking: true,
@@ -99,10 +98,10 @@ function AppRoutes({ selectedThemeId, onThemeChange, resolvedTheme }: AppRoutesP
           justifyContent: "center",
           alignItems: "center",
           height: "100vh",
-          background: resolvedTheme.gradientTokens.brand,
+          background: "var(--color-surface)",
         }}
       >
-        <CircularProgress sx={{ color: "white" }} />
+        <CircularProgress />
       </Box>
     );
   }
@@ -158,48 +157,27 @@ function AppRoutes({ selectedThemeId, onThemeChange, resolvedTheme }: AppRoutesP
 
 function App() {
   const [selectedThemeId, setSelectedThemeId] = useState<ThemeId>(
-    () => (localStorage.getItem(THEME_STORAGE_KEY) || DEFAULT_THEME_ID) as ThemeId,
+    () => getThemePreset(localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID).id,
   );
 
-  const resolvedTheme = useMemo(() => resolveThemeTokens(selectedThemeId), [selectedThemeId]);
-
-  const theme = useMemo(
-    () =>
-      createTheme({
-        palette: {
-          primary: {
-            main: resolvedTheme.colorTokens.primary,
-          },
-          secondary: {
-            main: resolvedTheme.colorTokens.primaryDark,
-          },
-        },
-        typography: {
-          fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-        },
-      }),
-    [resolvedTheme],
-  );
+  const preset = useMemo(() => getThemePreset(selectedThemeId), [selectedThemeId]);
+  const { cssVars, muiTheme } = useMemo(() => buildTheme(preset), [preset]);
 
   useEffect(() => {
-    localStorage.setItem(THEME_STORAGE_KEY, resolvedTheme.id);
-  }, [resolvedTheme]);
+    localStorage.setItem(THEME_STORAGE_KEY, preset.id);
+  }, [preset]);
 
   useEffect(() => {
     const root = document.documentElement;
-    Object.entries(resolvedTheme.cssVars).forEach(([name, value]) => {
+    Object.entries(cssVars).forEach(([name, value]) => {
       root.style.setProperty(name, value);
     });
-  }, [resolvedTheme]);
+  }, [cssVars]);
 
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={muiTheme}>
       <BrowserRouter>
-        <AppRoutes
-          selectedThemeId={resolvedTheme.id}
-          onThemeChange={setSelectedThemeId}
-          resolvedTheme={resolvedTheme}
-        />
+        <AppRoutes selectedThemeId={preset.id} onThemeChange={setSelectedThemeId} />
       </BrowserRouter>
     </ThemeProvider>
   );

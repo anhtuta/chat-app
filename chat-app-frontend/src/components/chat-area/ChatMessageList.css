@@ -8,7 +8,7 @@
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-  background-color: var(--color-surface-muted);
+  background-color: var(--color-surface);
 }
 
 .chat-message-list-loading-older-container {
@@ -41,11 +41,11 @@
 }
 
 .chat-message-system-message.disconnected {
-  background-color: var(--color-status-error-soft);
+  background-color: var(--color-warning-bg);
 }
 
 .chat-message-system-message.connected {
-  background-color: var(--color-status-success-soft);
+  background-color: var(--color-selection-bg);
 }
 
 .chat-message-system-message.default {
@@ -57,11 +57,11 @@
 }
 
 .chat-message-system-text.disconnected {
-  color: var(--color-status-error-text) !important;
+  color: var(--color-warning-text) !important;
 }
 
 .chat-message-system-text.connected {
-  color: var(--color-status-success-text) !important;
+  color: var(--color-on-selection) !important;
 }
 
 .chat-message-system-text.default {
@@ -89,7 +89,7 @@
 
 .chat-message-bubble.own {
   background-color: var(--color-primary);
-  color: var(--color-surface);
+  color: var(--color-on-primary);
 }
 
 .chat-message-bubble.other {
@@ -311,7 +311,8 @@
 }
 
 .chat-message-processing-indicator.error {
-  background: var(--color-status-error-soft);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .chat-message-bubble.other .chat-message-processing-indicator.info {
@@ -347,4 +348,8 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.chat-message-local-actions .MuiButton-root {
+  color: inherit;
 }

@@ -64,7 +64,7 @@ function RegisterPage() {
         <div className="register-page-wrapper">
             <Box
                 sx={{
-                    background: "var(--gradient-brand)",
+                    background: "var(--color-primary)",
                     minHeight: "100vh",
                     display: "flex",
                     alignItems: "center",
@@ -77,7 +77,7 @@ function RegisterPage() {
                         sx={{
                             p: 4,
                             borderRadius: 2,
-                            boxShadow: "0 8px 32px 0 var(--color-shadow-brand)",
+                            boxShadow: "0 8px 32px 0 var(--color-shadow)",
                         }}
                     >
                         <Box sx={{ textAlign: "center", mb: 3 }}>
@@ -137,7 +137,7 @@ function RegisterPage() {
                                 sx={{ py: 1.5, mb: 2 }}
                             >
                                 {loading ? (
-                                    <CircularProgress size={24} sx={{ color: "var(--color-surface)" }} />
+                                    <CircularProgress size={24} sx={{ color: "text.secondary" }} />
                                 ) : (
                                     "Register"
                                 )}

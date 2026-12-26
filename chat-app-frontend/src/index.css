@@ -4,54 +4,43 @@ body {
   padding: 0;
   height: 100%;
   width: 100%;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans",
-    "Helvetica Neue", sans-serif;
+  font-family: "Inter", "Helvetica", "Arial", sans-serif;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 :root {
-  --color-primary: #609966;
-  --color-primary-dark: #40513b;
-  --color-primary-soft: #9dc08b;
-  --color-surface: #edf1d6;
-  --color-surface-muted: #f4f7e7;
-  --color-surface-soft: #e7edd0;
-  --color-surface-subtle: #dbe6c0;
-  --color-surface-raised: #f8faef;
-  --color-surface-hover: #d5e1b8;
-  --color-border: #9dc08b;
-  --color-border-strong: #609966;
-  --color-border-soft: #b9d2a9;
-  --color-text-primary: #40513b;
-  --color-text-heading: #40513b;
-  --color-text-secondary: #609966;
-  --color-text-tertiary: #609966;
-  --color-text-muted: #40513b;
-  --color-link: #40513b;
-  --color-status-success-bg: #9dc08b;
-  --color-status-success-soft: rgba(157, 192, 139, 0.28);
-  --color-status-success-text: #40513b;
-  --color-status-live-text: #609966;
-  --color-status-error-bg: #40513b;
-  --color-status-error-soft: rgba(64, 81, 59, 0.18);
-  --color-status-error-text: #edf1d6;
-  --color-status-live-error: #40513b;
-  --color-selection-bg: rgba(157, 192, 139, 0.35);
-  --color-message-received: #dbe6c0;
-  --color-auth-error-bg: rgba(64, 81, 59, 0.16);
-  --color-auth-error-text: #40513b;
-  --color-overlay: rgba(64, 81, 59, 0.5);
-  --color-overlay-soft: rgba(64, 81, 59, 0.3);
-  --color-shadow-soft: rgba(64, 81, 59, 0.1);
-  --color-shadow-medium: rgba(64, 81, 59, 0.16);
-  --color-shadow-strong: rgba(64, 81, 59, 0.28);
-  --color-shadow-brand: rgba(64, 81, 59, 0.35);
-  --color-button-ghost: rgba(237, 241, 214, 0.2);
-  --color-button-ghost-hover: rgba(237, 241, 214, 0.3);
-  --color-button-ghost-border: rgba(237, 241, 214, 0.45);
-  --gradient-brand: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  /* Forest, painted before React loads. Keep in sync with the Forest preset in src/theme/tokens.ts. */
+  --color-surface: #f7f8f3;
+  --color-surface-sidebar: #fbfcf8;
+  --color-surface-raised: #ffffff;
+  --color-message-received: #ffffff;
+  --color-border: #e1e6da;
+  --color-border-strong: #cfd8c6;
+  --color-text-primary: #1e2a1b;
+  --color-text-secondary: #3a4636;
+  --color-text-muted: #586553;
+  --color-primary: #3e7a47;
+  --color-on-primary: #ffffff;
+  --color-selection-bg: #dcebd5;
+  --color-on-selection: #1f3a24;
+  --color-surface-hover: #eef2e8;
+  --color-surface-soft: #f2f4ee;
+  --color-link: #2f6a39;
+  --color-error: #b3261e;
+  --color-on-error: #ffffff;
+  --color-warning-bg: #fff3df;
+  --color-warning-text: #6a4300;
+  --color-warning-border: #f1ddb6;
+  --color-status-success-text: #2e7d32;
+  --color-status-warning: #c77700;
+  --color-disabled: #b9c4b2;
+  --color-avatar-ink: #eef3e8;
+  --color-focus-ring: rgba(62, 122, 71, 0.15);
+  --color-shadow: rgba(31, 58, 36, 0.12);
+  --color-overlay: rgba(20, 32, 18, 0.45);
 }
 
 code {

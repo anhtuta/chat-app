@@ -59,7 +59,7 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
         <div className="login-page-wrapper">
             <Box
                 sx={{
-                    background: "var(--gradient-brand)",
+                    background: "var(--color-primary)",
                     minHeight: "100vh",
                     display: "flex",
                     alignItems: "center",
@@ -72,7 +72,7 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                         sx={{
                             p: 4,
                             borderRadius: 2,
-                            boxShadow: "0 8px 32px 0 var(--color-shadow-brand)",
+                            boxShadow: "0 8px 32px 0 var(--color-shadow)",
                         }}
                     >
                         <Box sx={{ textAlign: "center", mb: 3 }}>
@@ -115,7 +115,7 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                             </Stack>
 
                             <Button type="submit" disabled={loading} fullWidth variant="contained" sx={{ py: 1.5, mb: 2 }}>
-                                {loading ? <CircularProgress size={24} sx={{ color: "var(--color-surface)" }} /> : "Login"}
+                                {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Login"}
                             </Button>
                         </form>
 

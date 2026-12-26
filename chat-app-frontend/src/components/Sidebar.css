@@ -6,8 +6,8 @@
 .sidebar-wrapper .MuiDrawer-paper {
   width: 320px !important;
   box-sizing: border-box !important;
-  background-color: var(--color-surface-soft) !important;
-  border-right: 1px solid var(--color-border) !important;
+  background-color: var(--color-surface-sidebar);
+  border-right: 1px solid var(--color-border);
   padding: 12px;
   overflow-x: hidden;
   display: flex !important;
@@ -39,39 +39,6 @@
   color: var(--color-text-secondary) !important;
 }
 
-.theme-selector-select {
-  color: var(--color-text-primary) !important;
-}
-
-.theme-selector-select .MuiOutlinedInput-notchedOutline {
-  border-color: var(--color-border) !important;
-}
-
-.theme-selector-select:hover .MuiOutlinedInput-notchedOutline {
-  border-color: var(--color-border-strong) !important;
-}
-
-.theme-selector-select .MuiSvgIcon-root {
-  color: var(--color-text-primary) !important;
-}
-
-.theme-selector-menu-item {
-  color: var(--color-text-primary) !important;
-}
-
-/* Dropdown menu styling for dark mode */
-.theme-selector-select .MuiMenu-paper {
-  background-color: var(--color-surface) !important;
-}
-
-.theme-selector-select .MuiMenuItem-root {
-  color: var(--color-text-primary) !important;
-}
-
-.theme-selector-select .MuiMenuItem-root:hover {
-  background-color: var(--color-surface-hover) !important;
-}
-
 /* Chat list items */
 .sidebar-group-list {
   flex: 1 1 auto;
@@ -91,7 +58,7 @@
 }
 
 .sidebar-group-item:hover {
-  background-color: var(--color-surface-subtle) !important;
+  background-color: var(--color-surface-hover) !important;
 }
 
 .sidebar-group-item.Mui-selected {
@@ -110,11 +77,6 @@
 /* Strong fallback selectors for MUI Typography slots inside list items */
 .sidebar-group-item .MuiListItemText-primary {
   font-weight: 500 !important;
-  color: var(--color-text-primary) !important;
-}
-
-.sidebar-group-item .MuiListItemText-secondary {
-  color: var(--color-text-secondary) !important;
 }
 
 /* Ensure the ListItemText root can shrink in flex layouts and allow wrapping */
@@ -137,8 +99,8 @@
   right: 8px;
   top: 50%;
   transform: translateY(-50%);
-  background: var(--color-error, #d32f2f);
-  color: white;
+  background: var(--color-error);
+  color: var(--color-on-error);
   padding: 4px 8px;
   border-radius: 999px;
   font-size: 0.75rem;

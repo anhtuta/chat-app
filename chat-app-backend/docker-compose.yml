@@ -98,7 +98,8 @@ services:
 
   # One-shot bucket bootstrap so local browser uploads see the same CORS rules every time.
   rustfs-bootstrap:
-    image: public.ecr.aws/aws-cli/aws-cli@sha256:1c2d7a51b1ff4f460bc3f1e1ee46a6cef47c7429ad9089ef99012a95e472a1a5
+    # Docker Hub, not public.ecr.aws: ECR's anonymous pull limit fails CI runs. Version 2.27.41.
+    image: amazon/aws-cli@sha256:bc6b7bba44ce38f9604ede49c584824af919047ea03fbcc7c7610671fdef95d8
     container_name: chat-app-rustfs-bootstrap
     entrypoint: ["/bin/sh", "/bootstrap/bootstrap-rustfs.sh"]
     environment:

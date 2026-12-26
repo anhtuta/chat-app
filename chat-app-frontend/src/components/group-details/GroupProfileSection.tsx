@@ -1,7 +1,6 @@
 import React from "react";
 import { Stack, TextField, Typography } from "@mui/material";
 import { isAllowedMaxMembersInput } from "../../utils/groupMemberLimit";
-import { groupDetailsTextFieldSx } from "./groupDetailsFieldSx";
 
 interface GroupProfileSectionProps {
   groupName: string;
@@ -38,7 +37,6 @@ function GroupProfileSection({
           required
           disabled={!canManageGroupDetails || isSaving}
           className="group-details-text-field"
-          sx={groupDetailsTextFieldSx}
         />
         <TextField
           label="Description"
@@ -50,7 +48,6 @@ function GroupProfileSection({
           disabled={!canManageGroupDetails || isSaving}
           helperText={canManageGroupDetails ? "Leave blank to clear the description." : "Read-only"}
           className="group-details-text-field"
-          sx={groupDetailsTextFieldSx}
         />
         <TextField
           label="Maximum members"
@@ -79,7 +76,6 @@ function GroupProfileSection({
                 : "Unlimited"
           }
           className="group-details-text-field"
-          sx={groupDetailsTextFieldSx}
         />
       </Stack>
     </div>

@@ -23,14 +23,14 @@
   max-width: 500px;
   max-height: 80vh;
   overflow-y: auto;
-  box-shadow: 0 10px 40px var(--color-overlay-soft);
+  box-shadow: 0 10px 40px var(--color-overlay);
 }
 
 .modal-header {
   font-size: 24px;
   font-weight: bold;
   margin-bottom: 20px;
-  color: var(--color-text-muted);
+  color: var(--color-text-primary);
 }
 
 .form-group {
@@ -41,7 +41,7 @@
   display: block;
   margin-bottom: 8px;
   font-weight: 600;
-  color: var(--color-text-muted);
+  color: var(--color-text-primary);
 }
 
 .form-input {
@@ -83,7 +83,7 @@
 
 .user-item.selected {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 
 .user-item input[type="checkbox"] {
@@ -119,8 +119,8 @@
 }
 
 .btn-primary {
-  background: var(--gradient-brand);
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .btn-primary:hover {
@@ -129,7 +129,7 @@
 
 .btn-secondary {
   background: var(--color-border);
-  color: var(--color-text-muted);
+  color: var(--color-text-primary);
 }
 
 .btn-secondary:hover {

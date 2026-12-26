@@ -32,7 +32,6 @@ import {
 import type { GroupJoinLink } from "../../types/groups";
 import { formatAbsoluteTimeVi } from "../../utils/dateUtils";
 import { buildJoinLinkUrl } from "../../utils/joinLinks";
-import { groupDetailsTextFieldSx } from "./groupDetailsFieldSx";
 
 type ExpiryOption = "none" | "1d" | "7d" | "30d";
 type JoinLinkStatus = "ACTIVE" | "EXPIRED" | "REVOKED";
@@ -197,7 +196,7 @@ function GroupJoinLinksSection({
       ) : null}
 
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2, alignItems: "stretch" }}>
-        <FormControl size="small" sx={{ ...groupDetailsTextFieldSx, minWidth: 160, flex: 1 }}>
+        <FormControl size="small" sx={{ minWidth: 160, flex: 1 }}>
           <InputLabel id="join-link-expiry-label">Expiry</InputLabel>
           <Select
             labelId="join-link-expiry-label"
