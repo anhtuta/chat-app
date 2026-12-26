@@ -283,14 +283,20 @@ public class MediaUploadSessionService {
     /**
      * Scans one upload outside any transaction and stores the verdict. Fails closed: without a clean verdict the
      * completion stops here. Malware is deleted; after a scanner problem the object stays, so the client can retry.
+     * If a simultaneous completion stored a final verdict first, that one counts and this result is dropped.
      */
     private void scanUpload(MediaUpload upload) {
         MalwareScanResult result = malwareScanService.scan(upload);
         String detail = result.detail() == null || result.detail().length() <= MAX_SCAN_DETAIL_LENGTH
                 ? result.detail()
                 : result.detail().substring(0, MAX_SCAN_DETAIL_LENGTH);
-        transactionOperations.executeWithoutResult(status -> mediaUploadRepository.recordScanResult(
-                Objects.requireNonNull(upload.getId()), result.status(), detail, Instant.now()));
+        int updatedRows = Objects.requireNonNull(transactionOperations.execute(
+                status -> mediaUploadRepository.recordScanResult(
+                        Objects.requireNonNull(upload.getId()), result.status(), detail, Instant.now())));
+        if (updatedRows == 0) {
+            // createMessage reads the stored verdict. Deleting here could remove the file of a published message.
+            return;
+        }
 
         if (result.status() == MediaScanStatus.SCAN_BLOCKED) {
             deleteRejectedObject(objectStorageProviderRegistry.getProvider(upload.getStorageProvider()), upload);

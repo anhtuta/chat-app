@@ -145,7 +145,7 @@ Solution 2 was built instead of the recommended solution 1. It closes the securi
 | Malware | `SCAN_BLOCKED` | 400, also on every retry | deleted |
 | Error, timeout, ClamAV down | `SCAN_FAILED` | 503 | kept, so Retry scans it again |
 
-- **Audit:** `media_uploads` has `scan_status`, `scan_detail` (the malware's name or the error) and `scanned_at` (migration V20). A late result cannot overwrite a pass or a block.
+- **Audit:** `media_uploads` has `scan_status`, `scan_detail` (the malware's name or the error) and `scanned_at` (migration V20). A late result cannot overwrite a pass or a block: the stored verdict decides the response, and the late result deletes nothing.
 - **Open-in-view:** Spring keeps a request's database connection until the response is sent, even after the transaction ends. Splitting the transaction was therefore not enough. `OpenInViewConfig` turns this off for `/complete` only.
 - **Replacing a scanned file:** S3 upload URLs are also signed with `If-None-Match: *`, so they store a file only once. Part URLs are refused once the upload is completed.
 - **Limits:** ClamAV accepts files up to 210 MB. Raise its limits in `docker-compose.yml` together with `CHAT_MEDIA_MAX_SIZE_VIDEO_BYTES`, or larger files fail with 503. A file too complex to scan fully, such as a deeply nested archive, is reported as malware.
@@ -155,7 +155,7 @@ Rollout:
 - Run migration V20 and start ClamAV before the new backend. Without ClamAV, every media message is refused with 503.
 - The storage's CORS rules must allow the `If-None-Match` request header. A browser tab with the old frontend cannot upload single-part files until it is reloaded.
 
-Tests: MED-051 and MED-059 to MED-062 in the [media-messages matrix](../../testing/features/media-messages/matrix.csv).
+Tests: MED-051 and MED-059 to MED-063 in the [media-messages matrix](../../testing/features/media-messages/matrix.csv).
 
 ## Known limits
 

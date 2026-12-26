@@ -237,6 +237,56 @@ class MediaUploadScanIntegrationTest {
     }
 
     /**
+     * MED-063 step 1: a scanner error does not refuse a file that a simultaneous completion found clean.
+     */
+    @Test
+    void med063_scannerErrorAfterStoredPass_createsMessage() throws Exception {
+        // Precondition: another completion stores its verdict during this scan.
+        clamd.duringScan(() -> storeVerdict(MediaScanStatus.SCAN_PASSED));
+        clamd.replyWith("Can't allocate memory ERROR");
+
+        // Step 1. Complete the upload. Expected: the message is created, and the stored verdict stays.
+        assertThat(complete()).isEqualTo(200);
+        assertThat(messageRepository.count()).isEqualTo(messagesBefore + 1);
+        assertThat(reload().getScanStatus()).isEqualTo(MediaScanStatus.SCAN_PASSED);
+    }
+
+    /**
+     * MED-063 step 2: a late malware result does not delete a file that already passed.
+     */
+    @Test
+    void med063_malwareResultAfterStoredPass_keepsTheFile() throws Exception {
+        clamd.duringScan(() -> storeVerdict(MediaScanStatus.SCAN_PASSED));
+        clamd.replyWith(FakeClamd.INFECTED);
+
+        // Step 2. Complete the upload. Expected: the message is created and its file stays.
+        assertThat(complete()).isEqualTo(200);
+        verify(storage, never()).deleteObject(anyString());
+    }
+
+    /**
+     * MED-063 step 3: a scanner error does not hide that a simultaneous completion found malware.
+     */
+    @Test
+    void med063_scannerErrorAfterStoredBlock_isRefused() throws Exception {
+        clamd.duringScan(() -> storeVerdict(MediaScanStatus.SCAN_BLOCKED));
+        clamd.replyWith("Can't allocate memory ERROR");
+
+        // Step 3. Complete the upload. Expected: 400 instead of 503, and no message.
+        assertThat(complete()).isEqualTo(400);
+        assertNoMessage();
+    }
+
+    /**
+     * Stores a verdict as a simultaneous completion of the same session would.
+     */
+    private void storeVerdict(MediaScanStatus verdict) {
+        MediaUpload stored = reload();
+        stored.setScanStatus(verdict);
+        mediaUploadRepository.save(stored);
+    }
+
+    /**
      * Sends the completion request as user A and returns the HTTP status.
      */
     private int complete() throws Exception {
