@@ -151,7 +151,7 @@ function JoinGroupPage({ isAuthenticated }: JoinGroupPageProps) {
                   disabled={isJoining || !tokenInput.trim()}
                   sx={{ py: 1.5, mb: 2 }}
                 >
-                  {isJoining ? <CircularProgress size={24} sx={{ color: "var(--color-on-primary)" }} /> : "Join group"}
+                  {isJoining ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Join group"}
                 </Button>
               </form>
             )}

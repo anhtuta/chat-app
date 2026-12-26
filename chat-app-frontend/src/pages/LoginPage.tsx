@@ -115,7 +115,7 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                             </Stack>
 
                             <Button type="submit" disabled={loading} fullWidth variant="contained" sx={{ py: 1.5, mb: 2 }}>
-                                {loading ? <CircularProgress size={24} sx={{ color: "var(--color-on-primary)" }} /> : "Login"}
+                                {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Login"}
                             </Button>
                         </form>
 

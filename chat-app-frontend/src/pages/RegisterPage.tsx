@@ -137,7 +137,7 @@ function RegisterPage() {
                                 sx={{ py: 1.5, mb: 2 }}
                             >
                                 {loading ? (
-                                    <CircularProgress size={24} sx={{ color: "var(--color-on-primary)" }} />
+                                    <CircularProgress size={24} sx={{ color: "text.secondary" }} />
                                 ) : (
                                     "Register"
                                 )}
