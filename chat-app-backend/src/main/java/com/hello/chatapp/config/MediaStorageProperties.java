@@ -10,6 +10,8 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Duration;
+
 /**
  * Bind media storage configuration properties from application.yaml.
  */
@@ -54,6 +56,33 @@ public class MediaStorageProperties {
     @Valid
     @NotNull
     private S3 s3 = new S3();
+
+    @Valid
+    @NotNull
+    private MalwareScan malwareScan = new MalwareScan();
+
+    /**
+     * Connection to the ClamAV daemon that scans every upload.
+     */
+    @Getter
+    @Setter
+    public static class MalwareScan {
+
+        @NotBlank
+        private String host = "localhost";
+
+        @Min(1)
+        private int port = 3310;
+
+        @NotNull
+        private Duration connectTimeout = Duration.ofSeconds(2);
+
+        /**
+         * Limit for one file, from sending it to the verdict. Keep it above ClamAV's own MaxScanTime (120 s).
+         */
+        @NotNull
+        private Duration timeout = Duration.ofSeconds(150);
+    }
 
     @Getter
     @Setter

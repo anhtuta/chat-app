@@ -5,6 +5,7 @@ import io.minio.AbortMultipartUploadArgs;
 import io.minio.BucketExistsArgs;
 import io.minio.CompleteMultipartUploadArgs;
 import io.minio.CreateMultipartUploadArgs;
+import io.minio.GetObjectArgs;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.Http;
 import io.minio.MinioAsyncClient;
@@ -19,8 +20,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
@@ -81,8 +84,12 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
         return ObjectStorageProviderType.MINIO;
     }
 
+    /**
+     * Builds a presigned upload URL. Neither the size nor {@code If-None-Match} is signed here, so
+     * only the check at completion enforces the size, and a file can be replaced until the URL expires.
+     */
     @Override
-    public String buildUploadUrl(String objectKey) {
+    public String buildUploadUrl(String objectKey, long sizeBytes) {
         return getPresignedObjectUrl(Http.Method.PUT, objectKey, Map.of());
     }
 
@@ -157,22 +164,40 @@ public class MinioObjectStorageProvider implements ObjectStorageProvider {
         return getPresignedObjectUrl(Http.Method.GET, objectKey, Map.of());
     }
 
+    /**
+     * Returns the stored size of one object, or empty when it is missing.
+     */
     @Override
-    public boolean objectExists(String objectKey) {
+    public OptionalLong getObjectSize(String objectKey) {
         try {
-            minioClient().statObject(StatObjectArgs.builder()
-                    .bucket(mediaStorageProperties.getMinio().getBucket())
-                    .object(objectKey)
-                    .build());
-            return true;
+            return OptionalLong.of(minioClient().statObject(StatObjectArgs.builder()
+                            .bucket(mediaStorageProperties.getMinio().getBucket())
+                            .object(objectKey)
+                            .build())
+                    .size());
         } catch (ErrorResponseException e) {
             String code = e.errorResponse() == null ? null : e.errorResponse().code();
             if ("NoSuchKey".equals(code) || "NoSuchObject".equals(code)) {
-                return false;
+                return OptionalLong.empty();
             }
-            throw new IllegalStateException("Failed to verify object existence in MinIO", e);
+            throw new IllegalStateException("Failed to read object metadata from MinIO", e);
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to verify object existence in MinIO", e);
+            throw new IllegalStateException("Failed to read object metadata from MinIO", e);
+        }
+    }
+
+    /**
+     * Opens one object of the configured MinIO bucket for reading.
+     */
+    @Override
+    public InputStream openObject(String objectKey) {
+        try {
+            return minioClient().getObject(GetObjectArgs.builder()
+                    .bucket(mediaStorageProperties.getMinio().getBucket())
+                    .object(objectKey)
+                    .build());
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to read object from MinIO", e);
         }
     }
 

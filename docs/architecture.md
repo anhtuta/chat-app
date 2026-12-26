@@ -39,6 +39,7 @@ flowchart LR
 | Redis | HTTP sessions (Spring Session) and per-user counts of open sidebar subscriptions | |
 | RabbitMQ | Passes realtime events between instances; queues video-processing jobs. See [RabbitMQ topology](./rabbitmq-topology.md) | |
 | Object storage | Media bytes. S3 API behind `ObjectStorageProvider` | RustFS locally, Cloudflare R2 chosen for production |
+| ClamAV | Scans every upload before its message is saved. Without it, media messages are refused | |
 | Media worker (`media-processing/`) | Transcodes videos, makes posters and photo thumbnails/previews, reports back to the backend | Micronaut 5, ffmpeg |
 
 ## Why instances can be added freely
@@ -76,7 +77,7 @@ The concurrency fixes are listed in [race_condition_issues.md](./records/race_co
 | Local, one instance | `make upd` (infrastructure in Docker), then `make run.be` from `chat-app-backend/` | Backend on `:9010`; frontend dev server on `:3000` (`pnpm dev`) proxies to it |
 | Local, three instances | `make start` (Docker profile `multi-instance`) | Instances on `:9010`, `:9011`, `:9012`. No load balancer: each port is a separate entry point |
 | Media worker | `make run` from `media-processing/` | Needs `MEDIA_PROCESSING_ENABLED=true` on the backend, otherwise videos stay "processing" |
-| Monitoring | Prometheus `:9090`, Grafana `:3010` in the same Compose file | See [04](./records/tasks/04_MONITORING.md) |
+| Monitoring | Prometheus `:9090`, Grafana `:3010` in the same Compose file | Prometheus scrapes Actuator on the loopback-only management port `:9030`. See [04](./records/tasks/04_MONITORING.md) |
 | Production | Self-hosted servers in Asia, with users mainly in Southeast Asia | Migration to Cloudflare R2 storage in progress ([43](./records/tasks/43_OBJECT_STORAGE_REPLACEMENT.md)) |
 
 Load and end-to-end testing: `bot-simulator/` simulates many chat users ([08](./records/tasks/08_BOT_SIMULATOR.md)), and `e2e/` holds Playwright tests ([09](./records/tasks/09_E2E_PLAYWRIGHT.md)).

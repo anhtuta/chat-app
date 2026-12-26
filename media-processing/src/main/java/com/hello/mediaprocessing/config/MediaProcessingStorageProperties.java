@@ -4,6 +4,7 @@ import com.hello.mediaprocessing.constant.ObjectStorageProviderType;
 import io.micronaut.context.annotation.ConfigurationProperties;
 import io.micronaut.core.annotation.Introspected;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -34,6 +35,13 @@ public class MediaProcessingStorageProperties {
      * When true, HTTP MinIO endpoints are allowed. Production must leave this false and use HTTPS.
      */
     private boolean localDevelopment = false;
+
+    /**
+     * Largest source object the worker downloads. Keep it at least as large as the backend's biggest image or
+     * video limit ({@code chat.media.max-size}), or valid uploads fail.
+     */
+    @Min(1)
+    private long maxSourceBytes = 200L * 1024 * 1024;
 
     @Valid
     @NotNull

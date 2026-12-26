@@ -73,7 +73,7 @@ For production deployment:
 
 4. **Health checks:**
    - `GET /health` is the liveness probe (process up; no database/broker check)
-   - `GET /actuator/health` is Actuator dependency health
+   - `GET /actuator/health` on the management port `9030` is Actuator dependency health. That port has no login: never publish it beyond loopback or a private network
    - Compose instances and the Dockerfile probe `http://localhost:9010/health`
 
 5. **Logging:**
@@ -99,6 +99,11 @@ For production deployment:
 - Check Redis password matches in both services
 - Verify Redis is healthy: `docker-compose ps redis`
 - Test connection: `docker exec -it chat-app-redis redis-cli -a redis123 ping`
+
+### Media messages fail with 503
+
+- Every upload is scanned by ClamAV, and refused while it is unavailable. It needs about 1 GB of memory and half a minute to start
+- Check it: `docker-compose ps clamav` and `docker-compose logs clamav`
 
 ### Port conflicts
 

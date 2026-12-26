@@ -1,6 +1,7 @@
 package com.hello.chatapp.entity;
 
 import com.hello.chatapp.constant.ChatScope;
+import com.hello.chatapp.constant.MediaScanStatus;
 import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.constant.UploadSessionStatus;
 import com.hello.chatapp.storage.ObjectStorageProviderType;
@@ -115,6 +116,22 @@ public class MediaUpload {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 64)
     private UploadSessionStatus status = UploadSessionStatus.UPLOAD_INITIATED;
+
+    /**
+     * Malware-scan verdict. Only a {@code SCAN_PASSED} upload may become part of a message.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scan_status", nullable = false, length = 64)
+    private MediaScanStatus scanStatus = MediaScanStatus.SCAN_PENDING;
+
+    /**
+     * Name of the malware found, or why the scan gave no verdict.
+     */
+    @Column(name = "scan_detail", length = 255)
+    private String scanDetail;
+
+    @Column(name = "scanned_at")
+    private Instant scannedAt;
 
     /**
      * Absolute upload-session expiry instant

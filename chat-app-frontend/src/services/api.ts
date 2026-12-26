@@ -7,7 +7,7 @@ import type { AuthCheckResponse, LoginResponse, RegisterResponse, ApiErrorRespon
 import type {
   ChatMessage,
   CompleteMediaAttachmentInput,
-  GroupMessagesQuery,
+  MessageHistoryQuery,
   PrepareMediaMessageRequest,
   PrepareMediaMessageResponse,
   RequestMultipartPartUrlsResponse,
@@ -425,24 +425,25 @@ export async function joinGroupByToken(token: string): Promise<GroupMember> {
 }
 
 /**
- * Get public chat messages
+ * Get a page of public chat messages
  */
-export async function getPublicMessages(): Promise<ChatMessage[]> {
-  const response = await fetch(`${API_BASE_URL}/api/messages/public`, {
-    credentials: "include",
-  });
-  if (response.ok) {
-    return response.json();
-  }
-  return handleErrorResponse(response);
+export async function getPublicMessages(query: MessageHistoryQuery = {}): Promise<ChatMessage[]> {
+  return getMessageHistory("/api/messages/public", query);
 }
 
 /**
- * Get group messages
+ * Get a page of group messages
  */
 export async function getGroupMessages(
   groupId: number | string,
-  { beforeTimestamp, beforeId, size = 10 }: GroupMessagesQuery = {},
+  query: MessageHistoryQuery = {},
+): Promise<ChatMessage[]> {
+  return getMessageHistory(`/api/messages/groups/${groupId}`, query);
+}
+
+async function getMessageHistory(
+  path: string,
+  { beforeTimestamp, beforeId, size = 10 }: MessageHistoryQuery,
 ): Promise<ChatMessage[]> {
   const queryParams = new URLSearchParams({ size: String(size) });
 
@@ -454,12 +455,9 @@ export async function getGroupMessages(
     queryParams.set("beforeId", String(beforeId));
   }
 
-  const response = await fetch(
-    `${API_BASE_URL}/api/messages/groups/${groupId}?${queryParams.toString()}`,
-    {
-      credentials: "include",
-    },
-  );
+  const response = await fetch(`${API_BASE_URL}${path}?${queryParams.toString()}`, {
+    credentials: "include",
+  });
   if (response.ok) {
     return response.json();
   }
@@ -682,6 +680,7 @@ export function uploadBlobToPresignedUrl(
   url: string,
   blob: Blob,
   { onProgress }: UploadProgressOptions = {},
+  headers: Record<string, string> = {},
 ): UploadHandle {
   const xhr = new XMLHttpRequest();
 
@@ -716,6 +715,7 @@ export function uploadBlobToPresignedUrl(
     if (blob.type) {
       xhr.setRequestHeader("Content-Type", blob.type);
     }
+    Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
     xhr.send(blob);
   });
 
@@ -726,14 +726,15 @@ export function uploadBlobToPresignedUrl(
 }
 
 /**
- * Upload a file directly to a storage-provider presigned URL.
+ * Upload a file directly to a storage-provider presigned URL. The URL is signed with this header, so that
+ * it stores the file only once and nobody can replace it after the malware scan.
  */
 export function uploadFileToPresignedUrl(
   url: string,
   file: File,
   options: UploadProgressOptions = {},
 ): UploadHandle {
-  return uploadBlobToPresignedUrl(url, file, options);
+  return uploadBlobToPresignedUrl(url, file, options, { "If-None-Match": "*" });
 }
 
 async function handleErrorResponse(response: Response): Promise<never> {
