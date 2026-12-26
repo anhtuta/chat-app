@@ -929,7 +929,7 @@ To handle later. They are listed here so they are not lost.
 - Deleting a message (`MessageModerationService.deleteMessage`) is a soft delete: it sets `deletedAt` and removes nothing from object storage.
 - This applies to the original upload and to every derived object: video poster, canonical MP4, 480p rendition, and the Phase 12a image thumbnail and preview.
 - The only deletion today is the replaced video original after transcode (Phase 7).
-- Related: `DEBT-024` in `DEBT.md` (`chat.media.retention-days` is advertised but never enforced).
+- Related: `DEBT-024` in [technical-debt.md](../../technical-debt.md) (`chat.media.retention-days` is advertised but never enforced).
 - Suggested fix, when this is picked up:
   - add one per-attachment helper that lists every object key on a `MessageMedia` row
   - delete those keys after commit, both when a message is deleted (if the product wants that) and when retention expires
