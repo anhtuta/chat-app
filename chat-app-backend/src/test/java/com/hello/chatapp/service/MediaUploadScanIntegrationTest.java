@@ -11,6 +11,7 @@ import com.hello.chatapp.dto.MessageResponseMapper;
 import com.hello.chatapp.entity.MediaUpload;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.GlobalExceptionHandler;
+import com.hello.chatapp.model.SessionUser;
 import com.hello.chatapp.repository.MediaUploadRepository;
 import com.hello.chatapp.repository.MessageRepository;
 import com.hello.chatapp.repository.UserRepository;
@@ -243,7 +244,7 @@ class MediaUploadScanIntegrationTest {
                 {"attachments": [{"attachmentId": "%s", "parts": [{"partNumber": 1, "etag": "etag-1"}]}]}
                 """.formatted(upload.getUploadId());
         return mockMvc.perform(post("/api/media/messages/upload-sessions/{id}/complete", upload.getUploadSessionId())
-                        .sessionAttr("user", user)
+                        .sessionAttr(SessionUser.ATTRIBUTE, SessionUser.of(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andReturn().getResponse().getStatus();
@@ -294,6 +295,7 @@ class MediaUploadScanIntegrationTest {
     @EnableJpaRepositories("com.hello.chatapp.repository")
     @Import({
             MediaController.class,
+            CurrentUserService.class,
             GlobalExceptionHandler.class,
             MediaUploadSessionService.class,
             ClamAvMalwareScanService.class,

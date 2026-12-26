@@ -65,3 +65,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 55 | [Frontend UI redesign](./tasks/55_FRONTEND_UI_REDESIGN.md) | feature | |
 | 56 | [Public history returns the oldest messages](./bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md) | bug | messaging |
 | 57 | [Media size limits can be bypassed](./bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md) | bug | media-messages |
+| 58 | [The password hash is stored in sessions](./bugs/58_PASSWORD_HASH_IN_SESSION.md) | bug | authentication |

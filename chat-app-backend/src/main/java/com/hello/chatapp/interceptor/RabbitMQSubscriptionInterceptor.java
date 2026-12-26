@@ -11,7 +11,7 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 import com.hello.chatapp.config.CustomRabbitMQBrokerHandler;
-import com.hello.chatapp.entity.User;
+import com.hello.chatapp.model.SessionUser;
 
 import java.util.Map;
 
@@ -73,6 +73,8 @@ public class RabbitMQSubscriptionInterceptor implements ChannelInterceptor {
      */
     private String username(StompHeaderAccessor accessor) {
         Map<String, Object> attributes = accessor.getSessionAttributes();
-        return attributes != null && attributes.get("user") instanceof User user ? user.getUsername() : null;
+        return attributes != null && attributes.get(SessionUser.ATTRIBUTE) instanceof SessionUser user
+                ? user.username()
+                : null;
     }
 }

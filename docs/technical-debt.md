@@ -7,15 +7,11 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **12 are resolved** and **36 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **13 are resolved** and **35 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
 No P0 finding is open, but it is still not production-ready: the P1 findings below remain.
 
-One open finding became more important than the original audit suggested:
-
-- **DEBT-037:** the `User` stored in the Redis session includes the BCrypt password hash.
-
-Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` and `/ws/**` (DEBT-008, DEBT-014).
+Two open findings were overstated in the original audit: `CorsFilter` already rejects foreign origins on `/api/**` and `/ws/**` (DEBT-008, DEBT-014).
 
 ## Status overview
 
@@ -23,10 +19,10 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 |---|---|---|
 | **P0** | | |
 | **P1** | 009, 013, 015, 017, 018 | 007, 011 |
-| **P2** | 020, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
+| **P2** | 020, 022, 024, 025, 026, 027, 028, 030, 031 | 008, 012, 016, 019, 023, 029, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 001, 002, 003, 004, 005, 006, 010, 021, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 004, 005, 006, 010, 021, 034, 036, 037, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -399,16 +395,6 @@ None open.
 
 **Remediation:** add these alongside the fix for each related finding.
 
-### DEBT-037: The `User` entity, with its password hash, is stored in sessions
-
-**Status:** open; raised from P3
-
-**Evidence:** `controller/AuthController.java:141` puts the entity in the Redis-backed session, and `interceptor/WebSocketHandshakeInterceptor.java:40` copies it to the WebSocket session. `entity/User.java:38` hides the password from JSON only, so Java serialization includes the hash.
-
-**Impact:** anyone who can read Redis gets password hashes, session data goes stale, and entity changes can break existing sessions.
-
-**Remediation:** store only the user ID and username, and reload current state when needed.
-
 ## P3 — Low
 
 ### DEBT-014: WebSocket origin configuration contradicts HTTP CORS
@@ -469,6 +455,7 @@ None open.
 | **DEBT-021:** worker downloads had no size limit | Sources above `media-processing.storage.max-source-bytes` are refused, and the copy stops at the limit ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Must be raised together with the backend's video limit |
 | **DEBT-034:** unsupported frontend toolchain | Vite 8, Vitest 5, TypeScript 5.9 with `strict: true` ([record 14](records/tasks/14_FRONTEND_TYPESCRIPT_MIGRATION.md)) | None |
 | **DEBT-036:** public history returned the oldest 100 messages | It returns the newest page and has the same cursor paging as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | The legacy `classic.html` shows only the latest 100 |
+| **DEBT-037:** sessions held the password hash | Sessions keep only the user's id and username, and the account is loaded from the database when needed ([record 58](records/bugs/58_PASSWORD_HASH_IN_SESSION.md)) | Sessions from before the change keep hashes in Redis until they expire, up to 12 hours |
 | **DEBT-046:** fragile ignore rules | Module `.gitignore` files cover environment files, Node output, build output, and `docker/data` | None found |
 | **DEBT-047:** stale operational documentation | `docs/features/` describes current behavior with known gaps, draft and in-progress records carry a status, and the `make` targets named in the feature, testing, and README docs exist | Commands are not checked in CI; older records were not re-checked |
 
@@ -503,8 +490,7 @@ Done.
 
 1. Move `RequireAuth` to module scope (028).
 2. Keep the draft when a send fails (029).
-3. Stop storing the password hash in sessions (037).
-4. Upgrade React Router (016).
+3. Upgrade React Router (016).
 
 ### Phase 2: Protect accounts and deployments
 
@@ -528,7 +514,7 @@ Done.
 ## Suggested ownership
 
 - **Security/platform:** DEBT-008, 013-019, 032, 043-045.
-- **Backend/realtime:** DEBT-009, 015, 025, 026, 031, 037.
+- **Backend/realtime:** DEBT-009, 015, 025, 026, 031.
 - **Media platform:** DEBT-007, 011, 012, 020, 022-024, 042.
 - **Frontend:** DEBT-009, 016, 027-030, 033, 035, 038-041.
 - **Product/privacy:** DEBT-015, 024, 030, 048.

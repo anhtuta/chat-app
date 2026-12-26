@@ -8,6 +8,8 @@ import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
+import com.hello.chatapp.model.SessionUser;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import com.hello.chatapp.service.GroupSummaryUpdatePublisher;
 import com.hello.chatapp.service.MessageService;
@@ -22,6 +24,7 @@ import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +49,9 @@ class WebSocketControllerTest {
     @Mock
     private GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
 
+    @Mock
+    private CurrentUserService currentUserService;
+
     @InjectMocks
     private WebSocketController controller;
 
@@ -58,8 +64,9 @@ class WebSocketControllerTest {
         eve.setId(7L);
         headerAccessor = SimpMessageHeaderAccessor.create();
         Map<String, Object> sessionAttributes = new HashMap<>();
-        sessionAttributes.put("user", eve);
+        sessionAttributes.put(SessionUser.ATTRIBUTE, SessionUser.of(eve));
         headerAccessor.setSessionAttributes(sessionAttributes);
+        when(currentUserService.findUser(sessionAttributes)).thenReturn(Optional.of(eve));
     }
 
     /**

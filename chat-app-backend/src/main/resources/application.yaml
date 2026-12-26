@@ -30,7 +30,9 @@ spring:
   session:
     redis:
       flush-mode: on_save
-      namespace: chatapp
+      # Change it when the session's content changes incompatibly: users log in again, and old sessions expire.
+      # v2: SessionUser instead of the User entity (record 58).
+      namespace: chatapp:v2
   task:
     execution:
       pool:

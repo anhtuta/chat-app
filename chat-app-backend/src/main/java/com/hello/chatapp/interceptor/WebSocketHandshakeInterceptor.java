@@ -1,6 +1,6 @@
 package com.hello.chatapp.interceptor;
 
-import com.hello.chatapp.entity.User;
+import com.hello.chatapp.model.SessionUser;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +14,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import java.util.Map;
 
 /**
- * Interceptor that extracts user object from HTTP session during WebSocket
+ * Interceptor that extracts the {@link SessionUser} from the HTTP session during WebSocket
  * handshake and stores it in WebSocket session attributes.
  */
 public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
@@ -31,13 +31,11 @@ public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
             logger.debug("[Start beforeHandshake] HTTP session: {}", httpSession != null ? httpSession.getId() : "null");
 
             if (httpSession != null) {
-                // Get user object from HTTP session (stored during login)
-                User user = (User) httpSession.getAttribute("user");
+                // Get the user's id and username from HTTP session (stored during login)
+                SessionUser user = (SessionUser) httpSession.getAttribute(SessionUser.ATTRIBUTE);
 
                 if (user != null) {
-                    // Store user object in WebSocket session attributes
-                    // Username and userId can be accessed from user object
-                    attributes.put("user", user);
+                    attributes.put(SessionUser.ATTRIBUTE, user);
                 }
                 // If user is null, we don't store anything - authentication will fail later
                 // This ensures only properly authenticated users can use WebSocket

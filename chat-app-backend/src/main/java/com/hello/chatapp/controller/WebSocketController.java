@@ -8,6 +8,7 @@ import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import com.hello.chatapp.service.GroupSummaryUpdatePublisher;
 import com.hello.chatapp.service.MessageService;
@@ -21,7 +22,6 @@ import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.stereotype.Controller;
 
-import java.util.Map;
 import java.util.Objects;
 
 @Controller
@@ -34,17 +34,20 @@ public class WebSocketController {
     private final RealtimeMessageDeliveryService realtimeMessageDeliveryService;
     private final MessageService messageService;
     private final GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
+    private final CurrentUserService currentUserService;
 
     public WebSocketController(GroupAuthorizationService groupAuthorizationService,
             CustomRabbitMQBrokerHandler rabbitMQBrokerHandler,
             RealtimeMessageDeliveryService realtimeMessageDeliveryService,
             MessageService messageService,
-            GroupSummaryUpdatePublisher groupSummaryUpdatePublisher) {
+            GroupSummaryUpdatePublisher groupSummaryUpdatePublisher,
+            CurrentUserService currentUserService) {
         this.groupAuthorizationService = groupAuthorizationService;
         this.rabbitMQBrokerHandler = rabbitMQBrokerHandler;
         this.realtimeMessageDeliveryService = realtimeMessageDeliveryService;
         this.messageService = messageService;
         this.groupSummaryUpdatePublisher = groupSummaryUpdatePublisher;
+        this.currentUserService = currentUserService;
     }
 
     @MessageMapping("/chat.send")
@@ -97,21 +100,14 @@ public class WebSocketController {
     }
 
     /**
-     * Gets User from WebSocket session attributes.
-     * This is set during WebSocket handshake by WebSocketHandshakeInterceptor
-     * which extracts it from the HTTP session.
+     * Loads the user of the WebSocket session.
+     * WebSocketHandshakeInterceptor copied their id from the HTTP session during the handshake.
      * 
-     * @throws SecurityException if user is not found in session attributes
+     * @throws SecurityException if the session has no user, or the account no longer exists
      */
     private User getUserFromSession(SimpMessageHeaderAccessor headerAccessor) throws SecurityException {
-        Map<String, Object> sessionAttributes = headerAccessor.getSessionAttributes();
-        if (sessionAttributes != null) {
-            User user = (User) sessionAttributes.get("user");
-            if (user != null) {
-                return user;
-            }
-        }
-        throw new SecurityException("User is not authenticated. Please reconnect.");
+        return currentUserService.findUser(headerAccessor.getSessionAttributes())
+                .orElseThrow(() -> new SecurityException("User is not authenticated. Please reconnect."));
     }
 
     /**

@@ -7,7 +7,7 @@ import com.hello.chatapp.dto.PrepareMediaMessageResponse;
 import com.hello.chatapp.dto.RequestMultipartPartUrlsRequest;
 import com.hello.chatapp.dto.RequestMultipartPartUrlsResponse;
 import com.hello.chatapp.entity.User;
-import com.hello.chatapp.exception.UnauthorizedException;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.MediaUploadSessionService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -23,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class MediaController {
 
     private final MediaUploadSessionService mediaUploadSessionService;
+    private final CurrentUserService currentUserService;
 
-    public MediaController(MediaUploadSessionService mediaUploadSessionService) {
+    public MediaController(MediaUploadSessionService mediaUploadSessionService, CurrentUserService currentUserService) {
         this.mediaUploadSessionService = mediaUploadSessionService;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -76,10 +78,6 @@ public class MediaController {
     }
 
     private User getAuthenticatedUser(HttpSession session) {
-        User user = (User) session.getAttribute("user");
-        if (user == null) {
-            throw new UnauthorizedException("User is not authenticated");
-        }
-        return user;
+        return currentUserService.requireUser(session);
     }
 }
