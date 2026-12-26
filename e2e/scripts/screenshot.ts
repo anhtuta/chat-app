@@ -23,7 +23,7 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
     open: async (page) => {
       await goto(page, "/group/public");
       await page.getByText(GROUP_NAME, { exact: true }).first().click();
-      await page.getByText("Loading previous messages").waitFor({ state: "hidden" });
+      await page.locator(".chat-message-list-loading-header").waitFor({ state: "hidden" });
     },
   },
   "create-group": {
