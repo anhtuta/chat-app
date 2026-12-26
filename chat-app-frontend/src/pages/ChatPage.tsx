@@ -136,7 +136,10 @@ function ChatPage({
     const existingIndex = previousMessages.findIndex((message) => message.id === incomingMessage.id);
     if (existingIndex === -1) {
       // An edit or delete of a message that is not loaded is not a new message.
-      return isModeratedMessage(incomingMessage) ? previousMessages : [...previousMessages, incomingMessage];
+      // A new message can arrive after its own edit or delete, so check for a remembered change.
+      return isModeratedMessage(incomingMessage)
+        ? previousMessages
+        : [...previousMessages, ...applyModeratedMessages([incomingMessage])];
     }
 
     const nextMessages = [...previousMessages];
