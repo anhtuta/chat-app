@@ -57,6 +57,17 @@ export interface GroupJoinLink {
   revokedAt?: string | null;
 }
 
+/** What a join link leads to. Expired and revoked links have only a status. */
+export interface JoinLinkPreview {
+  status: "ACTIVE" | "EXPIRED" | "REVOKED" | "FULL";
+  groupName?: string | null;
+  description?: string | null;
+  memberCount?: number | null;
+  maxMembers?: number | null;
+  createdByFullname?: string | null;
+  expiresAt?: string | null;
+}
+
 export interface SelectableUser {
   id: number;
   username: string;

@@ -12,7 +12,7 @@ import type {
   PrepareMediaMessageResponse,
   RequestMultipartPartUrlsResponse,
 } from "../types/chat";
-import type { ChatGroup, GroupBan, GroupJoinLink, GroupMember, GroupMemberPage, GroupRole, SelectableUser } from "../types/groups";
+import type { ChatGroup, GroupBan, GroupJoinLink, GroupMember, GroupMemberPage, GroupRole, JoinLinkPreview, SelectableUser } from "../types/groups";
 import { messageFromApiError } from "../utils/apiError";
 
 const API_BASE_URL = "";
@@ -380,6 +380,23 @@ export async function revokeGroupJoinLink(
     return;
   }
   throw new Error(await readErrorMessage(response, "Failed to revoke join link"));
+}
+
+/**
+ * Preview a join link. Works without login. Returns null when the token is unknown.
+ */
+export async function getJoinLinkPreview(token: string): Promise<JoinLinkPreview | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/groups/join-links/${encodeURIComponent(token)}/preview`,
+    { credentials: "include" },
+  );
+  if (response.ok) {
+    return response.json();
+  }
+  if (response.status === 404) {
+    return null;
+  }
+  throw new Error(await readErrorMessage(response, "Failed to load the invite"));
 }
 
 /**

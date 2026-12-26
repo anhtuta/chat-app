@@ -100,6 +100,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Maps exceeded rate limits to 429 with {@link ErrorResponse}.
+     */
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequests(
+            TooManyRequestsException e, HttpServletRequest request) {
+        return error(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), request);
+    }
+
+    /**
      * Concurrent {@code Message} edit/delete (JPA {@code @Version}) — loser gets 409, not 500.
      */
     @ExceptionHandler(OptimisticLockingFailureException.class)

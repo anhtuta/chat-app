@@ -1,0 +1,130 @@
+/* The page scrolls here because App.css hides overflow on the body. */
+.join-group-page-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 48px 24px;
+  overflow-y: auto;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.join-group-page-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.join-group-page-logo svg {
+  color: var(--color-link);
+}
+
+.join-group-page-wrapper main {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 32px 0;
+}
+
+.join-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+  box-shadow: 0 12px 32px var(--color-shadow);
+}
+
+.join-card h1 {
+  font-size: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.invite-preview-eyebrow {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.invite-preview-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.invite-preview-group .initials-avatar-wrapper {
+  font-size: 22px;
+}
+
+.invite-preview-group p {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.invite-preview-description {
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.invite-preview-inviter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.invite-preview-full {
+  padding: 12px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 10px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.invite-preview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.invite-preview-expiry {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.join-group-page-wrapper details {
+  margin-top: 24px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.join-group-page-wrapper summary {
+  padding: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.join-token-form-wrapper form {
+  display: flex;
+  gap: 8px;
+}
+
+.join-group-page-wrapper details .join-token-form-wrapper {
+  margin-top: 8px;
+}

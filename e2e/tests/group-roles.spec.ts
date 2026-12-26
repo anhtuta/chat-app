@@ -180,6 +180,7 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
 
       // Step 2. B opens the join link
       await bannedUser.goto(`/join/${token}`);
+      await bannedUser.getByRole("button", { name: `Join ${group.name}` }).click();
 
       // Expected: 2. B is told they cannot join
       await expect(bannedUser.getByRole("alert")).toContainText(/banned/i);
@@ -204,6 +205,7 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       // Step 4. B opens the join link again
       const rejoined = await openAs(browser, group.member);
       await rejoined.goto(`/join/${token}`);
+      await rejoined.getByRole("button", { name: `Join ${group.name}` }).click();
 
       // Expected: 3. After the unban B joins the group
       await expect(rejoined).toHaveURL(new RegExp(`/group/${group.id}$`));

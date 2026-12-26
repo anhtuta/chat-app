@@ -1,6 +1,6 @@
 # Frontend UI Redesign
 
-> Status: in progress (phases 1–6 done)
+> Status: in progress (phases 1–7 done)
 
 ## Intro
 
@@ -86,7 +86,7 @@ Out of scope: mobile layouts (the design is desktop only), new chat features (re
 **A. New endpoint `GET /api/groups/join-links/{token}/preview`.** It looks up the link by token hash, the same way join does, and returns `{ groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`, where `status` is `ACTIVE`, `EXPIRED`, `REVOKED` or `FULL`. It requires no login, so signed-out users can see it.
 - Chosen: the preview works without login (decision 3).
 - Pros: matches the design, and users learn that a group is full or a link is dead before they try to join.
-- Cons: anyone holding the token can read the group's name and description. The token is already a secret that lets you join, so this exposes less than joining does. Needs rate limiting like the auth endpoints.
+- Cons: anyone holding the token can read the group's name and description. The token is already a secret that lets you join, so this exposes less than joining does. Needs rate limiting. The app had none, not even on the auth endpoints, so Phase 7 adds it for this endpoint.
 - Recommended: Yes.
 
 **B. No preview. Show the result only after `POST …/join`.**
@@ -150,7 +150,7 @@ Core models (frontend):
 - `JoinLinkPreview { groupName, description, memberCount, maxMembers, createdByFullname, expiresAt, status }`.
 
 API draft:
-- `GET /api/groups/join-links/{token}/preview`, no login required, returning `200 JoinLinkPreview`. An unknown token returns `404`. Rate-limited per IP.
+- `GET /api/groups/join-links/{token}/preview`, no login required, returning `200 JoinLinkPreview`. An expired or revoked link returns only its `status`. An unknown token returns `404`, an archived group `400`. Limited to 60 requests a minute per IP, then `429`.
 - No other new endpoints. `createGroup(name, participants, maxMembers, description)` already sends a description ([api.ts](../../../chat-app-frontend/src/services/api.ts)), and the backend accepts it (`CreateGroupRequest.description`).
 
 ## Implementation details
@@ -222,9 +222,12 @@ Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go i
   - Saving the profile keeps the panel open and shows "Saved". The old dialog closed.
   - Tab panels stay mounted while hidden, because a new invite link's token exists only in the links tab's state.
   - Bug [54](../bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md) is not fixed here. When it strikes, the row menus and the Invite links and Banned tabs disappear, and an open one falls back to Overview.
-- **Phase 7 – Join invite preview:**
+- **Phase 7 – Join invite preview:** **Done.**
   - Backend: the preview endpoint, an integration test (statuses: active, expired, revoked, full) and the rate limit.
   - Frontend: `InvitePreviewCard`, with the token field moved into a "Have a token instead?" disclosure.
+  - Opening a link while signed in no longer joins at once. The user sees the invite and presses "Join <group>".
+  - A full group's page still offers "Already a member? Open the group", because the preview doesn't know who is asking.
+  - `RateLimitService` counts requests in Redis, so the limit holds across instances. If Redis fails, requests pass. It counts by the connection's address, so behind a reverse proxy set `server.forward-headers-strategy`, or all users share one limit.
 - **Phase 8 – Docs and screenshots:**
   - Update `docs/features/` for each changed screen: group-chat, sidebar-and-unread, group-roles-and-permissions, authentication.
   - Update the traceability rows in `docs/testing/features/` for any e2e that changed.

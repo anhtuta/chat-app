@@ -2,12 +2,14 @@ package com.hello.chatapp.service;
 
 import com.hello.chatapp.constant.GroupPermission;
 import com.hello.chatapp.constant.GroupRole;
+import com.hello.chatapp.constant.JoinLinkStatus;
 import com.hello.chatapp.constant.SystemEventType;
 import com.hello.chatapp.dto.GroupBanResponse;
 import com.hello.chatapp.dto.GroupJoinLinkResponse;
 import com.hello.chatapp.dto.GroupMemberPageResponse;
 import com.hello.chatapp.dto.GroupMemberResponse;
 import com.hello.chatapp.dto.GroupSummaryUpdate;
+import com.hello.chatapp.dto.JoinLinkPreviewResponse;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.GroupBan;
 import com.hello.chatapp.entity.GroupJoinLink;
@@ -209,6 +211,38 @@ public class GroupMembershipService {
         joinLink.setTokenHash(hashToken(token));
         joinLink.setExpiresAt(expiresAt);
         return GroupJoinLinkResponse.fromJoinLink(groupJoinLinkRepository.save(joinLink), token);
+    }
+
+    /**
+     * Describes a link and its group before joining. The token is the only credential, so an expired or
+     * revoked link returns nothing but its status. Joining checks everything again under the group lock.
+     */
+    @Transactional(readOnly = true)
+    public JoinLinkPreviewResponse previewJoinLink(String token) {
+        GroupJoinLink joinLink = groupJoinLinkRepository.findByTokenHashWithGroup(hashToken(token))
+                .orElseThrow(() -> new NotFoundException("Join link not found"));
+
+        if (joinLink.getRevokedAt() != null) {
+            return JoinLinkPreviewResponse.builder().status(JoinLinkStatus.REVOKED).build();
+        }
+        if (isExpired(joinLink)) {
+            return JoinLinkPreviewResponse.builder().status(JoinLinkStatus.EXPIRED).build();
+        }
+
+        Group group = joinLink.getGroup();
+        ensureActive(group);
+        long memberCount = groupParticipantRepository.countByGroupId(group.getId());
+        Integer maxMembers = group.getMaxMembers();
+        boolean isFull = maxMembers != null && maxMembers > 0 && memberCount >= maxMembers;
+        return JoinLinkPreviewResponse.builder()
+                .status(isFull ? JoinLinkStatus.FULL : JoinLinkStatus.ACTIVE)
+                .groupName(group.getName())
+                .description(group.getDescription())
+                .memberCount(memberCount)
+                .maxMembers(maxMembers)
+                .createdByFullname(displayName(joinLink.getCreatedBy()))
+                .expiresAt(joinLink.getExpiresAt())
+                .build();
     }
 
     /**
@@ -609,7 +643,7 @@ public class GroupMembershipService {
     }
 
     /**
-     * Display name used in batch {@code USER_JOINED} copy: fullname, else username.
+     * Display name used in batch {@code USER_JOINED} copy and join-link previews: fullname, else username.
      */
     private static String displayName(User user) {
         if (user == null) {
@@ -648,10 +682,14 @@ public class GroupMembershipService {
         if (joinLink.getRevokedAt() != null) {
             throw new BadRequestException("Join link has been revoked");
         }
-        if (joinLink.getExpiresAt() != null && !joinLink.getExpiresAt().isAfter(Instant.now())) {
+        if (isExpired(joinLink)) {
             throw new BadRequestException("Join link has expired");
         }
         ensureActive(joinLink.getGroup());
+    }
+
+    private static boolean isExpired(GroupJoinLink joinLink) {
+        return joinLink.getExpiresAt() != null && !joinLink.getExpiresAt().isAfter(Instant.now());
     }
 
     private void validateBanReason(String reason) {
