@@ -1,5 +1,6 @@
 package com.hello.chatapp.service;
 
+import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.dto.GroupSummaryUpdate;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.Message;
@@ -133,6 +134,25 @@ class MessageServiceTest {
                 eq("alice"),
                 eq(deletedMessage.getTimestamp()),
                 eq(300L));
+    }
+
+    /**
+     * A deleted system message keeps "System" as the sender, in the stored preview and in the sidebar update.
+     */
+    @Test
+    void refreshGroupLatestMessage_deletedSystemMessage_returnsSystemSender() {
+        Message deletedMessage = buildMessage(300L, user, group, "joined", Instant.now());
+        deletedMessage.setMessageType(MessageType.SYSTEM);
+        deletedMessage.setDeletedAt(Instant.now());
+        Long groupId = Objects.requireNonNull(group.getId());
+        when(groupRepository.findByIdForUpdate(groupId)).thenReturn(Optional.of(group));
+        when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.of(deletedMessage));
+        when(groupRepository.updateLatestMessageIfNotStale(
+                groupId, "Message deleted", "System", deletedMessage.getTimestamp(), 300L)).thenReturn(1);
+
+        Optional<GroupSummaryUpdate> update = messageService.refreshGroupLatestMessage(groupId, 300L);
+
+        assertThat(update).get().extracting(GroupSummaryUpdate::getLatestMessageSender).isEqualTo("System");
     }
 
     /**

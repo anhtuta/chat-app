@@ -305,7 +305,13 @@ public class MessageService {
                     safeGroupId);
             return Optional.empty();
         }
-        return Optional.of(GroupSummaryUpdate.fromMessage(safeGroupId, latest, preview));
+        // Same values as stored above. fromMessage would send the username for a SYSTEM message.
+        return Optional.of(GroupSummaryUpdate.builder()
+                .groupId(safeGroupId)
+                .latestMessage(preview)
+                .latestMessageSender(sender)
+                .latestMessageAt(latest.getTimestamp())
+                .build());
     }
 
     private void updateLatestMessageSummary(
