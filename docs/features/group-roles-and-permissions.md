@@ -60,7 +60,6 @@ Other rules:
 
 ## Known gaps
 
-- Moderated edits and deletes are not pushed to other clients in realtime (record 15, Task 12.4, planned).
 - Realtime guards for archived groups are not built yet (Task 12.6, planned). Some Phase 13 tests are also still planned.
 
 ## Records

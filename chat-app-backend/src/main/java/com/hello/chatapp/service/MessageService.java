@@ -2,6 +2,7 @@ package com.hello.chatapp.service;
 
 import com.hello.chatapp.constant.SystemEventType;
 import com.hello.chatapp.constant.MessageType;
+import com.hello.chatapp.dto.GroupSummaryUpdate;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.MessageMedia;
@@ -236,7 +237,7 @@ public class MessageService {
      * (soft-delete keeps that row in place, so a deleted latest message still matches). Writes use
      * {@code updateLatestMessageIfNotStale} so a concurrent newer send cannot be overwritten.
      * <p>
-     * Does not publish WebSocket {@code GroupSummaryUpdate} events (Feature 15 Task 12.4).
+     * Publishes nothing itself: the caller sends the returned update once this transaction has committed.
      * See {@code docs/records/tasks/05_GROUP_LATEST_MESSAGE_UPDATE_STRATEGY.md}.
      * <p>
      * Locks the group row before reading, so overlapping refreshes run one at a time and an earlier edit cannot
@@ -247,9 +248,10 @@ public class MessageService {
      *
      * @param groupId group whose denormalized latest-message fields may need a rewrite
      * @param moderatedMessageId id of the message that was just edited or soft-deleted
+     * @return the sidebar update for the new preview, or empty when the preview did not change
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void refreshGroupLatestMessage(Long groupId, Long moderatedMessageId) {
+    public Optional<GroupSummaryUpdate> refreshGroupLatestMessage(Long groupId, Long moderatedMessageId) {
         Long safeGroupId = Objects.requireNonNull(groupId, "groupId must not be null");
         Long safeModeratedMessageId = Objects.requireNonNull(moderatedMessageId, "moderatedMessageId must not be null");
 
@@ -271,7 +273,7 @@ public class MessageService {
                         "Skipped clearing latest-message for group {} because messages appeared concurrently",
                         safeGroupId);
             }
-            return;
+            return Optional.empty();
         }
 
         Message latest = latestMessage.get();
@@ -283,7 +285,7 @@ public class MessageService {
             logger.debug(
                     "Skipped latest-message refresh for group {}: moderatedMessageId={} is not latestMessageId={}",
                     safeGroupId, safeModeratedMessageId, latestId);
-            return;
+            return Optional.empty();
         }
 
         // Open-in-view keeps one persistence context per request, so the query above can return a copy
@@ -301,7 +303,9 @@ public class MessageService {
             logger.debug(
                     "Skipped latest-message refresh for group {} because a newer latest message already exists",
                     safeGroupId);
+            return Optional.empty();
         }
+        return Optional.of(GroupSummaryUpdate.fromMessage(safeGroupId, latest, preview));
     }
 
     private void updateLatestMessageSummary(

@@ -1123,15 +1123,35 @@ Rollout, migration, and backward-compatibility notes:
 
 #### Task 12.4: Message Moderation Notifications
 
-Status: Planned.
+Status: Implemented.
 
-What should change:
+What changed:
 
-- Publish realtime updates for Phase 11 moderation actions:
-  - text message edit (`PATCH /api/messages/{messageId}`)
-  - soft delete (`DELETE /api/messages/{messageId}`)
-- Online clients in the open chat should upsert the moderated message (edited state or deleted placeholder) without refresh.
-- When the moderated message is the group's latest message, fan out an updated group-summary preview on the personal topic path.
+- After an edit (`PATCH /api/messages/{messageId}`) or soft delete (`DELETE /api/messages/{messageId}`) commits, `MessageModerationService` publishes the updated `MessageResponse` to the chat's topic: `/topic/group.{id}`, or `/topic/public` for a public message.
+- `MessageService.refreshGroupLatestMessage` returns a `GroupSummaryUpdate` when the moderated message is the group's latest one. It goes to the members' sidebars through the buffered fan-out. Moderating an older message sends no sidebar update.
+- `GroupSummaryUpdatePublisher` keeps the latest-message fields of the later message when it merges buffered updates. Otherwise an edit of the previous message that arrives late would hide a new message.
+- Frontend (`ChatPage`):
+  - A shown message is replaced by id, if the received copy is fresher (`freshnessKey`).
+  - A change to a message that is not loaded is not added to the chat. It is remembered until the user switches chats, and applied when a page containing the old copy arrives.
+- The sidebar needed no change: the update has the message's original timestamp, so the preview changes without a new unread message or a reorder.
+- The legacy `classic.html` page can only append messages, so it ignores edits and deletes.
+
+Why it changed:
+
+- Other users kept seeing the old text, or a deleted message, until they reloaded.
+
+API/contract/config impacts:
+
+- No REST API changes. The chat topics now also carry messages that clients already have, with `updatedAt` or `deletedAt` set. Clients must replace by `id` instead of always appending.
+
+Rollout, migration, and backward-compatibility notes:
+
+- A frontend tab opened before the deploy already replaces messages by id, but adds a moderated message it has not loaded at the bottom of the chat until it is reloaded.
+
+Known limits:
+
+- A client that is disconnected during an edit or delete misses it until it reloads the chat.
+- Two changes to the latest message at almost the same moment can reach the sidebar buffer in the wrong order and leave the older preview until the next update or reload. The stored preview is correct.
 
 #### Task 12.5: Access Revocation For Removed Or Banned Users (client-driven revocation).
 

@@ -1,17 +1,22 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import ChatPage from "./ChatPage";
 import * as api from "../services/api";
 import { DEFAULT_THEME_ID, themeOptions } from "../theme/tokens";
+import type { ChatMessage } from "../types/chat";
 import type { ChatGroup, GroupSummaryUpdate } from "../types/groups";
 
+let sendChatEvent: (message: ChatMessage) => void = () => {};
 let sendGroupUpdate: ((update: GroupSummaryUpdate) => void) | null = null;
 
 vi.mock("../services/api");
 vi.mock("../context/WebSocketProvider", () => {
   const webSocket = {
     isConnected: true,
-    subscribeSingleGroup: () => () => {},
+    subscribeSingleGroup: (_topic: string, handler: typeof sendChatEvent) => {
+      sendChatEvent = handler;
+      return () => {};
+    },
     setGroupUpdatesHandler: (handler: typeof sendGroupUpdate) => {
       sendGroupUpdate = handler;
     },
@@ -21,8 +26,18 @@ vi.mock("../context/WebSocketProvider", () => {
 });
 vi.mock("../components/Sidebar", () => ({ default: () => null }));
 vi.mock("../components/ChatArea", () => ({
-  default: ({ currentGroup }: { currentGroup: ChatGroup | null }) => (
-    <p data-testid="permissions">{(currentGroup?.currentUserPermissions ?? []).join(",")}</p>
+  default: ({ currentGroup, messages, onLoadOlderMessages }: {
+    currentGroup: ChatGroup | null;
+    messages: ChatMessage[];
+    onLoadOlderMessages: () => void;
+  }) => (
+    <>
+      <p data-testid="permissions">{(currentGroup?.currentUserPermissions ?? []).join(",")}</p>
+      <p data-testid="messages">
+        {messages.map((message) => (message.deletedAt ? "deleted" : message.content)).join(",")}
+      </p>
+      <button onClick={onLoadOlderMessages}>older</button>
+    </>
   ),
 }));
 
@@ -85,5 +100,64 @@ describe("ChatPage permissions of the open group", () => {
     act(() => sendGroupUpdate?.({ groupId: 7, latestMessage: "hi", latestMessageAt: "2030-01-01T00:00:00Z" }));
 
     expect(screen.getByTestId("permissions")).toHaveTextContent("DELETE_ANY_MESSAGE");
+  });
+});
+
+describe("ChatPage edits and deletes from other users", () => {
+  const message = (id: number, content: string): ChatMessage => ({
+    id,
+    groupId: 7,
+    messageType: "TEXT",
+    content,
+    timestamp: `2026-01-01T00:00:${String(id).padStart(2, "0")}Z`,
+    freshnessKey: `2026-01-01T00:00:${String(id).padStart(2, "0")}Z`,
+  });
+  const edited = (id: number, content: string): ChatMessage => ({
+    ...message(id, content),
+    updatedAt: "2026-01-02T00:00:00Z",
+    freshnessKey: "2026-01-02T00:00:00Z",
+  });
+  const latestPage = Array.from({ length: 10 }, (_, index) => message(20 + index, `m${20 + index}`));
+  const shown = () => screen.getByTestId("messages").textContent?.split(",");
+
+  beforeEach(() => {
+    vi.mocked(api.markGroupAsRead).mockResolvedValue(undefined);
+    vi.mocked(api.getGroupMessages).mockResolvedValue(latestPage);
+  });
+
+  it("replaces the shown message", async () => {
+    openGroup();
+    await waitFor(() => expect(shown()).toHaveLength(10));
+
+    act(() => sendChatEvent(edited(20, "changed")));
+    act(() => sendChatEvent({ ...edited(21, ""), content: null, deletedAt: "2026-01-02T00:00:00Z" }));
+
+    expect(shown()?.slice(0, 3)).toEqual(["changed", "deleted", "m22"]);
+    expect(shown()).toHaveLength(10);
+  });
+
+  it("does not add a message that is not loaded, and shows the change once it is", async () => {
+    openGroup();
+    await waitFor(() => expect(shown()).toHaveLength(10));
+
+    // The older page was read before the edit, so it still has the old text.
+    act(() => sendChatEvent(edited(5, "changed")));
+    expect(shown()).toHaveLength(10);
+    vi.mocked(api.getGroupMessages).mockResolvedValue([message(5, "old text")]);
+    fireEvent.click(screen.getByRole("button", { name: "older" }));
+
+    await waitFor(() => expect(shown()).toHaveLength(11));
+    expect(shown()?.[0]).toBe("changed");
+  });
+
+  it("keeps an edit that arrives while the first page is loading", async () => {
+    let resolvePage: (messages: ChatMessage[]) => void = () => {};
+    vi.mocked(api.getGroupMessages).mockReturnValue(new Promise((resolve) => { resolvePage = resolve; }));
+    openGroup();
+
+    act(() => sendChatEvent(edited(20, "changed")));
+    await act(async () => resolvePage(latestPage));
+
+    expect(shown()?.slice(0, 2)).toEqual(["changed", "m21"]);
   });
 });

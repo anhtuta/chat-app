@@ -276,6 +276,37 @@ class GroupSummaryUpdatePublisherTest {
     }
 
     /**
+     * SIDE-037: an edit of the previous message must not hide a newer message that is waiting in the buffer.
+     */
+    @Test
+    void side037_editOfEarlierMessageAfterNewMessage_sendsNewMessage() {
+        // Step 1. A new message, then an edit of the message before it, arrive within the buffer time.
+        GroupSummaryUpdate edit = update(GROUP_ONE, "edited");
+        edit.setLatestMessageAt(edit.getLatestMessageAt().minusSeconds(5));
+        publisher.publishToGroupMembers(GROUP_ONE, update(GROUP_ONE, "new message"));
+        publisher.publishToGroupMembers(GROUP_ONE, edit);
+
+        // Expected: one update is sent, with the new message.
+        assertThat(flushAndCapture().getLatestMessage()).isEqualTo("new message");
+    }
+
+    /**
+     * SIDE-037: an edit of the buffered message itself wins, although its timestamp was read back from the database
+     * and lost its nanoseconds.
+     */
+    @Test
+    void side037_editOfBufferedMessage_sendsEditedText() {
+        // Step 2. A new message, then an edit of that same message, arrive within the buffer time.
+        GroupSummaryUpdate sent = update(GROUP_ONE, "original");
+        sent.setLatestMessageAt(sent.getLatestMessageAt().plusNanos(400));
+        publisher.publishToGroupMembers(GROUP_ONE, sent);
+        publisher.publishToGroupMembers(GROUP_ONE, update(GROUP_ONE, "edited"));
+
+        // Expected: one update is sent, with the edited text.
+        assertThat(flushAndCapture().getLatestMessage()).isEqualTo("edited");
+    }
+
+    /**
      * Not a matrix row (record b-51, PR review): clearing a description after setting it within the
      * buffer time sends the empty description, not the buffered one.
      */
@@ -309,6 +340,14 @@ class GroupSummaryUpdatePublisherTest {
             publisher.publishToGroupMembers(groupId, update(groupId, latestMessage));
             return null;
         };
+    }
+
+    private GroupSummaryUpdate flushAndCapture() {
+        stubFlushDelivery("alice");
+        scheduledFlushTasks.getFirst().run();
+        ArgumentCaptor<GroupSummaryUpdate> captor = ArgumentCaptor.forClass(GroupSummaryUpdate.class);
+        verify(rabbitMQBrokerHandler).publishToRabbitMQ(eq("/topic/user.alice.group-updates"), captor.capture());
+        return captor.getValue();
     }
 
     private void stubFlushDelivery(String username) {

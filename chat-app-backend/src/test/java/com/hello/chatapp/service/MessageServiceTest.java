@@ -1,5 +1,6 @@
 package com.hello.chatapp.service;
 
+import com.hello.chatapp.dto.GroupSummaryUpdate;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
@@ -116,7 +117,10 @@ class MessageServiceTest {
                 eq(deletedMessage.getTimestamp()),
                 eq(300L))).thenReturn(1);
 
-        messageService.refreshGroupLatestMessage(groupId, 300L);
+        Optional<GroupSummaryUpdate> update = messageService.refreshGroupLatestMessage(groupId, 300L);
+
+        assertThat(update).contains(
+                GroupSummaryUpdate.fromMessage(groupId, deletedMessage, "Message deleted"));
 
         // The group lock must come before the read, and the reload before the preview is built.
         InOrder lockThenRead = inOrder(groupRepository, messageRepository, entityManager);
@@ -142,7 +146,7 @@ class MessageServiceTest {
         when(groupRepository.findByIdForUpdate(groupId)).thenReturn(Optional.of(group));
         when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.of(latest));
 
-        messageService.refreshGroupLatestMessage(groupId, 300L);
+        assertThat(messageService.refreshGroupLatestMessage(groupId, 300L)).isEmpty();
 
         verify(groupRepository, never()).updateLatestMessageIfNotStale(
                 anyLong(), anyString(), anyString(), any(Instant.class), anyLong());
@@ -162,7 +166,7 @@ class MessageServiceTest {
         when(groupRepository.updateLatestMessageIfNotStale(
                 anyLong(), anyString(), anyString(), any(Instant.class), anyLong())).thenReturn(0);
 
-        messageService.refreshGroupLatestMessage(groupId, 300L);
+        assertThat(messageService.refreshGroupLatestMessage(groupId, 300L)).isEmpty();
 
         verify(groupRepository).updateLatestMessageIfNotStale(
                 eq(groupId),
@@ -183,7 +187,7 @@ class MessageServiceTest {
         when(messageRepository.findTopByGroup_IdOrderByTimestampDescIdDesc(groupId)).thenReturn(Optional.empty());
         when(groupRepository.clearLatestMessageIfEmpty(groupId)).thenReturn(1);
 
-        messageService.refreshGroupLatestMessage(groupId, 300L);
+        assertThat(messageService.refreshGroupLatestMessage(groupId, 300L)).isEmpty();
 
         verify(groupRepository).clearLatestMessageIfEmpty(groupId);
     }
