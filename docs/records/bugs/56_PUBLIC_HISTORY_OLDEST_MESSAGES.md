@@ -39,12 +39,14 @@ The second problem: Alice opens the public chat and quickly switches to a group.
 - `size` defaults to 100, not 10: the legacy `classic.html` sends no size and cannot page.
 - `ChatPage` loads both kinds of chat through `loadChatMessages`. `ChatArea` fills tall screens in the public chat too ([28](./28_TALL_VIEWPORT_GROUP_HISTORY_LOADING.md)).
 
+- `ChatPage` counts chat openings, and ignores a response from an earlier visit to the same chat. Without this, a late older page could leave a gap in the history. Reopening a chat also requests the newest page again instead of reusing a pending request.
+
 ## Examples (after the fix)
 
 1. With 105 messages, Alice reloads and sees the newest 10, including her own. Scrolling up loads the rest, down to message 1.
 2. Alice switches to a group before the public response arrives. Only the group's messages are shown.
 
-Tests: MSG-013 and MSG-033 to MSG-035 in the [messaging matrix](../../testing/features/messaging/matrix.csv).
+Tests: MSG-013, MSG-033 to MSG-035 and MSG-038 in the [messaging matrix](../../testing/features/messaging/matrix.csv).
 
 ## Known limit
 

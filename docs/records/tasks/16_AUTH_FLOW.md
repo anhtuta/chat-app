@@ -18,7 +18,7 @@ This doc covers **login auth** for HTTP APIs and WebSocket/STOMP. It does **not*
 - FE sends the cookie (`credentials: "include"`); Spring Security restores auth and requires `.authenticated()` on `/api/**` and `/ws/**`
 - Unauthenticated protected HTTP requests now return **401 `ErrorResponse` JSON** instead of a framework default HTML/plain response
 - Single app role `ROLE_USER` is assigned but not checked with `hasRole`
-- HTTP controllers resolve the current user from `session.getAttribute("user")`
+- The `user` attribute is a `SessionUser` (id and username only, see [58](../bugs/58_PASSWORD_HASH_IN_SESSION.md)). HTTP controllers load the current user by its id through `CurrentUserService`
 - WebSocket auth is a **handshake-time snapshot** of that same `user`, then checked from **WebSocket session attributes** on each STOMP command — not re-validated against Redis on every frame
 
 ## HTTP high-level flow
@@ -45,7 +45,7 @@ sequenceDiagram
     Sec->>Redis: load session by cookie id
     Sec->>Sec: restore SecurityContext, require authenticated
     Sec->>API: forward if OK
-    API->>API: User user = session.getAttribute("user")
+    API->>API: currentUserService.requireUser(session)<br/>(loads the user by id)
     API-->>FE: response
 
     Note over FE,Redis: Logout

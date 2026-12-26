@@ -9,6 +9,8 @@ import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.exception.NotFoundException;
+import com.hello.chatapp.model.SessionUser;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import com.hello.chatapp.service.GroupSubscriptionRevocationService;
 import org.slf4j.Logger;
@@ -63,6 +65,9 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor, 
     @Autowired
     private GroupSubscriptionRevocationService groupSubscriptionRevocationService;
 
+    @Autowired
+    private CurrentUserService currentUserService;
+
     @Override
     public org.springframework.messaging.Message<?> preSend(@NonNull org.springframework.messaging.Message<?> message,
             @NonNull MessageChannel channel) {
@@ -83,16 +88,16 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor, 
                     command, accessor.getDestination());
 
             // Validate authentication for inbound client commands (CONNECT, SUBSCRIBE, SEND, etc.)
-            User user = validateAuthentication(accessor);
+            validateAuthentication(accessor);
 
             // For CONNECT command, also send join notification
             if (StompCommand.CONNECT.equals(command)) {
-                handleConnect(user);
+                handleConnect(loadUser(accessor));
             }
 
             // For SUBSCRIBE command, validate group membership if subscribing to a group topic
             if (StompCommand.SUBSCRIBE.equals(command)) {
-                validateSubscription(accessor, user);
+                validateSubscription(accessor, loadUser(accessor));
             }
 
             // For SEND command, only allow the destinations handled by our controllers
@@ -127,7 +132,7 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor, 
         Long groupId = Long.parseLong(destination.substring(GROUP_TOPIC_PREFIX.length()));
         try {
             groupAuthorizationService.requireActivePermission(
-                    validateAuthentication(accessor), groupId, GroupPermission.READ_MESSAGES);
+                    loadUser(accessor), groupId, GroupPermission.READ_MESSAGES);
         } catch (NotFoundException | ForbiddenException | BadRequestException | SecurityException e) {
             logger.debug("[afterMessageHandled] Access to groupId={} revoked during subscribe: {}", groupId,
                     e.getMessage());
@@ -149,11 +154,11 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor, 
     }
 
     /**
-     * Validates that the user is authenticated (user object exists in WebSocket session).
-     * Returns the authenticated user if valid, throws SecurityException if not authenticated.
+     * Validates that the user is authenticated (the WebSocket session has a {@link SessionUser}).
+     * Throws SecurityException if not. Runs on every frame, so it does not query the database.
      * Note: we do NOT check if the user belongs to any group here; that is done in validateSubscription().
      */
-    private User validateAuthentication(StompHeaderAccessor accessor) {
+    private void validateAuthentication(StompHeaderAccessor accessor) {
         logger.debug("[Start validateAuthentication] Session attributes: {}", accessor.getSessionAttributes());
         Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
 
@@ -161,13 +166,17 @@ public class WebSocketSecurityChannelInterceptor implements ChannelInterceptor, 
             throw new SecurityException("Session attributes not found. Please reconnect.");
         }
 
-        User user = (User) sessionAttributes.get("user");
-
-        if (user == null) {
+        if (!(sessionAttributes.get(SessionUser.ATTRIBUTE) instanceof SessionUser)) {
             throw new SecurityException("User is not authenticated. Please login and reconnect.");
         }
+    }
 
-        return user;
+    /**
+     * Loads the user of the WebSocket session. Throws SecurityException if the account no longer exists.
+     */
+    private User loadUser(StompHeaderAccessor accessor) {
+        return currentUserService.findUser(accessor.getSessionAttributes()).orElseThrow(
+                () -> new SecurityException("User is not authenticated. Please login and reconnect."));
     }
 
     /**

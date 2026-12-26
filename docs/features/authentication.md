@@ -12,12 +12,12 @@ The sign-in and register pages can show the password. The register page checks i
 
 ## How it works
 
-1. `POST /api/auth/login` checks the password (BCrypt) in `AuthService`, then `AuthController` stores the Spring Security context and the `user` attribute in the HTTP session.
+1. `POST /api/auth/login` checks the password (BCrypt) in `AuthService`, then `AuthController` stores the Spring Security context and the `user` attribute in the HTTP session. That attribute is a `SessionUser`: only the id and username, never the password hash.
 2. Spring Session saves the session in Redis and sets the `CHATAPP_SESSION` cookie. Because the session lives in Redis, every backend instance accepts the same cookie.
-3. Each REST request sends the cookie. Spring Security loads the session and requires authentication on `/api/**` and `/ws/**`, except the auth endpoints, the [join-link preview](./group-chat.md) and the media worker's callbacks, which use their own token; controllers read the current user from `session.getAttribute("user")`. An unauthenticated request gets a 401 `ErrorResponse` JSON body.
+3. Each REST request sends the cookie. Spring Security loads the session and requires authentication on `/api/**` and `/ws/**`, except the auth endpoints, the [join-link preview](./group-chat.md) and the media worker's callbacks, which use their own token; controllers get the current user from `CurrentUserService`, which loads the account from the database by the id in the session. An unauthenticated request gets a 401 `ErrorResponse` JSON body.
 4. The WebSocket handshake to `/ws` (SockJS + STOMP) also needs the cookie. `WebSocketHandshakeInterceptor` copies `user` from the HTTP session into the WebSocket session attributes, and `WebSocketSecurityChannelInterceptor` requires that attribute on every STOMP frame.
 
-After the handshake, the WebSocket uses that copy of `user`. It does not look up Redis again for each frame.
+After the handshake, the WebSocket uses that copy of `user`. It does not look up Redis again for each frame. The account is loaded from the database when the user connects, subscribes, sends or disconnects.
 
 ## API
 
@@ -34,6 +34,7 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 - Session idle timeout: `spring.session.timeout: 12h` (sliding).
 - Cookie name: `CHATAPP_SESSION`, configurable with `CHAT_SESSION_COOKIE_NAME`.
 - Every user gets the single app role `ROLE_USER`; nothing checks it. Per-group permissions are in [group roles and permissions](./group-roles-and-permissions.md).
+- If the account of an open session is deleted, its API requests get 401.
 - Failed login or registration returns a 4xx `ErrorResponse` JSON body.
 
 ## Known gaps
@@ -50,3 +51,4 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 - [47 Wildcard username in sidebar subscriptions](../records/bugs/47_WILDCARD_USERNAME_SIDEBAR_SUBSCRIPTION.md)
 - [52 Mobile auth with a header session token](../records/tasks/52_MOBILE_HEADER_SESSION_TOKEN.md) (draft)
 - [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): the sign-in and register pages
+- [58 The password hash is stored in sessions](../records/bugs/58_PASSWORD_HASH_IN_SESSION.md)

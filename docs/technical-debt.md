@@ -7,15 +7,11 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **12 are resolved** and **36 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **16 are resolved** and **32 remain**, 12 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
 No P0 finding is open, but it is still not production-ready: the P1 findings below remain.
 
-One open finding became more important than the original audit suggested:
-
-- **DEBT-037:** the `User` stored in the Redis session includes the BCrypt password hash.
-
-Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` and `/ws/**` (DEBT-008, DEBT-014).
+Two open findings were overstated in the original audit: `CorsFilter` already rejects foreign origins on `/api/**` and `/ws/**` (DEBT-008, DEBT-014).
 
 ## Status overview
 
@@ -23,10 +19,10 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 |---|---|---|
 | **P0** | | |
 | **P1** | 009, 013, 015, 017, 018 | 007, 011 |
-| **P2** | 020, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
+| **P2** | 020, 022, 024, 025, 026, 027, 030, 031 | 008, 012, 019, 023, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 001, 002, 003, 004, 005, 006, 010, 021, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 004, 005, 006, 010, 016, 021, 028, 029, 034, 036, 037, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -218,23 +214,6 @@ None open.
 
 **Acceptance criteria:** both builds test against the same serialized examples.
 
-### DEBT-016: Frontend dependencies contain known vulnerabilities
-
-**Status:** partly fixed. Create React App is gone, and advisories fell from 59 to 28.
-
-**Remaining evidence**
-
-- `pnpm audit --prod`: 19 advisories (2 critical, 9 high, 8 moderate). All dependencies: 28 (3 critical, 13 high, 11 moderate, 1 low).
-- Runtime: `react-router` and `react-router-dom` 6.30.2, and `@remix-run/router` 1.23.1, have open-redirect, XSS, and ReDoS advisories. The app uses no loaders or `redirect()`, and the login redirect is sanitized by `getSafeInternalPath`, so exposure looks limited.
-- Both critical production advisories are in `websocket-driver` 0.7.4, pulled in by `sockjs-client` for Node. It does not appear in the local browser bundle.
-
-**Remediation:** upgrade React Router, then record the accepted residuals.
-
-**Acceptance criteria**
-
-- No critical or high advisories in code shipped to the browser.
-- CI fails on newly introduced severe runtime issues (see DEBT-019).
-
 ### DEBT-019: CI does not enforce a complete release gate
 
 **Status:** partly fixed. Pull requests run backend unit and H2 tests, worker tests, frontend lint/typecheck/tests, and an E2E smoke run. A weekly workflow runs mutation, multi-instance, Docker-backed, and Gatling suites.
@@ -330,26 +309,6 @@ None open.
 
 **Remediation:** disconnect on logout, reconnect after login, and close the user's sockets on the server.
 
-### DEBT-028: Theme changes remount the authenticated chat tree
-
-**Status:** open
-
-**Evidence:** `App.tsx:112` defines `RequireAuth` inside `AppRoutes`. Each theme change re-renders `AppRoutes` and creates a new component type.
-
-**Impact:** changing the theme drops loaded messages, pagination, drafts, and pending uploads.
-
-**Remediation:** move the guard to module scope and add a state-preservation test.
-
-### DEBT-029: Messages sent while disconnected are lost
-
-**Status:** partly fixed. The header now shows a reconnect banner and connection state.
-
-**Remaining evidence:** `ChatPage.tsx:546` returns silently when disconnected, but `components/chat-area/ChatMessageComposer.tsx:60` has already cleared the input. The send button stays enabled.
-
-**Impact:** the user's text disappears without an error.
-
-**Remediation:** keep the draft unless the send succeeds, and disable send while disconnected.
-
 ### DEBT-030: Join secrets are placed in URLs
 
 **Status:** open. The public invite preview added another endpoint with the token in its path.
@@ -398,16 +357,6 @@ None open.
 - Nothing covers hostile origins.
 
 **Remediation:** add these alongside the fix for each related finding.
-
-### DEBT-037: The `User` entity, with its password hash, is stored in sessions
-
-**Status:** open; raised from P3
-
-**Evidence:** `controller/AuthController.java:141` puts the entity in the Redis-backed session, and `interceptor/WebSocketHandshakeInterceptor.java:40` copies it to the WebSocket session. `entity/User.java:38` hides the password from JSON only, so Java serialization includes the hash.
-
-**Impact:** anyone who can read Redis gets password hashes, session data goes stale, and entity changes can break existing sessions.
-
-**Remediation:** store only the user ID and username, and reload current state when needed.
 
 ## P3 — Low
 
@@ -459,16 +408,20 @@ None open.
 
 | Finding | Resolution | Residual |
 |---|---|---|
-| **DEBT-001:** Actuator endpoints were public | Actuator runs on its own port (`management.server.port`, 9030), bound to loopback; Compose publishes it on the host's loopback only. `ActuatorExposureIntegrationTest` covers the exposed endpoints | No login on the management port, so it must stay off public networks |
+| **DEBT-001:** Actuator endpoints were public | Actuator runs on its own port (`management.server.port`, 9030), bound to loopback. In Compose it listens on all container interfaces, but is published on the host's loopback only. `ActuatorExposureIntegrationTest` covers the exposed endpoints | No login on the management port, so it must stay off public networks. In Compose, every container on `chat-network` can reach it |
 | **DEBT-002:** clients could spoof system messages | The `[SYSTEM]` prefix branch was removed ([record 49](records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)), and clients can no longer send directly to topics ([record 48](records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md)) | The legacy `classic.html` still decides by text (DEBT-033) |
 | **DEBT-003:** kicked or banned users kept group subscriptions | `GroupSubscriptionRevocationService` ends them on every instance after commit, and a re-check covers the subscribe race ([record 15](records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md)) | Incomplete on other instances if the broker publish fails (DEBT-026) |
 | **DEBT-004:** media size limits could be bypassed | Completion compares the stored size with the declared one and deletes mismatches, and S3 upload URLs accept only the declared size ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Parts of a multipart upload that is never completed are not limited (DEBT-024) |
 | **DEBT-005:** malware scanning always succeeded | ClamAV scans every upload outside any transaction, before the message is saved. Malware, errors and timeouts are refused, and the result is stored ([record 33](records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md)) | Older uploads were never scanned. Any `image/*` type is still accepted, including SVG. ClamAV's size limit must be raised together with the video limit |
 | **DEBT-006:** unauthenticated media trigger was on by default | `media-processing.local-trigger.enabled` defaults to false, and the controller is not registered without it | No authentication or bucket allowlist when enabled, so keep it to local use |
 | **DEBT-010:** a late public-chat response could overwrite the active group | The public chat uses the same guarded loader as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | None |
+| **DEBT-016:** frontend dependencies had known vulnerabilities | React Router 7.18.8, and patched versions of the affected indirect packages in the lockfile. `pnpm audit` fell from 28 advisories to 1, with none in production dependencies | The one left is moderate, in `terser`: an optional part of Vite that the build does not use. CI does not check for new advisories yet (DEBT-019) |
 | **DEBT-021:** worker downloads had no size limit | Sources above `media-processing.storage.max-source-bytes` are refused, and the copy stops at the limit ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Must be raised together with the backend's video limit |
+| **DEBT-028:** a theme change reset the open chat | The login guard is a module-level component, so the page stays mounted ([record 59](records/bugs/59_THEME_CHANGE_REMOUNTS_CHAT.md)) | None |
+| **DEBT-029:** text sent while disconnected was lost | The message box is cleared only after a send, and Send is disabled for text while disconnected ([record 60](records/bugs/60_UNSENT_TEXT_IS_LOST.md)) | The server does not confirm messages, so one can still be lost on a connection that has died unnoticed |
 | **DEBT-034:** unsupported frontend toolchain | Vite 8, Vitest 5, TypeScript 5.9 with `strict: true` ([record 14](records/tasks/14_FRONTEND_TYPESCRIPT_MIGRATION.md)) | None |
 | **DEBT-036:** public history returned the oldest 100 messages | It returns the newest page and has the same cursor paging as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | The legacy `classic.html` shows only the latest 100 |
+| **DEBT-037:** sessions held the password hash | Sessions keep only the user's id and username, and the account is loaded from the database when needed ([record 58](records/bugs/58_PASSWORD_HASH_IN_SESSION.md)) | Sessions from before the change keep hashes in Redis until they expire, up to 12 hours |
 | **DEBT-046:** fragile ignore rules | Module `.gitignore` files cover environment files, Node output, build output, and `docker/data` | None found |
 | **DEBT-047:** stale operational documentation | `docs/features/` describes current behavior with known gaps, draft and in-progress records carry a status, and the `make` targets named in the feature, testing, and README docs exist | Commands are not checked in CI; older records were not re-checked |
 
@@ -501,10 +454,7 @@ Done.
 
 ### Phase 1: Small fixes with high value
 
-1. Move `RequireAuth` to module scope (028).
-2. Keep the draft when a send fails (029).
-3. Stop storing the password hash in sessions (037).
-4. Upgrade React Router (016).
+Done.
 
 ### Phase 2: Protect accounts and deployments
 
@@ -527,10 +477,10 @@ Done.
 
 ## Suggested ownership
 
-- **Security/platform:** DEBT-008, 013-019, 032, 043-045.
-- **Backend/realtime:** DEBT-009, 015, 025, 026, 031, 037.
+- **Security/platform:** DEBT-008, 013-015, 017-019, 032, 043-045.
+- **Backend/realtime:** DEBT-009, 015, 025, 026, 031.
 - **Media platform:** DEBT-007, 011, 012, 020, 022-024, 042.
-- **Frontend:** DEBT-009, 016, 027-030, 033, 035, 038-041.
+- **Frontend:** DEBT-009, 027, 030, 033, 035, 038-041.
 - **Product/privacy:** DEBT-015, 024, 030, 048.
 
 ## Audit limitations

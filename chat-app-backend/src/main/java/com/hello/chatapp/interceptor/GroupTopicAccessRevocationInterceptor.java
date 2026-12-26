@@ -4,6 +4,7 @@ import com.hello.chatapp.constant.GroupPermission;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.ForbiddenException;
 import com.hello.chatapp.exception.NotFoundException;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +17,6 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
-
 /**
  * Re-checks group membership on outbound group-topic deliveries so removed or banned users stop
  * receiving useful realtime messages even if their old STOMP subscription is still open.
@@ -29,9 +28,13 @@ public class GroupTopicAccessRevocationInterceptor implements ChannelInterceptor
     private static final String GROUP_TOPIC_PREFIX = "/topic/group.";
 
     private final GroupAuthorizationService groupAuthorizationService;
+    private final CurrentUserService currentUserService;
 
-    public GroupTopicAccessRevocationInterceptor(GroupAuthorizationService groupAuthorizationService) {
+    public GroupTopicAccessRevocationInterceptor(
+            GroupAuthorizationService groupAuthorizationService,
+            CurrentUserService currentUserService) {
         this.groupAuthorizationService = groupAuthorizationService;
+        this.currentUserService = currentUserService;
     }
 
     @Override
@@ -46,12 +49,7 @@ public class GroupTopicAccessRevocationInterceptor implements ChannelInterceptor
             return message;
         }
 
-        Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
-        if (sessionAttributes == null) {
-            return message;
-        }
-
-        User user = (User) sessionAttributes.get("user");
+        User user = currentUserService.findUser(accessor.getSessionAttributes()).orElse(null);
         if (user == null) {
             return message;
         }

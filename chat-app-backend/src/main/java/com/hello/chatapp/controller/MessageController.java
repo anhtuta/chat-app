@@ -6,7 +6,7 @@ import com.hello.chatapp.dto.UpdateMessageRequest;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.BadRequestException;
-import com.hello.chatapp.exception.UnauthorizedException;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import com.hello.chatapp.service.MessageHistoryService;
 import com.hello.chatapp.service.MessageModerationService;
@@ -34,13 +34,16 @@ public class MessageController {
     private final GroupAuthorizationService groupAuthorizationService;
     private final MessageHistoryService messageHistoryService;
     private final MessageModerationService messageModerationService;
+    private final CurrentUserService currentUserService;
 
     public MessageController(GroupAuthorizationService groupAuthorizationService,
             MessageHistoryService messageHistoryService,
-            MessageModerationService messageModerationService) {
+            MessageModerationService messageModerationService,
+            CurrentUserService currentUserService) {
         this.groupAuthorizationService = groupAuthorizationService;
         this.messageHistoryService = messageHistoryService;
         this.messageModerationService = messageModerationService;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -95,11 +98,7 @@ public class MessageController {
     }
 
     private User getAuthenticatedUser(HttpSession session) {
-        User user = (User) session.getAttribute("user");
-        if (user == null) {
-            throw new UnauthorizedException("User is not authenticated");
-        }
-        return user;
+        return currentUserService.requireUser(session);
     }
 
     /**
