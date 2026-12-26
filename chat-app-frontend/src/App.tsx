@@ -8,6 +8,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, buildTheme, getThemePreset, themeOptions } from "./theme/tokens";
 import { WebSocketProvider } from "./context/WebSocketProvider";
+import { clearGroupMemberCounts } from "./hooks/useGroupMemberCount";
 import { getSafeInternalPath } from "./utils/joinLinks";
 import type { AuthState } from "./types/auth";
 import type { ThemeId } from "./types/theme";
@@ -71,6 +72,8 @@ function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
   }, []);
 
   const handleLoginSuccess = (username: string, fullname?: string | null) => {
+    // On sign-in and not on logout: a request still running at logout could fill the cache again.
+    clearGroupMemberCounts();
     setAuthState({
       checking: false,
       isAuth: true,

@@ -5,6 +5,11 @@ import { getGroupMembers } from "../services/api";
 // its last known count while the new one loads.
 const countByGroupId = new Map<number, number>();
 
+/** Call this when a user signs in, so they never see counts loaded by the previous account. */
+export function clearGroupMemberCounts(): void {
+  countByGroupId.clear();
+}
+
 interface UseGroupMemberCountOptions {
   /** Null in the public chat, which has no member list. */
   groupId: number | null;
