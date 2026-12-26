@@ -1,114 +1,179 @@
 /* Sidebar drawer and wrapper */
 .sidebar-wrapper {
-  width: 320px;
+  width: 300px;
 }
 
 .sidebar-wrapper .MuiDrawer-paper {
-  width: 320px !important;
-  box-sizing: border-box !important;
+  width: 300px;
+  box-sizing: border-box;
   background-color: var(--color-surface-sidebar);
-  border-right: 1px solid var(--color-border);
-  padding: 12px;
-  overflow-x: hidden;
-  display: flex !important;
-  flex-direction: column;
+  overflow: hidden;
 }
 
-/* Top section with title and buttons */
-.sidebar-header-box {
-  padding: 16px;
+/* Header with the total unread count and the group actions */
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 18px 16px 12px;
+}
+
+.sidebar-logo {
+  color: var(--color-primary);
+}
+
+.sidebar-header h2 {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sidebar-total-unread {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sidebar-header-button.MuiIconButton-root {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+}
+
+.sidebar-header-button.primary.MuiIconButton-root {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.sidebar-header-button.primary.MuiIconButton-root:hover {
+  background: color-mix(in srgb, var(--color-primary) 85%, var(--color-text-primary));
+}
+
+/* Search and chat list */
+.sidebar-group-list-wrapper {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebar-search-wrapper {
+  flex-shrink: 0;
+  padding: 0 16px 12px;
+}
+
+.sidebar-search-wrapper .MuiInputAdornment-root {
+  color: var(--color-text-muted);
+}
+
+.sidebar-search-wrapper .MuiInputBase-input {
+  font-size: 14px;
+}
+
+.sidebar-group-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sidebar-group-item-wrapper {
   flex-shrink: 0;
 }
 
-.sidebar-title {
-  font-weight: bold !important;
-  margin-bottom: 16px !important;
-  color: var(--color-text-primary) !important;
+.sidebar-group-item.MuiListItemButton-root {
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
 }
 
-.new-group-button {
-  text-transform: none !important;
+.sidebar-group-item.MuiListItemButton-root.Mui-selected,
+.sidebar-group-item.MuiListItemButton-root.Mui-selected:hover {
+  background-color: var(--color-selection-bg);
 }
 
-/* Theme selector form control and styling */
-.theme-selector-form {
-  margin-top: 12px !important;
-}
-
-.theme-selector-label {
-  color: var(--color-text-secondary) !important;
-}
-
-/* Chat list items */
-.sidebar-group-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.sidebar-group-item {
-  background-color: transparent !important;
-  /* make item a flex container so ListItemText can flex/shrink */
+.sidebar-group-item-text {
   display: flex;
-  align-items: flex-start;
-  position: relative;
-  /* reserve horizontal space for the badge */
-  padding-right: 56px !important;
-}
-
-.sidebar-group-item:hover {
-  background-color: var(--color-surface-hover) !important;
-}
-
-.sidebar-group-item.Mui-selected {
-  background-color: var(--color-selection-bg) !important;
-}
-
-.sidebar-group-item-primary-text {
-  font-weight: 500 !important;
-  color: var(--color-text-primary) !important;
-}
-
-.sidebar-group-item-secondary-text {
-  color: var(--color-text-secondary) !important;
-}
-
-/* Strong fallback selectors for MUI Typography slots inside list items */
-.sidebar-group-item .MuiListItemText-primary {
-  font-weight: 500 !important;
-}
-
-/* Ensure the ListItemText root can shrink in flex layouts and allow wrapping */
-.sidebar-group-item .MuiListItemText-root {
-  flex: 1 1 auto;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-/* Typography wrapping rules */
-.sidebar-group-item .MuiListItemText-primary,
-.sidebar-group-item .MuiListItemText-secondary {
-  white-space: normal !important;
-  overflow-wrap: anywhere !important;
-  word-break: break-word !important;
+.sidebar-group-item-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
 }
 
-/* Badge: position absolutely so it doesn't expand the row width; cap width to avoid horizontal scrollbar */
-.sidebar-badge {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--color-error);
-  color: var(--color-on-error);
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  line-height: 1;
-  max-width: 56px;
+.sidebar-group-item-name,
+.sidebar-group-item-preview {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: inline-block;
+}
+
+.sidebar-group-item-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sidebar-group-item-time,
+.sidebar-group-item-preview {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.sidebar-group-item-time {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.sidebar-group-item.Mui-selected .sidebar-group-item-name,
+.sidebar-group-item.Mui-selected .sidebar-group-item-time,
+.sidebar-group-item.Mui-selected .sidebar-group-item-preview {
+  color: var(--color-on-selection);
+}
+
+.sidebar-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
   text-align: center;
+}
+
+.sidebar-no-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-no-matches strong {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.sidebar-no-matches a,
+.sidebar-no-matches button {
+  color: var(--color-link);
+  font-size: inherit;
+  vertical-align: baseline;
 }

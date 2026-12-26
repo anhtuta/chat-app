@@ -209,7 +209,12 @@ export const THEME_PRESETS: ThemePreset[] = [
     }),
 ];
 
-export const themeOptions: ThemeOption[] = THEME_PRESETS.map(({ id, label }) => ({ id, label }));
+export const themeOptions: ThemeOption[] = THEME_PRESETS.map(({ id, label, tokens }) => ({
+    id,
+    label,
+    accent: tokens.acc,
+    background: tokens.bg,
+}));
 
 /** The preset for a stored id, or the default preset when the id is unknown (e.g. a removed theme). */
 export function getThemePreset(themeId: string): ThemePreset {

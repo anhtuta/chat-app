@@ -26,6 +26,14 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
       await page.locator(".chat-message-list-loading-header").waitFor({ state: "hidden" });
     },
   },
+  "account-menu": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      await page.getByTitle("Account menu").click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
   "create-group": {
     signedIn: true,
     open: async (page) => {
@@ -81,8 +89,8 @@ async function signIn(browser: Browser) {
   const page = await context.newPage();
   await goto(page, "/login");
   await page.getByLabel("Username").fill(USER.username);
-  await page.getByLabel("Password").fill(USER.password);
-  await page.getByRole("button", { name: /^(Login|Sign in)$/ }).click();
+  await page.getByLabel("Password", { exact: true }).fill(USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/group\//);
   const state = await context.storageState();
   await context.close();

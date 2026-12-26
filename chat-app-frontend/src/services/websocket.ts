@@ -38,7 +38,7 @@ export function connectWebSocket(
   const wsUrl = `${WS_BASE_URL}/ws`;
   console.log("Connecting to WebSocket:", wsUrl);
 
-  stompClient = new Client({
+  const client = new Client({
     webSocketFactory: () => {
       // SockJS needs HTTP/HTTPS URLs, not WebSocket URLs
       // It will automatically upgrade to WebSocket if available
@@ -74,7 +74,13 @@ export function connectWebSocket(
       console.log("WebSocket disconnected", frame || "");
       if (onDisconnect) onDisconnect(frame);
     },
+    // onDisconnect only fires after a graceful disconnect. A dropped connection only closes the socket.
+    onWebSocketClose: () => {
+      // Ignore a late close from a client that has already been replaced.
+      if (stompClient === client && onDisconnect) onDisconnect();
+    },
   });
+  stompClient = client;
 
   console.log("Activating STOMP client...");
   stompClient.activate();

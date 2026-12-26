@@ -1,18 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import {
-    Container,
-    Card,
-    TextField,
-    Button,
-    Typography,
-    Box,
-    Alert,
-    CircularProgress,
-    Stack,
-} from "@mui/material";
+import { Button, CircularProgress } from "@mui/material";
+import AuthField, { type AuthFieldHint } from "../components/auth/AuthField";
+import AuthLayout from "../components/auth/AuthLayout";
 import { register } from "../services/api";
 import { toUserErrorMessage } from "../utils/apiError";
+
+const MIN_PASSWORD_LENGTH = 3;
 
 function RegisterPage() {
     const navigate = useNavigate();
@@ -26,25 +20,24 @@ function RegisterPage() {
         document.title = "Register | Chat App";
     }, []);
 
+    const isPasswordLongEnough = password.length >= MIN_PASSWORD_LENGTH;
+    const doPasswordsMatch = password === confirmPassword;
+    let confirmHint: AuthFieldHint | null = null;
+    if (confirmPassword) {
+        confirmHint = doPasswordsMatch
+            ? { tone: "success", text: "Passwords match." }
+            : { tone: "error", text: "Passwords do not match." };
+    }
+
+    // The server's answer is about the username (taken or not allowed), so it shows there.
+    const handleUsernameChange = (value: string) => {
+        setUsername(value);
+        setError(null);
+    };
+
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setError(null);
-
-        if (!username.trim() || !password || !confirmPassword) {
-            setError("Please fill in all fields");
-            return;
-        }
-
-        if (password !== confirmPassword) {
-            setError("Passwords do not match");
-            return;
-        }
-
-        if (password.length < 3) {
-            setError("Password must be at least 3 characters long");
-            return;
-        }
-
         setLoading(true);
         try {
             const result = await register(username.trim(), password);
@@ -62,106 +55,62 @@ function RegisterPage() {
 
     return (
         <div className="register-page-wrapper">
-            <Box
-                sx={{
-                    background: "var(--color-primary)",
-                    minHeight: "100vh",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    py: 2,
-                }}
+            <AuthLayout
+                brandTitle="Make an account in a minute."
+                brandContent={
+                    <ol>
+                        <li>Pick a username people will find you by.</li>
+                        <li>You land in Public Chat, with everyone.</li>
+                        <li>Create a group, or join one from an invite link.</li>
+                    </ol>
+                }
+                title="Create your account"
+                subtitle="It's free, and it takes three fields."
             >
-                <Container maxWidth="sm">
-                    <Card
-                        sx={{
-                            p: 4,
-                            borderRadius: 2,
-                            boxShadow: "0 8px 32px 0 var(--color-shadow)",
-                        }}
+                <form onSubmit={handleSubmit}>
+                    <div className="auth-layout-fields">
+                        <AuthField
+                            label="Username"
+                            value={username}
+                            onChange={handleUsernameChange}
+                            autoComplete="username"
+                            hint={error ? { tone: "error", text: error } : null}
+                        />
+                        <AuthField
+                            label="Password"
+                            value={password}
+                            onChange={setPassword}
+                            autoComplete="new-password"
+                            isPassword
+                            hint={
+                                isPasswordLongEnough
+                                    ? { tone: "success", text: "Looks good." }
+                                    : { tone: "neutral", text: `At least ${MIN_PASSWORD_LENGTH} characters.` }
+                            }
+                        />
+                        <AuthField
+                            label="Confirm password"
+                            value={confirmPassword}
+                            onChange={setConfirmPassword}
+                            autoComplete="new-password"
+                            isPassword
+                            hint={confirmHint}
+                        />
+                    </div>
+                    <Button
+                        type="submit"
+                        disabled={loading || !username.trim() || !isPasswordLongEnough || !doPasswordsMatch}
+                        fullWidth
+                        variant="contained"
+                        size="large"
                     >
-                        <Box sx={{ textAlign: "center", mb: 3 }}>
-                            <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
-                                💬 Chat App
-                            </Typography>
-                            <Typography variant="body1" color="textSecondary">
-                                Create a new account
-                            </Typography>
-                        </Box>
-
-                        {error && (
-                            <Alert severity="error" sx={{ mb: 2 }}>
-                                {error}
-                            </Alert>
-                        )}
-
-                        <form onSubmit={handleSubmit}>
-                            <Stack spacing={2} sx={{ mb: 3 }}>
-                                <TextField
-                                    label="Username"
-                                    type="text"
-                                    value={username}
-                                    onChange={(event) => setUsername(event.target.value)}
-                                    autoComplete="username"
-                                    required
-                                    fullWidth
-                                    variant="outlined"
-                                />
-                                <TextField
-                                    label="Password"
-                                    type="password"
-                                    value={password}
-                                    onChange={(event) => setPassword(event.target.value)}
-                                    autoComplete="new-password"
-                                    required
-                                    fullWidth
-                                    variant="outlined"
-                                />
-                                <TextField
-                                    label="Confirm Password"
-                                    type="password"
-                                    value={confirmPassword}
-                                    onChange={(event) => setConfirmPassword(event.target.value)}
-                                    autoComplete="new-password"
-                                    required
-                                    fullWidth
-                                    variant="outlined"
-                                />
-                            </Stack>
-
-                            <Button
-                                type="submit"
-                                disabled={loading}
-                                fullWidth
-                                variant="contained"
-                                sx={{ py: 1.5, mb: 2 }}
-                            >
-                                {loading ? (
-                                    <CircularProgress size={24} sx={{ color: "text.secondary" }} />
-                                ) : (
-                                    "Register"
-                                )}
-                            </Button>
-                        </form>
-
-                        <Box sx={{ textAlign: "center" }}>
-                            <Typography variant="body2">
-                                Already have an account?{" "}
-                                <Link
-                                    to="/login"
-                                    style={{
-                                        color: "var(--color-link)",
-                                        textDecoration: "none",
-                                        fontWeight: "bold",
-                                    }}
-                                >
-                                    Login
-                                </Link>
-                            </Typography>
-                        </Box>
-                    </Card>
-                </Container>
-            </Box>
+                        {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Create account"}
+                    </Button>
+                </form>
+                <p className="auth-layout-footer">
+                    Already have an account? <Link to="/login">Sign in</Link>
+                </p>
+            </AuthLayout>
         </div>
     );
 }

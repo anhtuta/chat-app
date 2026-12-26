@@ -1,11 +1,30 @@
 .chat-message-composer-wrapper {
   width: 100%;
+  padding: 12px 28px 16px;
 }
 
 .chat-message-composer-container {
-  padding: 16px;
-  background-color: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  padding: 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  background-color: var(--color-surface-raised);
+  box-shadow: 0 2px 8px var(--color-shadow);
+}
+
+.chat-message-composer-container:focus-within {
+  border-color: var(--color-primary);
+}
+
+.chat-message-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.chat-message-composer-hint {
+  margin: 6px 4px 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
 .chat-message-file-input {
@@ -99,28 +118,40 @@
   color: var(--color-error) !important;
 }
 
-.chat-message-input {
-  width: 100%;
+.chat-message-input.MuiInputBase-root {
+  flex: 1;
+  padding: 7px 4px;
+  font-size: 15px;
+  line-height: 22px;
 }
 
-.chat-send-button {
-  padding-left: 24px;
-  padding-right: 24px;
+.chat-message-input .MuiInputBase-input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 
-.chat-message-attach-button {
+.chat-message-attach-button.MuiIconButton-root,
+.chat-send-button.MuiIconButton-root {
   flex-shrink: 0;
-  border-color: var(--color-border) !important;
-  color: var(--color-text-primary) !important;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
 }
 
-.chat-message-attach-button:hover {
-  border-color: var(--color-border-strong) !important;
-  background: var(--color-surface) !important;
+.chat-message-attach-button.MuiIconButton-root {
+  color: var(--color-text-secondary);
 }
 
-.chat-send-button.Mui-disabled {
-  color: var(--color-text-primary) !important;
-  background-color: var(--color-surface-raised) !important;
-  opacity: 0.6 !important;
+.chat-send-button.MuiIconButton-root {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.chat-send-button.MuiIconButton-root:hover {
+  background: color-mix(in srgb, var(--color-primary) 85%, var(--color-text-primary));
+}
+
+.chat-send-button.MuiIconButton-root.Mui-disabled {
+  background: var(--color-disabled);
+  color: var(--color-surface-raised);
 }

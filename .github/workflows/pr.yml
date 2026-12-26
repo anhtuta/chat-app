@@ -52,6 +52,7 @@ jobs:
           cache-dependency-path: media-processing/pom.xml
       # FfmpegImageDerivativeGeneratorTest skips itself without ffmpeg.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        timeout-minutes: 2 # Usually under 30 s. Fail fast when the package mirror is slow.
       - run: make test
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

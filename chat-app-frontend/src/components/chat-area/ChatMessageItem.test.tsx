@@ -61,3 +61,51 @@ describe("ChatMessageItem server system notice", () => {
     expect(container.querySelector(".chat-message-system-message.connected")).not.toBeNull();
   });
 });
+
+describe("ChatMessageItem in a group", () => {
+  const message: ChatMessage = {
+    id: 3,
+    content: "hello",
+    messageType: "TEXT",
+    user: eve,
+    timestamp: "2026-12-21T10:00:00",
+  };
+
+  it("shows the name and time on the first message only", () => {
+    const { rerender } = render(<ChatMessageItem message={message} username="alice" isFirstInGroup />);
+    expect(screen.getByText("Eve")).toBeInTheDocument();
+    expect(screen.getByText("10:00")).toBeInTheDocument();
+
+    rerender(<ChatMessageItem message={message} username="alice" isFirstInGroup={false} />);
+    expect(screen.queryByText("Eve")).toBeNull();
+    expect(screen.queryByText("10:00")).toBeNull();
+  });
+
+  it("labels an edited message, naming the editor when it is someone else", () => {
+    const edited = { ...message, updatedAt: "2026-12-21T10:05:00", updatedBy: eve };
+    const { rerender } = render(<ChatMessageItem message={edited} username="alice" />);
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+
+    rerender(
+      <ChatMessageItem message={{ ...edited, updatedBy: { username: "bob", fullname: "Bob" } }} username="alice" />,
+    );
+    expect(screen.getByText("Edited by Bob")).toBeInTheDocument();
+  });
+
+  it("offers edit and delete on an own message but not on someone else's", () => {
+    const { rerender } = render(<ChatMessageItem message={message} username="eve" />);
+    expect(screen.getByRole("button", { name: "Edit message" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete message" })).toBeInTheDocument();
+
+    rerender(<ChatMessageItem message={message} username="alice" />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows a deleted message as a placeholder without actions", () => {
+    renderMessage({ ...message, deletedAt: "2026-12-21T10:05:00" });
+
+    expect(screen.getByText("Message deleted")).toBeInTheDocument();
+    expect(screen.queryByText("hello")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});

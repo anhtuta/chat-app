@@ -1,47 +1,34 @@
 import React from "react";
-import { Avatar, Box, IconButton, Typography } from "@mui/material";
-import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
-import LogoutIcon from "@mui/icons-material/Logout";
+import type { ThemeId, ThemeOption } from "../types/theme";
+import InitialsAvatar from "./InitialsAvatar";
+import AccountMenu from "./sidebar/AccountMenu";
 import "./SidebarUserDetails.css";
 
 interface SidebarUserDetailsProps {
   username?: string | null;
   fullname?: string | null;
+  selectedThemeId: ThemeId;
+  onThemeChange: (themeId: ThemeId) => void;
+  themeOptions: ThemeOption[];
   onLogout: () => void | Promise<void>;
 }
 
-function SidebarUserDetails({ username, fullname, onLogout }: SidebarUserDetailsProps) {
+function SidebarUserDetails({ username, fullname, ...accountMenuProps }: SidebarUserDetailsProps) {
   const displayUsername = username?.trim() || "unknown";
-  const displayFullname = fullname?.trim() || null;
+  const displayName = fullname?.trim() || displayUsername;
 
   return (
     <div className="sidebar-user-details-wrapper">
-      <Box className="sidebar-user-details">
-        <Avatar className="sidebar-user-details-avatar" aria-hidden="true">
-          <PersonOutlinedIcon fontSize="small" />
-        </Avatar>
-        <Box className="sidebar-user-details-text">
-          <Typography
-            variant="caption"
-            className="sidebar-user-details-fullname"
-            title={displayFullname || undefined}
-          >
-            {displayFullname || "\u00A0"}
-          </Typography>
-          <Typography variant="body2" className="sidebar-user-details-username" title={`@${displayUsername}`}>
-            @{displayUsername}
-          </Typography>
-        </Box>
-        <IconButton
-          className="sidebar-user-details-logout"
-          onClick={onLogout}
-          title="Logout"
-          aria-label="Logout"
-          size="small"
-        >
-          <LogoutIcon fontSize="small" />
-        </IconButton>
-      </Box>
+      <InitialsAvatar name={displayName} shape="round" size={36} />
+      <div className="sidebar-user-details-text">
+        <span className="sidebar-user-details-fullname" title={displayName}>
+          {displayName}
+        </span>
+        <span className="sidebar-user-details-username" title={`@${displayUsername}`}>
+          @{displayUsername}
+        </span>
+      </div>
+      <AccountMenu {...accountMenuProps} />
     </div>
   );
 }

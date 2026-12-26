@@ -1,10 +1,9 @@
 import React, { useRef, useState } from "react";
 import {
   Box,
-  TextField,
   Button,
-  Stack,
   IconButton,
+  InputBase,
   Typography,
 } from "@mui/material";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
@@ -15,6 +14,7 @@ import { formatBytes } from "./mediaUtils";
 import "./ChatMessageComposer.css";
 
 interface ChatMessageComposerProps {
+  chatName: string;
   onSendMessage: (content: string) => void;
   onSendMedia?: () => void;
   selectedMedia: PendingChatAttachment[];
@@ -25,6 +25,7 @@ interface ChatMessageComposerProps {
 }
 
 function ChatMessageComposer({
+  chatName,
   onSendMessage,
   onSendMedia,
   selectedMedia,
@@ -37,7 +38,7 @@ function ChatMessageComposer({
   const [messageInput, setMessageInput] = useState("");
   const hasSelectedMedia = selectedMedia.length > 0;
   const hasText = Boolean(messageInput.trim());
-  const sendButtonLabel = hasSelectedMedia ? "Upload" : "Send";
+  const sendButtonLabel = hasSelectedMedia ? "Send attachments" : "Send message";
   const disableSend = (!hasText && !hasSelectedMedia) || (hasSelectedMedia && hasText);
 
   const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,7 +61,7 @@ function ChatMessageComposer({
     }
   };
 
-  const handleKeyPress = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyPress = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleSend();
@@ -151,38 +152,37 @@ function ChatMessageComposer({
             )}
           </Box>
         )}
-        <Stack direction="row" spacing={1}>
-          <Button
+        <div className="chat-message-composer-row">
+          <IconButton
             className="chat-message-attach-button"
-            variant="outlined"
             onClick={() => fileInputRef.current?.click()}
-            startIcon={<AttachFileIcon />}
+            title="Attach files"
+            aria-label="Attach files"
           >
-            Attach
-          </Button>
-          <TextField
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+          <InputBase
             className="chat-message-input"
-            fullWidth
-            placeholder={hasSelectedMedia ? "Media message ready to upload" : "Type a message..."}
+            placeholder={hasSelectedMedia ? "Attachments are sent without text" : `Message ${chatName}`}
+            inputProps={{ "aria-label": `Message ${chatName}` }}
             value={messageInput}
             onChange={(event) => setMessageInput(event.target.value)}
             onKeyDown={handleKeyPress}
-            variant="outlined"
-            size="small"
             multiline
-            maxRows={3}
+            maxRows={6}
           />
-          <Button
+          <IconButton
             className="chat-send-button"
-            variant="contained"
             onClick={handleSend}
             disabled={disableSend}
-            endIcon={<SendIcon />}
+            title={sendButtonLabel}
+            aria-label={sendButtonLabel}
           >
-            {sendButtonLabel}
-          </Button>
-        </Stack>
+            <SendIcon fontSize="small" />
+          </IconButton>
+        </div>
       </Box>
+      <p className="chat-message-composer-hint">Enter to send · Shift + Enter for a new line</p>
     </div>
   );
 }

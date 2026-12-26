@@ -56,12 +56,12 @@ function renderChatArea(onMediaMessageDelivered = vi.fn()) {
   return { ...view, onMediaMessageDelivered };
 }
 
-/** Selects one PDF and clicks Upload, as user A would. */
+/** Selects one PDF and clicks Send attachments, as user A would. */
 function sendFile(container: HTMLElement) {
   const input = container.querySelector<HTMLInputElement>("input[type=file]");
   const file = new File(["%PDF-1.4"], "report.pdf", { type: "application/pdf" });
   fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
-  fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send attachments" }));
 }
 
 beforeAll(() => {
