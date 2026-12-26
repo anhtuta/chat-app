@@ -75,6 +75,7 @@ When this is fixed, add a row to [race_condition_issues.md](../race_condition_is
 >
 > - Phase 1: `V19` adds `media_uploads.message_id` (rollback `U19`). `/complete` locks the session's rows with `findByUploadSessionIdForUpdate`, returns the stored message before the expiry check, refuses a completed session without `message_id`, and stores the id with the new message. Tests: `MED-015` in `MediaUploadSessionServiceTest`.
 > - Phase 2: the pending message keeps `completion` (session id and completion data) once its files are uploaded. Retry repeats `/complete` with it, and only a 4xx answer (`ApiStatusError`) clears it so the next Retry uploads again. Tests: `MED-053` and `MED-054` in `ChatArea.test.tsx`.
+> - Phase 2 follow-up (2026-12-26): Retry reads the pending message from a ref that a passive effect updated, so a click right after "Upload failed" appeared could miss `completion` and upload again. The ref is now updated in a layout effect. `MED-053` had been failing intermittently because of this.
 > - Missing: `MED-055`, simultaneous calls against Postgres. No JUnit test uses Postgres yet, and H2 cannot prove the row lock.
 
 ## Examples (after the fix)

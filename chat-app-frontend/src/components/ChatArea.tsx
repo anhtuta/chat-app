@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
 import { Box } from "@mui/material";
 import ChatAreaHeader from "./chat-area/ChatAreaHeader";
 import ChatMessageList from "./chat-area/ChatMessageList";
@@ -95,7 +95,9 @@ function ChatArea({
   const autoFillBatchCountRef = useRef(0);
   const isAutoFillingRef = useRef(false);
 
-  useEffect(() => {
+  // Layout effect: Retry can be clicked as soon as it is shown, before a passive effect runs, and
+  // a stale ref would miss `completion` and upload the files again (record 50).
+  useLayoutEffect(() => {
     pendingMediaMessagesRef.current = pendingMediaMessages;
   }, [pendingMediaMessages]);
 
