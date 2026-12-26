@@ -13,8 +13,6 @@ import {
 
 /** The panel loses its permissions when the sidebar entry changes. Remove once record 54 is fixed. */
 const BLOCKED_BY_54 = "Record 54: Group Details loses its permissions when the sidebar entry changes";
-/** The chat page has no moderation permissions. Remove once record 53 is fixed. */
-const BLOCKED_BY_53 = "Record 53: moderators see no edit or delete on others' messages";
 
 /** The buttons that open a member row's menu. */
 const ANY_ROW_MENU = /^Actions for /;
@@ -255,7 +253,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     // text messages. B reloads because moderation is not pushed in realtime yet.
 
     test("B sees the leader's edit after a reload", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_53);
       const original = `e2e-to-edit-${Date.now()}`;
       const edited = `${original}-edited`;
       const author = await openAs(browser, group.member);
@@ -283,7 +280,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     });
 
     test("B sees the deleted placeholder after a reload", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_53);
       const original = `e2e-to-delete-${Date.now()}`;
       const author = await openAs(browser, group.member);
       await openGroup(author, group.id);

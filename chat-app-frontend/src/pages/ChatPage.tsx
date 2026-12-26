@@ -5,7 +5,13 @@ import Sidebar from "../components/Sidebar";
 import ChatArea from "../components/ChatArea";
 import CreateGroupModal from "../components/CreateGroupModal";
 import GroupDetailsPanel from "../components/group-details/GroupDetailsPanel";
-import { getGroups, getPublicMessages, getGroupMessages, markGroupAsRead } from "../services/api";
+import {
+  getGroupDetails,
+  getGroupMessages,
+  getGroups,
+  getPublicMessages,
+  markGroupAsRead,
+} from "../services/api";
 import { SYSTEM_EVENT_TYPES } from "../constant/systemEventTypes";
 import { useWebSocket } from "../context/WebSocketProvider";
 import { buildLatestMessagePreviewFromMessage } from "../utils/messageModeration";
@@ -322,9 +328,12 @@ function ChatPage({
   const loadGroups = async () => {
     try {
       const groupsData = await getGroups();
-      setGroups(groupsData.map((group) => ({
+      setGroups((prev) => groupsData.map((group) => ({
         ...group,
         unreadCount: Number(group.unreadCount || 0),
+        // The list never carries permissions, so keep the ones already loaded for an opened group.
+        currentUserPermissions: prev.find((previous) => Number(previous.id) === Number(group.id))
+          ?.currentUserPermissions,
       })));
     } catch (error) {
       console.error("Error loading groups:", error);
@@ -335,6 +344,35 @@ function ChatPage({
   const currentGroup = currentChatId === "public"
     ? null
     : (groups.find((group) => Number(group.id) === Number(currentChatId)) || null);
+  const currentGroupId = currentGroup?.id;
+
+  // The sidebar list has no permissions, so load them when a group is opened. Waits for the
+  // sidebar entry, because the result is merged into it (record b-53).
+  useEffect(() => {
+    if (currentGroupId === undefined) {
+      return;
+    }
+
+    let isCancelled = false;
+    getGroupDetails(currentGroupId)
+      .then(({ currentUserRole, currentUserPermissions }) => {
+        if (isCancelled) {
+          return;
+        }
+        setGroups((prev) => prev.map((group) => (
+          Number(group.id) === Number(currentGroupId)
+            ? { ...group, currentUserRole, currentUserPermissions }
+            : group
+        )));
+      })
+      .catch((error) => {
+        console.error("Error loading group permissions:", error);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [currentGroupId]);
 
   const switchToChat = async (chatId: ChatRouteId, chatName: string) => {
     // Update ref immediately so subscriptions can use the latest value
