@@ -136,18 +136,26 @@ describe("ChatPage edits and deletes from other users", () => {
     expect(shown()).toHaveLength(10);
   });
 
-  it("does not add a message that is not loaded, and shows the change once it is", async () => {
-    openGroup();
-    await waitFor(() => expect(shown()).toHaveLength(10));
+  describe("MSG-032 A change to a message that is not loaded is not shown as a new message", () => {
+    // Preconditions: user A has a group open with only its newest messages loaded.
+    it("does not add a message that is not loaded, and shows the change once it is", async () => {
+      openGroup();
+      await waitFor(() => expect(shown()).toHaveLength(10));
 
-    // The older page was read before the edit, so it still has the old text.
-    act(() => sendChatEvent(edited(5, "changed")));
-    expect(shown()).toHaveLength(10);
-    vi.mocked(api.getGroupMessages).mockResolvedValue([message(5, "old text")]);
-    fireEvent.click(screen.getByRole("button", { name: "older" }));
+      // Step 1. An edit of an older message arrives.
+      act(() => sendChatEvent(edited(5, "changed")));
 
-    await waitFor(() => expect(shown()).toHaveLength(11));
-    expect(shown()?.[0]).toBe("changed");
+      // Expected: 1. The chat does not change.
+      expect(shown()).toEqual(latestPage.map(({ content }) => content));
+
+      // Step 2. A loads the older messages from a page read before the edit.
+      vi.mocked(api.getGroupMessages).mockResolvedValue([message(5, "old text")]);
+      fireEvent.click(screen.getByRole("button", { name: "older" }));
+
+      // Expected: 2. The message has the new text.
+      await waitFor(() => expect(shown()).toHaveLength(11));
+      expect(shown()?.[0]).toBe("changed");
+    });
   });
 
   it("shows the deleted copy when the delete arrives before the message itself", async () => {

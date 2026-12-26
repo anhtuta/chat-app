@@ -342,6 +342,9 @@ class GroupSummaryUpdatePublisherTest {
         };
     }
 
+    /**
+     * Runs the first scheduled flush with one online member and returns the update that member receives.
+     */
     private GroupSummaryUpdate flushAndCapture() {
         stubFlushDelivery("alice");
         scheduledFlushTasks.getFirst().run();
