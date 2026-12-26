@@ -49,16 +49,18 @@ function ChatMessageList({
   const rows: React.ReactNode[] = [];
   let index = 0;
   let previousDayKey = "";
+  const getMessageKey = (message: DisplayChatMessage) => message.id || getPendingLocalId(message) || index;
   messageGroups.forEach((group) => {
     const firstTimestamp = group.messages[0].timestamp;
     if (group.dayKey !== previousDayKey && firstTimestamp) {
-      rows.push(<DayDivider key={`day-${group.dayKey}`} timestamp={firstTimestamp} />);
+      // Not keyed by day: a failed upload from yesterday stays below today's messages, so a day can repeat.
+      rows.push(<DayDivider key={`day-${getMessageKey(group.messages[0])}`} timestamp={firstTimestamp} />);
       previousDayKey = group.dayKey;
     }
     group.messages.forEach((message, indexInGroup) => {
       rows.push(
         <ChatMessageItem
-          key={message.id || getPendingLocalId(message) || index}
+          key={getMessageKey(message)}
           message={message}
           username={username}
           isFirstInGroup={indexInGroup === 0}
