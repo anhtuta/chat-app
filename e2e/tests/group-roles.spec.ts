@@ -11,9 +11,6 @@ import {
   type TestUser,
 } from "../helpers/groups";
 
-/** The panel loses its permissions when the sidebar entry changes. Remove once record 54 is fixed. */
-const BLOCKED_BY_54 = "Record 54: Group Details loses its permissions when the sidebar entry changes";
-
 /** The buttons that open a member row's menu. */
 const ANY_ROW_MENU = /^Actions for /;
 
@@ -75,7 +72,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     });
 
     test("the elder sees kick only", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const page = await openAs(browser, group.elder);
       const panel = await openMemberList(group, page);
 
@@ -88,7 +84,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     });
 
     test("the co-leader sees kick, ban and change role", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const page = await openAs(browser, group.coLeader);
       const panel = await openMemberList(group, page);
 
@@ -101,7 +96,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     });
 
     test("only the leader sees transfer leadership", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const page = await openAs(browser, group.leader);
       const panel = await openMemberList(group, page);
 
@@ -122,7 +116,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     // open in another browser.
 
     test("the kicked member leaves A's list and B's sidebar without a reload", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const kicked = await openAs(browser, group.member);
       await openGroup(kicked, group.id);
       await expect(sidebarEntry(kicked, group)).toBeVisible();
@@ -150,7 +143,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     // Preconditions: user A (leader) is the leader; user B (member) is a member; a join link is active.
 
     test("a ban from the UI lists B as banned with the reason", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const leader = await openAs(browser, group.leader);
       const panel = await openMemberList(group, leader);
       const reason = "e2e spam";
@@ -187,7 +179,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     });
 
     test("after an unban from the UI B joins by the link", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const token = await createJoinLink(group.leaderApi, group.id);
       await ban(group, group.member);
       const leader = await openAs(browser, group.leader);
@@ -218,7 +209,6 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     // Preconditions: user A (leader) is the leader; user B (member) is a member.
 
     test("B becomes leader and A a member without management actions", async ({ browser }) => {
-      test.fixme(true, BLOCKED_BY_54);
       const leader = await openAs(browser, group.leader);
       const panel = await openMemberList(group, leader);
 

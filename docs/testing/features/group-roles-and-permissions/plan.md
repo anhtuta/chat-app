@@ -63,7 +63,7 @@ written anyway.
 | 1 | `GRP-022`, `046` | unit, api | Extend `GroupMembershipServiceTest` and `GroupArchiveHistoryIntegrationTest` | Add the missing demotion, kick, ban and unban cases |
 | 2 | `GRP-027` to `029` | api | `GroupMessageModerationPermissionIntegrationTest` (new) | Who may edit and delete others' messages |
 | 3 | `GRP-039` | external integration | `e2e/tests/group-revocation.spec.ts` (new) | Own PR, with the code change; also tests leaving. `@mutate @multi_instance`; also check the test fails without the change |
-| 4 | `GRP-034` to `038` | browser E2E | `e2e/tests/group-roles.spec.ts` (new) | `@mutate`, so ephemeral stack only. Most tests are `test.fixme` until bug record 54 is fixed |
+| 4 | `GRP-034` to `038` | browser E2E | `e2e/tests/group-roles.spec.ts` (new) | `@mutate`, so ephemeral stack only |
 | 5 | `GRP-048`, `049` | external integration | `GroupMembershipLockingIntegrationTest` (new) | Needs the Postgres setup |
 | Later | `GRP-044` | browser E2E | Extend `multi-instance.spec.ts` | `P2`; the existing test already proves delivery across instances |
 

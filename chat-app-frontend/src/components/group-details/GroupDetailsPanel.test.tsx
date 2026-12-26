@@ -87,6 +87,39 @@ describe("GroupDetailsPanel", () => {
     expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
   });
 
+  it.each([
+    ["the sidebar entry changes", 0],
+    ["the group profile changes", 1],
+  ])("keeps the fetched permissions when %s", async (_case, profileChangeSignal) => {
+    const sidebarEntry: ChatGroup = {
+      id: 7,
+      name: "Backend Guild",
+      currentUserRole: "CO_LEADER",
+      currentUserPermissions: [],
+    };
+    vi.mocked(api.getGroupDetails).mockResolvedValue({
+      ...sidebarEntry,
+      currentUserPermissions: CO_LEADER_PERMISSIONS,
+    });
+    const panel = (group: ChatGroup, signal: number) => (
+      <GroupDetailsPanel
+        open
+        groupId={7}
+        initialGroup={group}
+        currentUsername="alex"
+        profileChangeSignal={signal}
+        onClose={onClose}
+      />
+    );
+    const { rerender } = render(panel(sidebarEntry, 0));
+    expect(await screen.findByRole("tab", { name: "Banned" })).toBeInTheDocument();
+
+    rerender(panel({ ...sidebarEntry, unreadCount: 0 }, profileChangeSignal));
+
+    expect(screen.getByRole("tab", { name: "Banned" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Invite links" })).toBeInTheDocument();
+  });
+
   it("saves the profile and stays open", async () => {
     vi.mocked(api.updateGroupDetails).mockResolvedValue({
       id: 7,

@@ -1,6 +1,6 @@
 # Group Details Loses Its Permissions When the Sidebar Changes
 
-> Status: draft (found by the browser tests GRP-034 to GRP-036; not fixed)
+> Status: done (found by the browser tests GRP-034 to GRP-036)
 
 ## Current Problem
 
@@ -51,8 +51,22 @@ Confirmed by `e2e/tests/group-roles.spec.ts` on the ephemeral stack. GRP-034 to 
 
 ## Implementation details
 
-- Phase 1 - Stop the empty sidebar list from overwriting fetched permissions (solution 1 or 2)
-- Phase 2 - Re-enable the affected tests in `e2e/tests/group-roles.spec.ts` (now `test.fixme`) and mark GRP-034 to GRP-036 done
+### Phase 1 - Stop the empty sidebar list from overwriting fetched permissions (solution 1) - **Done**
+
+- `GroupDetailsPanel` takes permissions from `initialGroup` only when the list is not empty (`pickPermissions`). Otherwise it keeps the ones it already has for the same group. A personal access update always carries a non-empty list, so role changes still apply.
+- The effect that fills the form had the same problem: it runs again when the group's name or description changes, and replaced the fetched group with the sidebar entry. It now uses `pickPermissions` too.
+- The API is unchanged (solution 2 was not needed). The fix for [53](./53_MODERATORS_SEE_NO_MESSAGE_ACTIONS.md) also puts real permissions into the sidebar entry of the open group; this fix keeps the panel correct when that request is slow or fails.
+
+### Phase 2 - Re-enable the affected browser tests - **Done**
+
+- Removed `test.fixme` from the GRP-034 to GRP-037 tests in `e2e/tests/group-roles.spec.ts` and marked the rows done.
+- Added tests to `GroupDetailsPanel.test.tsx` for a changed sidebar entry and a changed group profile.
+
+## Examples (after the fix)
+
+1. Alice, the leader, promotes Bob and Carol, then opens Group Details. When the buffered sidebar update arrives, the row menus stay.
+2. Alice bans Bob from the panel. The Banned tab stays, with Bob in it.
+3. Alice transfers leadership to Bob. Her personal access update carries the member permissions, so her management actions still disappear.
 
 ## Related or Known limit
 

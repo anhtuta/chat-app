@@ -67,7 +67,7 @@ function GroupDetailsPanel({
       return;
     }
     const seed = initialGroupRef.current;
-    setGroupDetails(seed);
+    setGroupDetails((previous) => (seed ? { ...seed, currentUserPermissions: pickPermissions(seed, previous) } : seed));
     setGroupName(seed?.name || "");
     setDescription(seed?.description || "");
     setMaxMembersInput(formatMaxMembersInput(seed?.maxMembers));
@@ -127,7 +127,7 @@ function GroupDetailsPanel({
       return {
         ...previous,
         currentUserRole: initialGroup.currentUserRole ?? previous.currentUserRole,
-        currentUserPermissions: initialGroup.currentUserPermissions ?? previous.currentUserPermissions,
+        currentUserPermissions: pickPermissions(initialGroup, previous),
         unreadCount: initialGroup.unreadCount ?? previous.unreadCount,
       };
     });
@@ -391,3 +391,14 @@ function toErrorMessage(error: unknown, fallbackMessage: string): string {
 }
 
 export default GroupDetailsPanel;
+
+/**
+ * The incoming permissions, or the ones already known for the same group when the incoming list is
+ * empty. Empty means "not loaded": every role has at least one permission (record b-54).
+ */
+function pickPermissions(incoming: ChatGroup, known: ChatGroup | null): string[] | undefined {
+  if (incoming.currentUserPermissions?.length || Number(known?.id) !== Number(incoming.id)) {
+    return incoming.currentUserPermissions;
+  }
+  return known?.currentUserPermissions;
+}
