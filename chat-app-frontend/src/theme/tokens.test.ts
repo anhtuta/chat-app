@@ -30,6 +30,7 @@ const TEXT_PAIRS: [TokenName, TokenName][] = [
   ["warnInk", "warnBg"],
   ["dangerInk", "danger"],
   ["link", "panel"],
+  ["link", "field"],
 ];
 
 describe("theme presets", () => {

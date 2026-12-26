@@ -249,7 +249,21 @@ export function buildTheme(preset: ThemePreset): BuiltTheme {
         },
         components: {
             MuiButton: {
-                styleOverrides: { root: { textTransform: "none" } },
+                styleOverrides: {
+                    root: {
+                        textTransform: "none",
+                        // The accent is a fill color; as text it is too dark on Dark Purple panels.
+                        variants: [
+                            { props: { variant: "text", color: "primary" }, style: { color: t.link } },
+                            { props: { variant: "outlined", color: "primary" }, style: { color: t.link } },
+                        ],
+                    },
+                },
+            },
+            MuiFormLabel: {
+                styleOverrides: {
+                    root: { "&.Mui-focused:not(.Mui-error)": { color: t.link } },
+                },
             },
             // MUI lightens Paper with a gradient in dark mode; the design uses flat panels.
             MuiPaper: {
