@@ -53,6 +53,7 @@ function openChat(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Link to="/group/8">open group 8</Link>
+      <Link to="/group/public">open public chat</Link>
       <Routes>
         <Route
           path="/group/:groupId"
@@ -269,6 +270,62 @@ describe("ChatPage message history", () => {
       await act(async () => resolveFirst([message(1, 7)]));
 
       expect(shown()).toBe("m2");
+    });
+  });
+
+  describe("MSG-038 Reopening a chat ignores requests from the earlier visit", () => {
+    // Preconditions: the public chat is open.
+    const latestPage = Array.from({ length: 10 }, (_, index) => message(20 + index));
+    const contents = (page: ChatMessage[]) => page.map(({ content }) => content).join(",");
+
+    async function leaveAndReopenPublicChat() {
+      fireEvent.click(screen.getByRole("link", { name: "open group 8" }));
+      await waitFor(() => expect(shown()).toBe("m2"));
+      fireEvent.click(screen.getByRole("link", { name: "open public chat" }));
+    }
+
+    beforeEach(() => {
+      vi.mocked(api.getPublicMessages).mockReset();
+      vi.mocked(api.getGroupMessages).mockResolvedValue([message(2, 8)]);
+    });
+
+    it("loads the newest page again while the first request is still pending", async () => {
+      let resolveFirst: (messages: ChatMessage[]) => void = () => {};
+      vi.mocked(api.getPublicMessages)
+        .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
+        .mockResolvedValueOnce([message(20), message(21)]);
+      openChat("/group/public");
+
+      // Step 1. Open a group and come back before the first page has arrived.
+      await leaveAndReopenPublicChat();
+
+      // Expected: 1. The page is requested again, so a message sent meanwhile (m21) is shown.
+      await waitFor(() => expect(shown()).toBe("m20,m21"));
+      await act(async () => resolveFirst([message(20)]));
+      expect(shown()).toBe("m20,m21");
+    });
+
+    it("ignores older messages requested before leaving", async () => {
+      let resolveOlder: (messages: ChatMessage[]) => void = () => {};
+      vi.mocked(api.getPublicMessages)
+        .mockResolvedValueOnce(latestPage)
+        .mockReturnValueOnce(new Promise((resolve) => { resolveOlder = resolve; }))
+        .mockResolvedValueOnce(latestPage)
+        .mockResolvedValueOnce([message(19)]);
+      openChat("/group/public");
+      await waitFor(() => expect(shown()).toBe(contents(latestPage)));
+
+      // Step 2. Request older messages, open a group and come back before they arrive.
+      fireEvent.click(screen.getByRole("button", { name: "older" }));
+      await leaveAndReopenPublicChat();
+      await waitFor(() => expect(shown()).toBe(contents(latestPage)));
+      await act(async () => resolveOlder([message(5)]));
+
+      // Expected: 2. The late page is ignored, and loading older messages continues from the shown ones.
+      expect(shown()).toBe(contents(latestPage));
+      fireEvent.click(screen.getByRole("button", { name: "older" }));
+      await waitFor(() => expect(shown()).toMatch(/^m19,m20,/));
+      expect(api.getPublicMessages).toHaveBeenLastCalledWith(expect.objectContaining({ beforeId: 20 }));
     });
   });
 });
