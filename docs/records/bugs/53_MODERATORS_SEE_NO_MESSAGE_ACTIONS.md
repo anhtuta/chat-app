@@ -1,6 +1,6 @@
 # Moderators See No Edit or Delete on Others' Messages
 
-> Status: draft (found by the browser test GRP-038; not fixed)
+> Status: done (found by the browser test GRP-038)
 
 ## Current Problem
 
@@ -50,8 +50,23 @@ Confirmed by `e2e/tests/group-roles.spec.ts` (GRP-038) on the ephemeral stack: t
 
 ## Implementation details
 
-- Phase 1 - Load role and permissions when a group is opened (solution 1)
-- Phase 2 - Re-enable the GRP-038 tests in `e2e/tests/group-roles.spec.ts` (now `test.fixme`) and mark the row done
+### Phase 1 - Load role and permissions when a group is opened (solution 1) - **Done**
+
+- `ChatPage` calls `getGroupDetails` when a group is opened and merges only the role and permissions into the sidebar entry. The rest of the response is ignored: its unread count is always 0, and its latest message can be older than one received in realtime.
+- The request waits until the group is in the sidebar list. On a direct visit to `/group/{id}` the list may load later, and there would be no entry to merge into.
+- `loadGroups` drops the empty permission list from `GET /api/groups` and keeps the permissions already loaded, so reloading the list (after creating a group) does not wipe them.
+- If the request fails, the error is logged and the chat works as before, without moderator actions.
+
+### Phase 2 - Re-enable the GRP-038 tests - **Done**
+
+- Removed `test.fixme` from both GRP-038 tests in `e2e/tests/group-roles.spec.ts` and marked the row done.
+- Added `ChatPage.test.tsx`: permissions are loaded when the sidebar list arrives late, and a sidebar update without permissions keeps them.
+
+## Examples (after the fix)
+
+1. Alice, the leader, opens "Team". Bob's message has edit and delete buttons, without opening Group Details.
+2. Alice reloads the page on `/group/{id}`. The buttons are still there.
+3. Bob, a plain member, still sees the buttons only on his own messages.
 
 ## Related or Known limit
 

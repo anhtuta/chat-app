@@ -15,7 +15,7 @@ Roles from highest to lowest: `LEADER`, `CO_LEADER`, `ELDER`, `MEMBER`. Each gro
 | `EDIT_ANY_TEXT_MESSAGE`, `DELETE_ANY_MESSAGE` | ✓ | ✓ | | |
 | `TRANSFER_LEADERSHIP` | ✓ | | | |
 
-The matrix lives in `GroupAuthorizationService.permissionsForRole`. `GET /api/groups/{groupId}` returns the caller's role and permissions, and the UI uses them to show or hide actions.
+The matrix lives in `GroupAuthorizationService.permissionsForRole`. `GET /api/groups/{groupId}` returns the caller's role and permissions, and the UI uses them to show or hide actions. The sidebar list (`GET /api/groups`) has no permissions, so the chat page loads them when a group is opened.
 
 ## What members can do
 
@@ -62,8 +62,6 @@ Other rules:
 
 - Moderated edits and deletes are not pushed to other clients in realtime (record 15, Task 12.4, planned).
 - Realtime guards for archived groups are not built yet (Task 12.6, planned). Some Phase 13 tests are also still planned.
-- The chat page never loads the caller's permissions, so leaders and co-leaders see no edit or delete on others' messages (record 53, not fixed).
-- The Group details panel can lose the permissions it fetched when the sidebar entry changes, hiding the row menus and the Invite links and Banned tabs (record 54, not fixed).
 
 ## Records
 
