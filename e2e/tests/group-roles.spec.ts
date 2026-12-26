@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { expectMessageVisible, messageItem, sendChatMessage } from "../helpers/chat";
+import { expectMessageVisible, messageItem, sendChatMessage, waitForWebSocketConnected } from "../helpers/chat";
 import { skipUnlessMutationAllowed } from "../helpers/gates";
 import {
   createGroupWithRoles,
@@ -240,9 +240,9 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
 
   test.describe("GRP-038 Moderate a message from the UI", () => {
     // Preconditions: user A (leader) is the leader; user B (member) is a member and has sent two
-    // text messages. B reloads because moderation is not pushed in realtime yet.
+    // text messages. B stays in the group and never reloads.
 
-    test("B sees the leader's edit after a reload", async ({ browser }) => {
+    test("B sees the leader's edit without reloading", async ({ browser }) => {
       const original = `e2e-to-edit-${Date.now()}`;
       const edited = `${original}-edited`;
       const author = await openAs(browser, group.member);
@@ -258,10 +258,7 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       await leader.getByRole("button", { name: "Save edit" }).click();
       await expectMessageVisible(leader, edited);
 
-      // Step 3. B reloads the group
-      await author.reload();
-
-      // Expected: B sees the new text
+      // Expected: B sees the new text without reloading
       await expectMessageVisible(author, edited);
       await expect(author.getByText(original, { exact: true })).toHaveCount(0);
 
@@ -269,7 +266,7 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       await leader.context().close();
     });
 
-    test("B sees the deleted placeholder after a reload", async ({ browser }) => {
+    test("B sees the deleted placeholder without reloading", async ({ browser }) => {
       const original = `e2e-to-delete-${Date.now()}`;
       const author = await openAs(browser, group.member);
       await openGroup(author, group.id);
@@ -283,14 +280,50 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       await leader.getByRole("button", { name: "Confirm delete" }).click();
       await expect(leader.getByText(original, { exact: true })).toHaveCount(0);
 
-      // Step 3. B reloads the group
-      await author.reload();
-
-      // Expected: B sees the deleted placeholder
+      // Expected: B sees the deleted placeholder without reloading
       await expect(author.getByText("Message deleted", { exact: true })).toBeVisible();
       await expect(author.getByText(original, { exact: true })).toHaveCount(0);
 
       await author.context().close();
+      await leader.context().close();
+    });
+  });
+
+  test.describe("SIDE-038 A moderated latest message updates the sidebar live", () => {
+    // Preconditions: user A (member) views the public chat; user B (leader) is in the group; the
+    // group's latest message is unread for A.
+
+    test("the preview changes and the unread count stays", async ({ browser }) => {
+      const original = `e2e-preview-${Date.now()}`;
+      const edited = `${original}-edited`;
+      const viewer = await openAs(browser, group.member);
+      await viewer.goto("/group/public");
+      await waitForWebSocketConnected(viewer);
+      const entry = viewer.locator(".sidebar-group-list").getByRole("button").filter({ hasText: group.name });
+      const leader = await openAs(browser, group.leader);
+      await openGroup(leader, group.id);
+      await sendChatMessage(leader, original);
+      await expect(entry).toContainText(original, { timeout: 10_000 });
+      const unread = await entry.locator(".sidebar-badge").innerText();
+
+      // Step 1. B edits the latest message
+      await messageItem(leader, original).getByRole("button", { name: "Edit message" }).click();
+      await leader.getByRole("textbox", { name: "Edit message" }).fill(edited);
+      await leader.getByRole("button", { name: "Save edit" }).click();
+
+      // Expected: 1. The preview shows the new text, and the unread count stays
+      await expect(entry).toContainText(edited, { timeout: 10_000 });
+      await expect(entry.locator(".sidebar-badge")).toHaveText(unread);
+
+      // Step 2. B deletes it
+      await messageItem(leader, edited).getByRole("button", { name: "Delete message" }).click();
+      await leader.getByRole("button", { name: "Confirm delete" }).click();
+
+      // Expected: 2. The preview reads Message deleted, and the unread count stays
+      await expect(entry).toContainText("Message deleted", { timeout: 10_000 });
+      await expect(entry.locator(".sidebar-badge")).toHaveText(unread);
+
+      await viewer.context().close();
       await leader.context().close();
     });
   });

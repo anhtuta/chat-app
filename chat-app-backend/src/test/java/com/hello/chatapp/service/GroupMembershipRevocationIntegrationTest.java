@@ -258,6 +258,18 @@ class GroupMembershipRevocationIntegrationTest {
             return mock(GroupProfileRealtimePublisher.class);
         }
 
+        /** No-op chat delivery for moderated messages. */
+        @Bean
+        RealtimeMessageDeliveryService realtimeMessageDeliveryService() {
+            return mock(RealtimeMessageDeliveryService.class);
+        }
+
+        /** No-op sidebar publisher for moderated messages. */
+        @Bean
+        GroupSummaryUpdatePublisher groupSummaryUpdatePublisher() {
+            return mock(GroupSummaryUpdatePublisher.class);
+        }
+
         /** Maps persisted messages without object-storage URLs. */
         @Bean
         MessageResponseMapper messageResponseMapper() {

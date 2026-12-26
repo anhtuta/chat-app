@@ -17,7 +17,7 @@ The chat groups consecutive messages from one sender under a single avatar and n
 
 **History.** Group history is paged by a cursor of `(timestamp, id)`. The client asks for the newest page first, then pages older with the last message's `beforeTimestamp` and `beforeId`. On tall screens, where the first page does not fill the view, the client fetches older pages until it can scroll, up to a small cap, then shows a "Load older messages" button.
 
-**Edit and delete.** `PATCH` and `DELETE /api/messages/{id}` go through `MessageModerationService` and return the updated `MessageResponse` to the caller. An edit saves the old text in `message_edit_history`. Delete is a soft delete (`deleted_at`, `deleted_by`). If the message was the group's latest, the group's stored preview is refreshed after the transaction commits.
+**Edit and delete.** `PATCH` and `DELETE /api/messages/{id}` go through `MessageModerationService` and return the updated `MessageResponse` to the caller. After the commit the same payload is published to the chat's topic, and clients replace the message with the same `id`. A client that has not loaded the message does not add it. An edit saves the old text in `message_edit_history`. Delete is a soft delete (`deleted_at`, `deleted_by`). If the message was the group's latest, the group's stored preview is refreshed after the transaction commits, and members' sidebars are updated.
 
 **Message types.** `TEXT`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE` and `SYSTEM`. System messages record group events such as joins, kicks and role changes.
 
@@ -47,7 +47,7 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 
 ## Known gaps
 
-- Edits and deletes are not pushed over the WebSocket. Other users see them, and the new sidebar preview, only after reloading history or the group list. Planned as Task 12.4 in [record 15](../records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md).
+- A client that is disconnected during an edit or delete misses it until it reloads the chat.
 - The legacy `static/classic.html` page still shows text starting with `[SYSTEM] ` as a system message. The main UI decides by `messageType` ([49](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)).
 
 ## Records

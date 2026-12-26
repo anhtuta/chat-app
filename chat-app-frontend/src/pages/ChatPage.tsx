@@ -87,6 +87,11 @@ function ChatPage({
       return candidateMessage;
     }
 
+    // Dates have only milliseconds, so an edit and a delete can tie. A delete is final and wins.
+    if (freshnessDiff === 0 && candidateMessage.deletedAt && !currentMessage.deletedAt) {
+      return candidateMessage;
+    }
+
     return currentMessage;
   };
 
@@ -112,6 +117,8 @@ function ChatPage({
   const oldestGroupCursorRef = useRef<GroupMessageCursor | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const groupsRef = useRef<ChatGroup[]>([]);
+  // Edits and deletes received for the open chat, applied to pages that were read before the change.
+  const moderatedMessagesRef = useRef<Map<number, ChatMessage>>(new Map());
   const lastMarkedMessagePerGroupRef = useRef<Map<number, number>>(new Map());
 
   const currentChatIdRef = useRef<ChatRouteId>("public");
@@ -133,13 +140,30 @@ function ChatPage({
 
     const existingIndex = previousMessages.findIndex((message) => message.id === incomingMessage.id);
     if (existingIndex === -1) {
-      return [...previousMessages, incomingMessage];
+      // An edit or delete of a message that is not loaded is not a new message.
+      // A new message can arrive after its own edit or delete, so check for a remembered change.
+      return isModeratedMessage(incomingMessage)
+        ? previousMessages
+        : [...previousMessages, ...applyModeratedMessages([incomingMessage])];
     }
 
     const nextMessages = [...previousMessages];
     nextMessages[existingIndex] = keepFresherMessage(nextMessages[existingIndex], incomingMessage);
     return nextMessages;
   };
+
+  const rememberModeratedMessage = (message: ChatMessage) => {
+    if (message.id === undefined || message.id === null || !isModeratedMessage(message)) {
+      return;
+    }
+    const known = moderatedMessagesRef.current.get(message.id);
+    moderatedMessagesRef.current.set(message.id, known ? keepFresherMessage(known, message) : message);
+  };
+
+  const applyModeratedMessages = (fetchedMessages: ChatMessage[]) => fetchedMessages.map((message) => {
+    const moderated = moderatedMessagesRef.current.get(Number(message.id));
+    return moderated ? keepFresherMessage(message, moderated) : message;
+  });
 
   const mergeMessagesById = (fetchedMessages: ChatMessage[], currentMessages: ChatMessage[]) => {
     const merged: ChatMessage[] = [];
@@ -389,6 +413,7 @@ function ChatPage({
     setCurrentChatName(chatName || "Public Chat");
     setMessages([]);
     messagesRef.current = [];
+    moderatedMessagesRef.current.clear();
     setIsLoadingOlder(false);
     setHasMoreGroupMessages(true);
     oldestGroupCursorRef.current = null;
@@ -397,6 +422,7 @@ function ChatPage({
     const topicPath = chatId === "public" ? "/topic/public" : `/topic/group.${chatId}`;
     const unsubscribe = subscribeSingleGroup(topicPath, (message) => {
       if (currentChatIdRef.current === chatId) {
+        rememberModeratedMessage(message);
         setMessages((prev) => {
           const nextMessages = upsertMessage(prev, message);
           messagesRef.current = nextMessages;
@@ -423,7 +449,7 @@ function ChatPage({
   const loadMessages = async () => {
     setIsLoading(true);
     try {
-      const messagesData = await getPublicMessages();
+      const messagesData = applyModeratedMessages(await getPublicMessages());
       messagesRef.current = messagesData;
       setMessages(messagesData);
     } catch (error) {
@@ -444,7 +470,7 @@ function ChatPage({
     }
 
     try {
-      const messagesData = prepend
+      const fetchedMessages = prepend
         ? await getGroupMessages(targetGroupId, {
           size: GROUP_PAGE_SIZE,
           beforeTimestamp: cursor?.timestamp,
@@ -456,6 +482,7 @@ function ChatPage({
         return [];
       }
 
+      const messagesData = applyModeratedMessages(fetchedMessages);
       if (prepend) {
         const previousMessages = messagesRef.current;
         const nextMessages = mergeMessagesById(messagesData, previousMessages)
@@ -684,6 +711,10 @@ function ChatPage({
 }
 
 export default ChatPage;
+
+function isModeratedMessage(message: ChatMessage): boolean {
+  return Boolean(message.updatedAt || message.deletedAt);
+}
 
 const inFlightInitialGroupMessageLoads = new Map<number, Promise<ChatMessage[]>>();
 

@@ -1,5 +1,6 @@
 package com.hello.chatapp.service;
 
+import com.hello.chatapp.dto.GroupSummaryUpdate;
 import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.dto.MessageResponseMapper;
 import com.hello.chatapp.entity.Group;
@@ -27,10 +28,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -57,6 +60,12 @@ class MessageModerationServiceTest {
 
     @Mock
     private MessageService messageService;
+
+    @Mock
+    private RealtimeMessageDeliveryService realtimeMessageDeliveryService;
+
+    @Mock
+    private GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
 
     @Mock
     private TransactionTemplate transactionTemplate;
@@ -189,6 +198,77 @@ class MessageModerationServiceTest {
 
         verify(groupMembershipService, never()).lockActorParticipantForModeration(anyLong(), anyLong());
         verify(groupAuthorizationService).requireCanEditMessage(actor, message);
+    }
+
+    /**
+     * An edit reaches everyone in the group, and the new preview reaches the members' sidebars.
+     */
+    @Test
+    void editMessage_groupMessage_publishesMessageAndPreview() {
+        MessageResponse response = MessageResponse.builder().id(10L).groupId(100L).content("updated").build();
+        GroupSummaryUpdate update = GroupSummaryUpdate.builder().groupId(100L).latestMessage("updated").build();
+        when(messageRepository.findWithMediaById(10L)).thenReturn(Optional.of(message));
+        when(messageRepository.save(message)).thenReturn(message);
+        when(messageResponseMapper.toResponse(message)).thenReturn(response);
+        when(messageService.refreshGroupLatestMessage(100L, 10L)).thenReturn(Optional.of(update));
+
+        messageModerationService.editMessage(actor, 10L, "updated");
+
+        var inOrder = inOrder(transactionTemplate, realtimeMessageDeliveryService, groupSummaryUpdatePublisher);
+        inOrder.verify(transactionTemplate).execute(any());
+        inOrder.verify(realtimeMessageDeliveryService).publishToGroup(100L, response);
+        inOrder.verify(groupSummaryUpdatePublisher).publishToGroupMembers(100L, update);
+    }
+
+    /**
+     * Deleting an older message changes the chat but no preview, so no sidebar update is sent.
+     */
+    @Test
+    void deleteMessage_olderMessage_publishesMessageOnly() {
+        MessageResponse response = MessageResponse.builder().id(10L).groupId(100L).deletedAt(Instant.now()).build();
+        when(messageRepository.findWithMediaById(10L)).thenReturn(Optional.of(message));
+        when(messageRepository.save(message)).thenReturn(message);
+        when(messageResponseMapper.toResponse(message)).thenReturn(response);
+        when(messageService.refreshGroupLatestMessage(100L, 10L)).thenReturn(Optional.empty());
+
+        messageModerationService.deleteMessage(actor, 10L);
+
+        verify(realtimeMessageDeliveryService).publishToGroup(100L, response);
+        verifyNoInteractions(groupSummaryUpdatePublisher);
+    }
+
+    /**
+     * A public message goes to the public topic and touches no sidebar.
+     */
+    @Test
+    void deleteMessage_publicMessage_publishesToPublicChat() {
+        message.setGroup(null);
+        MessageResponse response = MessageResponse.builder().id(10L).deletedAt(Instant.now()).build();
+        when(messageRepository.findWithMediaById(10L)).thenReturn(Optional.of(message));
+        when(messageRepository.save(message)).thenReturn(message);
+        when(messageResponseMapper.toResponse(message)).thenReturn(response);
+
+        messageModerationService.deleteMessage(actor, 10L);
+
+        verify(realtimeMessageDeliveryService).publishToPublic(response);
+        verifyNoInteractions(messageService, groupSummaryUpdatePublisher);
+    }
+
+    /**
+     * The edit is already committed, so a broker failure is only logged and the preview is still refreshed.
+     */
+    @Test
+    void editMessage_publishFails_stillReturnsAndRefreshesPreview() {
+        MessageResponse response = MessageResponse.builder().id(10L).groupId(100L).content("updated").build();
+        when(messageRepository.findWithMediaById(10L)).thenReturn(Optional.of(message));
+        when(messageRepository.save(message)).thenReturn(message);
+        when(messageResponseMapper.toResponse(message)).thenReturn(response);
+        doThrow(new IllegalStateException("broker down"))
+                .when(realtimeMessageDeliveryService).publishToGroup(100L, response);
+
+        assertThat(messageModerationService.editMessage(actor, 10L, "updated")).isSameAs(response);
+
+        verify(messageService).refreshGroupLatestMessage(100L, 10L);
     }
 
     /**

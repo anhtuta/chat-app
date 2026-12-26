@@ -71,4 +71,4 @@ Confirmed by `e2e/tests/group-roles.spec.ts` (GRP-038) on the ephemeral stack: t
 ## Related or Known limit
 
 - [54](./54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md): the same empty sidebar list can wipe the permissions the Group Details dialog fetched. Fixing this record with solution 1 or 2 also removes the empty list that triggers 54.
-- Moderated edits and deletes are still not pushed in realtime (record [15](../tasks/15_GROUP_ROLES_AND_PERMISSIONS.md), Task 12.4).
+- Moderated edits and deletes are pushed in realtime since record [15](../tasks/15_GROUP_ROLES_AND_PERMISSIONS.md), Task 12.4.

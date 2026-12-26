@@ -23,6 +23,7 @@ import java.util.function.Supplier;
  * <p>
  * The write runs in an explicit transaction and the group preview is refreshed after it returns, so a request never
  * holds one database connection while waiting for another (see {@code docs/records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md}).
+ * The moderated message and the new preview are published after the commit too (record 15, Task 12.4).
  */
 @Service
 public class MessageModerationService {
@@ -33,6 +34,8 @@ public class MessageModerationService {
     private final GroupMembershipService groupMembershipService;
     private final MessageResponseMapper messageResponseMapper;
     private final MessageService messageService;
+    private final RealtimeMessageDeliveryService realtimeMessageDeliveryService;
+    private final GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
     private final TransactionTemplate transactionTemplate;
 
     public MessageModerationService(
@@ -42,6 +45,8 @@ public class MessageModerationService {
             GroupMembershipService groupMembershipService,
             MessageResponseMapper messageResponseMapper,
             MessageService messageService,
+            RealtimeMessageDeliveryService realtimeMessageDeliveryService,
+            GroupSummaryUpdatePublisher groupSummaryUpdatePublisher,
             TransactionTemplate transactionTemplate) {
         this.messageRepository = messageRepository;
         this.messageEditHistoryRepository = messageEditHistoryRepository;
@@ -49,28 +54,32 @@ public class MessageModerationService {
         this.groupMembershipService = groupMembershipService;
         this.messageResponseMapper = messageResponseMapper;
         this.messageService = messageService;
+        this.realtimeMessageDeliveryService = realtimeMessageDeliveryService;
+        this.groupSummaryUpdatePublisher = groupSummaryUpdatePublisher;
         this.transactionTemplate = transactionTemplate;
     }
 
     /**
-     * Replaces the content of a message, records the previous content and refreshes the group preview.
+     * Replaces the content of a message, records the previous content, publishes the change and refreshes the
+     * group preview.
      */
     public MessageResponse editMessage(User actor, Long messageId, String content) {
-        return moderateThenRefreshSummary(() -> applyEdit(actor, messageId, content));
+        return moderateThenNotify(() -> applyEdit(actor, messageId, content));
     }
 
     /**
-     * Soft-deletes a message and refreshes the group preview.
+     * Soft-deletes a message, publishes the change and refreshes the group preview.
      */
     public MessageResponse deleteMessage(User actor, Long messageId) {
-        return moderateThenRefreshSummary(() -> applyDelete(actor, messageId));
+        return moderateThenNotify(() -> applyDelete(actor, messageId));
     }
 
     /**
-     * Commits {@code moderation}, then refreshes the group preview.
+     * Commits {@code moderation}, then publishes the message and refreshes the group preview.
      */
-    private MessageResponse moderateThenRefreshSummary(Supplier<Moderated> moderation) {
+    private MessageResponse moderateThenNotify(Supplier<Moderated> moderation) {
         Moderated moderated = Objects.requireNonNull(transactionTemplate.execute(status -> moderation.get()));
+        publishModeratedMessage(moderated.response());
         refreshGroupSummaryIfNeeded(moderated.message());
         return moderated.response();
     }
@@ -153,9 +162,23 @@ public class MessageModerationService {
     }
 
     /**
+     * Sends the moderated message to everyone who has the chat open. Clients replace the message with the same id.
+     */
+    private void publishModeratedMessage(MessageResponse response) {
+        AfterCommit.run(() -> {
+            if (response.getGroupId() == null) {
+                realtimeMessageDeliveryService.publishToPublic(response);
+            } else {
+                realtimeMessageDeliveryService.publishToGroup(response.getGroupId(), response);
+            }
+        }, "Failed to publish moderated message");
+    }
+
+    /**
      * Refreshes the group sidebar preview once the moderation has committed, so the moderating transaction never
      * {@code UPDATE}s {@code groups} while holding the participant row lock (that lock order deadlocks with
-     * kick/ban/leave). A failed refresh is logged and does not fail the committed moderation.
+     * kick/ban/leave). If the preview changed, members' sidebars are updated as well. A failure is logged and does
+     * not fail the committed moderation.
      */
     private void refreshGroupSummaryIfNeeded(Message message) {
         if (message.getGroup() == null || message.getGroup().getId() == null) {
@@ -164,7 +187,8 @@ public class MessageModerationService {
         Long groupId = message.getGroup().getId();
         Long messageId = Objects.requireNonNull(message.getId(), "message id must not be null");
         AfterCommit.run(
-                () -> messageService.refreshGroupLatestMessage(groupId, messageId),
+                () -> messageService.refreshGroupLatestMessage(groupId, messageId)
+                        .ifPresent(update -> groupSummaryUpdatePublisher.publishToGroupMembers(groupId, update)),
                 "Failed to refresh group latest-message after moderation");
     }
 

@@ -494,6 +494,16 @@ If one PATCH changes **both** name and description, the backend records **two** 
 
 ---
 
+### 14. The latest message is edited or deleted
+
+**Trigger:** `MessageModerationService` after the change commits, when `MessageService.refreshGroupLatestMessage` changed the stored preview.
+
+**Who receives it:** all current members (buffered).
+
+**Factory:** `fromMessage`, as in case 1. `latestMessage` is the edited text or `"Message deleted"`. `latestMessageAt` is the message's original time, so the client changes the preview without a new unread message.
+
+---
+
 ## Events that do **not** publish `GroupSummaryUpdate`
 
 These are easy to confuse with the cases above:
@@ -502,7 +512,7 @@ These are easy to confuse with the cases above:
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Create group                                          | HTTP `GroupResponse` only                                                                               |
 | Group media message (image/video/audio/file complete) | Full `MessageResponse` on `/topic/group.{id}` only; no sidebar summary WS                               |
-| Edit or delete a group message                        | DB latest-message columns may update; **explicitly no** `GroupSummaryUpdate` (`MessageService` javadoc) |
+| Edit or delete of an older group message              | Full `MessageResponse` on `/topic/group.{id}` only; the preview does not change                         |
 | Public chat send / join / leave                       | `/topic/public` `MessageResponse` only                                                                  |
 | Join-link create/revoke                               | HTTP only                                                                                               |
 | `maxMembers`-only group update                        | HTTP `GroupResponse` only                                                                               |

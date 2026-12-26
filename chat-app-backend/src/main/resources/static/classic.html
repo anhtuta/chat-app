@@ -642,7 +642,7 @@
                 loadPreviousMessages();
             } else if (type === 'group' && chatId) {
                 const subscription = stompClient.subscribe(`/topic/group.${chatId}`, function (message) {
-                    showMessage(JSON.parse(message.body));
+                    showNewMessage(JSON.parse(message.body));
                 });
                 groupSubscriptions[chatId] = subscription;
                 loadGroupMessages(chatId);
@@ -661,7 +661,7 @@
                 // Subscribe to public messages
                 stompClient.subscribe('/topic/public', function (message) {
                     if (currentChatType === 'public') {
-                        showMessage(JSON.parse(message.body));
+                        showNewMessage(JSON.parse(message.body));
                     }
                 });
 
@@ -698,6 +698,13 @@
             }
 
             messageInput.value = '';
+        }
+
+        // Edits and deletes arrive on the same topic. This page cannot replace a message, so it ignores them.
+        function showNewMessage(message) {
+            if (!message.updatedAt && !message.deletedAt) {
+                showMessage(message);
+            }
         }
 
         function showMessage(message) {

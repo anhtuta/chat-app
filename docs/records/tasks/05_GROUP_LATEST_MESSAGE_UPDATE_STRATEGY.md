@@ -186,7 +186,7 @@ Do **not** reuse `updateLatestMessageIfNewer` for this path. Its tie-break uses 
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | **DB** (`groups.latest_message*`)  | Updated by `refreshGroupLatestMessage` so the next `GET /api/groups` / reload shows the correct preview.           |
 | **Acting client sidebar**          | Patched locally from the edit/delete HTTP response when the moderated message is the current latest (Phase 11 UI). |
-| **Other online clients’ sidebars** | **Not** updated by this method. No `GroupSummaryUpdate` WebSocket fan-out yet; that is Feature 15 **Task 12.4**.   |
+| **Other online clients’ sidebars** | The method publishes nothing. It returns a `GroupSummaryUpdate`, which `MessageModerationService` sends after the commit (Feature 15 **Task 12.4**).   |
 
 So: yes, edit/delete use this method so the **persisted** sidebar preview stays coherent — but it is a DB recompute helper, not the realtime sidebar publisher.
 

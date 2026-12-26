@@ -85,7 +85,9 @@ public class GroupSummaryUpdatePublisher {
     /**
      * Combines a buffered update with a newer one, field by field: the newer value wins, and a missing
      * value keeps the buffered one. A message update has no name, so it must not erase a buffered rename
-     * (record b-51). Builds a new object because a flush may be sending {@code buffered} right now.
+     * (record b-51). The latest-message fields are the exception: they come from the update about the later
+     * message, so an edit of the previous message that arrives late cannot hide a new message (record 15,
+     * Task 12.4). Builds a new object because a flush may be sending {@code buffered} right now.
      * A new field in {@link GroupSummaryUpdate} must be added here.
      *
      * @param buffered update waiting for the flush; may be {@code null}
@@ -96,19 +98,30 @@ public class GroupSummaryUpdatePublisher {
         if (buffered == null) {
             return newer;
         }
+        GroupSummaryUpdate preview = isAboutEarlierMessage(newer, buffered) ? buffered : newer;
         return GroupSummaryUpdate.builder()
                 .groupId(newer.getGroupId())
                 .name(newerOrBuffered(newer.getName(), buffered.getName()))
                 .description(newerOrBuffered(newer.getDescription(), buffered.getDescription()))
-                .latestMessage(newerOrBuffered(newer.getLatestMessage(), buffered.getLatestMessage()))
-                .latestMessageSender(newerOrBuffered(newer.getLatestMessageSender(), buffered.getLatestMessageSender()))
-                .latestMessageAt(newerOrBuffered(newer.getLatestMessageAt(), buffered.getLatestMessageAt()))
+                .latestMessage(newerOrBuffered(preview.getLatestMessage(), buffered.getLatestMessage()))
+                .latestMessageSender(newerOrBuffered(preview.getLatestMessageSender(), buffered.getLatestMessageSender()))
+                .latestMessageAt(newerOrBuffered(preview.getLatestMessageAt(), buffered.getLatestMessageAt()))
                 .unreadCount(newerOrBuffered(newer.getUnreadCount(), buffered.getUnreadCount()))
                 .currentUserRole(newerOrBuffered(newer.getCurrentUserRole(), buffered.getCurrentUserRole()))
                 .currentUserPermissions(newerOrBuffered(
                         newer.getCurrentUserPermissions(), buffered.getCurrentUserPermissions()))
                 .removed(newer.isRemoved())
                 .build();
+    }
+
+    /**
+     * Whether {@code newer} describes a message sent before the buffered one. Compares milliseconds, as the client
+     * does: a timestamp read back from Postgres has lost the nanoseconds of the one published on send.
+     */
+    private static boolean isAboutEarlierMessage(GroupSummaryUpdate newer, GroupSummaryUpdate buffered) {
+        return newer.getLatestMessageAt() != null
+                && buffered.getLatestMessageAt() != null
+                && newer.getLatestMessageAt().toEpochMilli() < buffered.getLatestMessageAt().toEpochMilli();
     }
 
     /** Returns {@code newer}, or {@code buffered} when {@code newer} is missing; both may be {@code null}. */

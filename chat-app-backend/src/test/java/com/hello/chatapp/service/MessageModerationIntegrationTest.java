@@ -1,5 +1,6 @@
 package com.hello.chatapp.service;
 
+import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.dto.MessageResponseMapper;
 import com.hello.chatapp.entity.Group;
 import com.hello.chatapp.entity.Message;
@@ -10,6 +11,7 @@ import com.hello.chatapp.repository.UserRepository;
 import com.hello.chatapp.support.IsolatedH2DataSourceSupport;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -31,6 +33,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Verifies the group preview refresh that follows a moderation, against a real database and connection pool.
@@ -80,7 +87,22 @@ class MessageModerationIntegrationTest {
     private GroupMembershipService groupMembershipService;
 
     @MockitoBean
+    private RealtimeMessageDeliveryService realtimeMessageDeliveryService;
+
+    @MockitoBean
+    private GroupSummaryUpdatePublisher groupSummaryUpdatePublisher;
+
+    @MockitoBean
     private MessageResponseMapper messageResponseMapper;
+
+    /**
+     * Maps persisted messages without object-storage URLs.
+     */
+    @BeforeEach
+    void setUp() {
+        when(messageResponseMapper.toResponse(any(Message.class)))
+                .thenAnswer(invocation -> MessageResponse.fromMessage(invocation.getArgument(0)));
+    }
 
     /**
      * With only one connection free, the preview is still refreshed: the moderation does not need a second one.
@@ -95,6 +117,10 @@ class MessageModerationIntegrationTest {
         }
 
         assertThat(preview(message)).isEqualTo("after edit");
+        verify(groupSummaryUpdatePublisher).publishToGroupMembers(
+                eq(message.getGroup().getId()),
+                argThat(update -> "after edit".equals(update.getLatestMessage())
+                        && author.getUsername().equals(update.getLatestMessageSender())));
     }
 
     /**

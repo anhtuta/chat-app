@@ -21,7 +21,7 @@ The left sidebar lists the user's groups, each with its latest message preview a
 
 | Mode | Used for | Timing |
 |------|----------|--------|
-| Fan-out to members | New messages, membership system events, name or description changes | Buffered 3 s per group; updates in that window are merged field by field (a newer value wins, a missing one keeps the buffered value), so a message after a rename keeps the new name |
+| Fan-out to members | New messages, an edit or delete of the latest message, membership system events, name or description changes | Buffered 3 s per group; updates in that window are merged field by field (a newer value wins, a missing one keeps the buffered value), so a message after a rename keeps the new name. The preview always comes from the later message |
 | Direct to one user | Being kicked, banned or leaving (`removed=true`); own role changes | Immediate |
 
 Fan-out skips members who have no open `group-updates` subscription anywhere in the cluster, using a per-user counter in Redis. The client ignores updates older than what it already shows, so updates arriving out of order are harmless.
