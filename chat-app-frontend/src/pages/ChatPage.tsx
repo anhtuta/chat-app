@@ -525,16 +525,16 @@ function ChatPage({
     return olderMessages.length > 0;
   };
 
-  const sendMessage = (content: string) => {
+  /** Returns whether the message was sent, so the composer keeps the text otherwise. */
+  const sendMessage = (content: string): boolean => {
     if (!content.trim() || !wsConnected) {
-      return;
+      return false;
     }
 
     if (currentChatId === "public") {
-      sendWebSocketMessage("/app/chat.send", { content });
-    } else {
-      sendWebSocketMessage("/app/group.send", { content, groupId: Number(currentChatId) });
+      return sendWebSocketMessage("/app/chat.send", { content });
     }
+    return sendWebSocketMessage("/app/group.send", { content, groupId: Number(currentChatId) });
   };
 
   const handleGroupCreated = (newGroup: ChatGroup) => {

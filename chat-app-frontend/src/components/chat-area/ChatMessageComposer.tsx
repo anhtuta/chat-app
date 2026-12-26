@@ -15,7 +15,10 @@ import "./ChatMessageComposer.css";
 
 interface ChatMessageComposerProps {
   chatName: string;
-  onSendMessage: (content: string) => void;
+  /** Text needs the WebSocket. Attachments are sent over HTTP, so they do not wait for it. */
+  isConnected: boolean;
+  /** Returns whether the message was sent. If not, the text stays in the box. */
+  onSendMessage: (content: string) => boolean;
   onSendMedia?: () => void;
   selectedMedia: PendingChatAttachment[];
   onSelectFiles: (files: FileList | null) => void;
@@ -26,6 +29,7 @@ interface ChatMessageComposerProps {
 
 function ChatMessageComposer({
   chatName,
+  isConnected,
   onSendMessage,
   onSendMedia,
   selectedMedia,
@@ -39,7 +43,7 @@ function ChatMessageComposer({
   const hasSelectedMedia = selectedMedia.length > 0;
   const hasText = Boolean(messageInput.trim());
   const sendButtonLabel = hasSelectedMedia ? "Send attachments" : "Send message";
-  const disableSend = (!hasText && !hasSelectedMedia) || (hasSelectedMedia && hasText);
+  const disableSend = hasSelectedMedia ? hasText : !hasText || !isConnected;
 
   const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     onSelectFiles(event.target.files);
@@ -55,8 +59,7 @@ function ChatMessageComposer({
       return;
     }
 
-    if (hasText) {
-      onSendMessage(messageInput.trim());
+    if (hasText && isConnected && onSendMessage(messageInput.trim())) {
       setMessageInput("");
     }
   };

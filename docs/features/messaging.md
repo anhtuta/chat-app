@@ -9,7 +9,7 @@ Users send text messages to the public chat or to a group, scroll back through h
 - Edit their own text messages.
 - Delete their own messages. Group leaders and co-leaders can also edit and delete other members' messages (see [group roles and permissions](./group-roles-and-permissions.md)).
 
-The chat groups consecutive messages from one sender under a single avatar and name, and separates days with a divider. Edit and Delete appear on a message when it is hovered or focused. Edited messages are labelled, and deleted ones leave a "Message deleted" placeholder. The header shows the member count and connection state, with a banner while the connection is down.
+The chat groups consecutive messages from one sender under a single avatar and name, and separates days with a divider. Edit and Delete appear on a message when it is hovered or focused. Edited messages are labelled, and deleted ones leave a "Message deleted" placeholder. The header shows the member count and connection state, with a banner while the connection is down. Text cannot be sent until it is back, and stays in the message box. Attachments still can, because they are uploaded over HTTP.
 
 ## How it works
 
@@ -47,6 +47,7 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 
 ## Known gaps
 
+- The server does not confirm a sent message. If the connection has died but the browser has not noticed yet, the message is lost ([60](../records/bugs/60_UNSENT_TEXT_IS_LOST.md)).
 - A client that is disconnected during an edit or delete misses it until it reloads the chat.
 - The legacy `static/classic.html` page still shows text starting with `[SYSTEM] ` as a system message. The main UI decides by `messageType` ([49](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)).
 
@@ -60,4 +61,5 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 - [49 Users can fake system messages](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)
 - [56 Public history returns the oldest messages](../records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)
 - [59 Changing the theme resets the open chat](../records/bugs/59_THEME_CHANGE_REMOUNTS_CHAT.md)
+- [60 Text sent while disconnected is lost](../records/bugs/60_UNSENT_TEXT_IS_LOST.md)
 - [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): message grouping, inline actions and reconnect banner

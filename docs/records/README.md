@@ -67,3 +67,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 57 | [Media size limits can be bypassed](./bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md) | bug | media-messages |
 | 58 | [The password hash is stored in sessions](./bugs/58_PASSWORD_HASH_IN_SESSION.md) | bug | authentication |
 | 59 | [Changing the theme resets the open chat](./bugs/59_THEME_CHANGE_REMOUNTS_CHAT.md) | bug | messaging |
+| 60 | [Text sent while disconnected is lost](./bugs/60_UNSENT_TEXT_IS_LOST.md) | bug | messaging |
