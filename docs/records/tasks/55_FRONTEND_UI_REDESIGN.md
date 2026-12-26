@@ -1,6 +1,6 @@
 # Frontend UI Redesign
 
-> Status: in progress (phases 1–5 done)
+> Status: in progress (phases 1–6 done)
 
 ## Intro
 
@@ -215,9 +215,13 @@ Each phase ships on its own and keeps the e2e suite green. Phases 2–7 can go i
   - Member count from Possible Solutions A.
   - Update `chat.spec.ts` (it uses `menuitem` and "🟢 Connected").
 - **Phase 5 – Create group:** **Done.** description field, people chips and search, "No limit" checkbox. No API change. The people list (`PeopleCheckList`) is shared with the "Add members" dialog.
-- **Phase 6 – Group details panel:**
+- **Phase 6 – Group details panel:** **Done.**
   - Drawer with Tabs. `RoleSummary` maps `currentUserPermissions` to sentences.
   - Row menu for member actions. Keep the confirm dialogs and their names, or update `group-roles.spec.ts` in the same change.
+  - Set role applies from the menu at once, without the old "Change role" dialog, as on the canvas. Kick, ban and transfer still ask first.
+  - Saving the profile keeps the panel open and shows "Saved". The old dialog closed.
+  - Tab panels stay mounted while hidden, because a new invite link's token exists only in the links tab's state.
+  - Bug [54](../bugs/54_GROUP_DETAILS_PERMISSIONS_WIPED_BY_SIDEBAR.md) is not fixed here. When it strikes, the row menus and the Invite links and Banned tabs disappear, and an open one falls back to Overview.
 - **Phase 7 – Join invite preview:**
   - Backend: the preview endpoint, an integration test (statuses: active, expired, revoked, full) and the rate limit.
   - Frontend: `InvitePreviewCard`, with the token field moved into a "Have a token instead?" disclosure.

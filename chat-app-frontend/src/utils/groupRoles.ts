@@ -29,7 +29,45 @@ export function normalizeGroupRole(role: string | null | undefined): GroupRole {
 }
 
 export function formatGroupRoleLabel(role: string | null | undefined): string {
-  return normalizeGroupRole(role).replace(/_/g, " ");
+  const label = normalizeGroupRole(role).replace(/_/g, "-").toLowerCase();
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/**
+ * What a member with these permissions can do, in plain language.
+ * The role sets how far managing others reaches: up to the same role, and never the leader.
+ */
+export function describeRolePermissions(role: string | null | undefined, permissions: string[]): string[] {
+  const can = (permission: string) => permissions.includes(permission);
+  const isLeader = normalizeGroupRole(role) === GROUP_ROLES.LEADER;
+  const reach = isLeader ? "anyone" : `members up to ${formatGroupRoleLabel(role)}`;
+  const abilities: string[] = [];
+
+  if (can("SEND_MESSAGES")) {
+    abilities.push("Read and send messages");
+  }
+  if (can("ADD_MEMBERS")) {
+    abilities.push("Add people");
+  }
+  if (can("CREATE_JOIN_LINK")) {
+    abilities.push("Create and revoke invite links");
+  }
+  if (can("KICK_MEMBERS")) {
+    abilities.push(can("BAN_MEMBERS") ? `Kick and ban ${reach}` : `Kick ${reach}`);
+  }
+  if (can("MANAGE_ROLES")) {
+    abilities.push("Change roles up to Co-leader");
+  }
+  if (can("MANAGE_GROUP_DETAILS")) {
+    abilities.push("Edit the group's name, description and limit");
+  }
+  if (can("DELETE_ANY_MESSAGE")) {
+    abilities.push("Edit or delete anyone's messages");
+  }
+  if (can("TRANSFER_LEADERSHIP")) {
+    abilities.push("Transfer leadership");
+  }
+  return abilities;
 }
 
 /**

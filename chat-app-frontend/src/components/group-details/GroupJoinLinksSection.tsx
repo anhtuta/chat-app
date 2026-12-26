@@ -1,29 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  FormControl,
   IconButton,
-  InputLabel,
-  List,
-  ListItem,
-  ListItemText,
   MenuItem,
   Select,
-  Stack,
-  Typography,
 } from "@mui/material";
-import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
-import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   createGroupJoinLink,
   getGroupJoinLinks,
@@ -40,12 +29,14 @@ interface GroupJoinLinksSectionProps {
   groupId: number | string | null | undefined;
   open: boolean;
   canManageJoinLinks: boolean;
+  currentUsername?: string | null;
 }
 
 function GroupJoinLinksSection({
   groupId,
   open,
   canManageJoinLinks,
+  currentUsername,
 }: GroupJoinLinksSectionProps) {
   const [links, setLinks] = useState<GroupJoinLink[]>([]);
   const [knownTokensById, setKnownTokensById] = useState<Record<number, string>>({});
@@ -54,9 +45,9 @@ function GroupJoinLinksSection({
   const [isCreating, setIsCreating] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const [error, setError] = useState("");
-  const [copyFeedback, setCopyFeedback] = useState("");
+  const [copiedLinkId, setCopiedLinkId] = useState<number | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<GroupJoinLink | null>(null);
-  const [newlyCreatedLink, setNewlyCreatedLink] = useState<GroupJoinLink | null>(null);
+  const id = useId();
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -98,9 +89,8 @@ function GroupJoinLinksSection({
     if (!open) {
       setExpiryOption("7d");
       setError("");
-      setCopyFeedback("");
+      setCopiedLinkId(null);
       setPendingRevoke(null);
-      setNewlyCreatedLink(null);
       setKnownTokensById({});
     }
   }, [open]);
@@ -121,14 +111,12 @@ function GroupJoinLinksSection({
   const handleCreate = async () => {
     setIsCreating(true);
     setError("");
-    setCopyFeedback("");
     try {
       const created = await createGroupJoinLink(groupId, toExpiresAtIso(expiryOption));
       setLinks((previous) => [created, ...previous.filter((link) => link.id !== created.id)]);
       if (created.token) {
         setKnownTokensById((previous) => ({ ...previous, [created.id]: created.token as string }));
       }
-      setNewlyCreatedLink(created);
     } catch (createError: unknown) {
       console.error("Error creating join link:", createError);
       setError(toErrorMessage(createError, "Failed to create join link"));
@@ -137,10 +125,10 @@ function GroupJoinLinksSection({
     }
   };
 
-  const handleCopyToken = async (token: string) => {
+  const handleCopy = async (linkId: number, token: string) => {
     try {
       await navigator.clipboard.writeText(buildJoinLinkUrl(token));
-      setCopyFeedback("Join link copied");
+      setCopiedLinkId(linkId);
     } catch (copyError: unknown) {
       console.error("Error copying join link:", copyError);
       setError("Failed to copy join link");
@@ -162,9 +150,6 @@ function GroupJoinLinksSection({
           link.id === pendingRevoke.id ? { ...link, revokedAt } : link,
         ),
       );
-      if (newlyCreatedLink?.id === pendingRevoke.id) {
-        setNewlyCreatedLink((previous) => (previous ? { ...previous, revokedAt } : previous));
-      }
       setPendingRevoke(null);
     } catch (revokeError: unknown) {
       console.error("Error revoking join link:", revokeError);
@@ -175,173 +160,109 @@ function GroupJoinLinksSection({
   };
 
   return (
-    <div className="group-join-links-section-wrapper group-details-section">
-      <Typography variant="subtitle1" className="group-details-section-title">
-        Join links
-      </Typography>
-      <Typography variant="body2" className="group-details-muted-text" sx={{ mb: 1.5 }}>
-        Create a shareable join link others can open. The raw token is shown only when you create a
-        link; copy the full URL before closing this dialog.
-      </Typography>
+    <div className="group-join-links-section-wrapper">
+      <div className="group-join-links-section-create">
+        <div>
+          <label id={`${id}-expiry-label`} htmlFor={`${id}-expiry`}>New link expires</label>
+          <Select
+            id={`${id}-expiry`}
+            labelId={`${id}-expiry-label`}
+            value={expiryOption}
+            onChange={(event) => setExpiryOption(event.target.value as ExpiryOption)}
+            disabled={isCreating}
+            fullWidth
+            size="small"
+          >
+            <MenuItem value="none">Never</MenuItem>
+            <MenuItem value="1d">In 1 day</MenuItem>
+            <MenuItem value="7d">In 7 days</MenuItem>
+            <MenuItem value="30d">In 30 days</MenuItem>
+          </Select>
+        </div>
+        <Button
+          variant="contained"
+          onClick={() => {
+            void handleCreate();
+          }}
+          disabled={isCreating || isLoading}
+        >
+          {isCreating ? "Creating..." : "Create link"}
+        </Button>
+      </div>
 
       {error ? (
         <Alert severity="error" sx={{ mb: 1.5 }}>
           {error}
         </Alert>
       ) : null}
-      {copyFeedback ? (
-        <Alert severity="success" sx={{ mb: 1.5 }} onClose={() => setCopyFeedback("")}>
-          {copyFeedback}
-        </Alert>
-      ) : null}
-
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2, alignItems: "stretch" }}>
-        <FormControl size="small" sx={{ minWidth: 160, flex: 1 }}>
-          <InputLabel id="join-link-expiry-label">Expiry</InputLabel>
-          <Select
-            labelId="join-link-expiry-label"
-            label="Expiry"
-            value={expiryOption}
-            onChange={(event) => setExpiryOption(event.target.value as ExpiryOption)}
-            disabled={isCreating}
-          >
-            <MenuItem value="none">No expiry</MenuItem>
-            <MenuItem value="1d">1 day</MenuItem>
-            <MenuItem value="7d">7 days</MenuItem>
-            <MenuItem value="30d">30 days</MenuItem>
-          </Select>
-        </FormControl>
-        <Button
-          variant="contained"
-          startIcon={<LinkOutlinedIcon />}
-          onClick={() => {
-            void handleCreate();
-          }}
-          disabled={isCreating || isLoading}
-          title="Create join link"
-        >
-          {isCreating ? "Creating..." : "Create link"}
-        </Button>
-      </Stack>
-
-      {newlyCreatedLink?.token ? (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
-            New join link (copy now)
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-            <Typography
-              variant="body2"
-              sx={{ fontFamily: "monospace", wordBreak: "break-all", flex: 1 }}
-            >
-              {buildJoinLinkUrl(newlyCreatedLink.token)}
-            </Typography>
-            <IconButton
-              size="small"
-              title="Copy join link"
-              aria-label="Copy join link"
-              onClick={() => {
-                void handleCopyToken(newlyCreatedLink.token as string);
-              }}
-            >
-              <ContentCopyOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Box>
-        </Alert>
-      ) : null}
 
       {isLoading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+        <div className="group-details-spinner">
           <CircularProgress size={24} />
-        </Box>
+        </div>
       ) : (
-        <Box className="group-details-member-scroll">
-          <List dense disablePadding>
-            {displayLinks.map((link) => {
-              const status = resolveJoinLinkStatus(link);
-              const canRevoke = status === "ACTIVE";
-              const canCopy = Boolean(link.token);
-              return (
-                <ListItem
-                  key={link.id}
-                  alignItems="flex-start"
-                  className="group-details-member-item"
-                  sx={{ px: 1.5, py: 1.25, pr: 10 }}
-                  secondaryAction={
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
-                      {canCopy ? (
-                        <IconButton
-                          edge="end"
-                          size="small"
-                          title="Copy join link"
-                          aria-label="Copy join link"
-                          onClick={() => {
-                            void handleCopyToken(link.token as string);
-                          }}
-                        >
-                          <ContentCopyOutlinedIcon fontSize="small" />
-                        </IconButton>
-                      ) : null}
-                      {canRevoke ? (
-                        <IconButton
-                          edge="end"
-                          size="small"
-                          title="Revoke join link"
-                          aria-label="Revoke join link"
-                          onClick={() => setPendingRevoke(link)}
-                          disabled={isRevoking}
-                        >
-                          <BlockOutlinedIcon fontSize="small" />
-                        </IconButton>
-                      ) : null}
-                    </Box>
-                  }
-                >
-                  <ListItemText
-                    primary={
-                      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          Link #{link.id}
-                        </Typography>
-                        <Chip
-                          size="small"
-                          label={status}
-                          color={statusChipColor(status)}
-                          variant="outlined"
-                          className="group-details-chip"
-                        />
-                      </Box>
-                    }
-                    secondary={
-                      <Box>
-                        <Typography variant="caption" className="group-details-muted-text" sx={{ display: "block" }}>
-                          Created {formatAbsoluteTimeVi(link.createdAt)}
-                          {link.createdByUsername ? ` by @${link.createdByUsername}` : ""}
-                        </Typography>
-                        <Typography variant="caption" className="group-details-muted-text" sx={{ display: "block" }}>
-                          {link.expiresAt
-                            ? `Expires ${formatAbsoluteTimeVi(link.expiresAt)}`
-                            : "Does not expire"}
-                        </Typography>
-                        {!link.token ? (
-                          <Typography variant="caption" className="group-details-muted-text" sx={{ display: "block" }}>
-                            Token unavailable after creation
-                          </Typography>
-                        ) : null}
-                      </Box>
-                    }
-                  />
-                </ListItem>
-              );
-            })}
-            {!displayLinks.length ? (
-              <Typography variant="body2" className="group-details-muted-text" sx={{ px: 1.5, py: 2 }}>
-                No join links yet.
-              </Typography>
-            ) : null}
-          </List>
-        </Box>
+        displayLinks.map((link) => {
+          const status = resolveJoinLinkStatus(link);
+          const isActive = status === "ACTIVE";
+          const token = link.token;
+          const url = token ? buildJoinLinkUrl(token) : "";
+          const isOwn = Boolean(currentUsername) && link.createdByUsername === currentUsername;
+          return (
+            <div key={link.id} className={`group-join-link ${isActive ? "" : "inactive"}`}>
+              <div className="group-join-link-main">
+                {token ? <code title={url}>{url}</code> : <span>Link #{link.id}</span>}
+                {isActive ? null : (
+                  <span className="group-join-link-status">{status === "REVOKED" ? "Revoked" : "Expired"}</span>
+                )}
+                {isActive && token ? (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    title="Copy join link"
+                    onClick={() => {
+                      void handleCopy(link.id, token);
+                    }}
+                  >
+                    {copiedLinkId === link.id ? "Copied" : "Copy"}
+                  </Button>
+                ) : null}
+                {isActive ? (
+                  <IconButton
+                    size="small"
+                    color="error"
+                    title="Revoke join link"
+                    aria-label={`Revoke join link #${link.id}`}
+                    onClick={() => setPendingRevoke(link)}
+                    disabled={isRevoking}
+                  >
+                    <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                ) : null}
+              </div>
+              <p className="group-details-muted">
+                Created by {isOwn ? "you" : `@${link.createdByUsername ?? "unknown"}`}
+                {" · "}
+                {formatAbsoluteTimeVi(link.createdAt)}
+                {" · "}
+                {link.expiresAt ? `Expires ${formatAbsoluteTimeVi(link.expiresAt)}` : "Never expires"}
+              </p>
+              {isActive ? (
+                <p className="group-details-muted">
+                  {token
+                    ? "Copy it now. It can't be shown again after you close this panel."
+                    : "The address was only shown when the link was created."}
+                </p>
+              ) : null}
+            </div>
+          );
+        })
       )}
+      {!isLoading && !displayLinks.length ? (
+        <p className="group-details-muted group-details-empty">
+          <strong>No invite links yet</strong>
+          Pick an expiry and create one to invite people.
+        </p>
+      ) : null}
 
       <Dialog open={Boolean(pendingRevoke)} onClose={isRevoking ? undefined : () => setPendingRevoke(null)}>
         <DialogTitle>Revoke join link?</DialogTitle>
@@ -385,16 +306,6 @@ function resolveJoinLinkStatus(link: GroupJoinLink): JoinLinkStatus {
     return "EXPIRED";
   }
   return "ACTIVE";
-}
-
-function statusChipColor(status: JoinLinkStatus): "success" | "warning" | "default" {
-  if (status === "ACTIVE") {
-    return "success";
-  }
-  if (status === "EXPIRED") {
-    return "warning";
-  }
-  return "default";
 }
 
 function toErrorMessage(error: unknown, fallbackMessage: string): string {

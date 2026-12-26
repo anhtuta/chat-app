@@ -138,10 +138,10 @@ export async function openGroup(page: Page, groupId: number) {
   await waitForWebSocketConnected(page);
 }
 
-/** Opens the Group Details dialog of the open group and returns it. */
-export async function openGroupDetails(page: Page) {
+/** Opens the details panel of the open group and returns it. The panel is a dialog named after the group. */
+export async function openGroupDetails(page: Page, groupName: string) {
   await page.getByRole("button", { name: "Group details" }).click();
-  const dialog = page.getByRole("dialog", { name: "Group Details" });
-  await expect(dialog).toBeVisible();
-  return dialog;
+  const panel = page.getByRole("dialog", { name: groupName });
+  await expect(panel).toBeVisible();
+  return panel;
 }

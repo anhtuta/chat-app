@@ -11,30 +11,38 @@ import {
   type TestUser,
 } from "../helpers/groups";
 
-/** The dialog loses its permissions when the sidebar entry changes. Remove once record 54 is fixed. */
+/** The panel loses its permissions when the sidebar entry changes. Remove once record 54 is fixed. */
 const BLOCKED_BY_54 = "Record 54: Group Details loses its permissions when the sidebar entry changes";
 /** The chat page has no moderation permissions. Remove once record 53 is fixed. */
 const BLOCKED_BY_53 = "Record 53: moderators see no edit or delete on others' messages";
 
-/** Member-row actions, by the start of their accessible name. */
-const ACTIONS = {
-  kick: /^Kick out /,
-  ban: /^Ban /,
-  changeRole: /^Change role for /,
-  transfer: /^Transfer leadership to /,
-} as const;
+/** The buttons that open a member row's menu. */
+const ANY_ROW_MENU = /^Actions for /;
 
-/** Logs in as the user, opens the group and its details, and returns the dialog. */
+/** Opens the group and its details panel on the Members tab, and returns the panel. */
 async function openMemberList(group: GroupWithRoles, page: Page): Promise<Locator> {
   await openGroup(page, group.id);
-  const dialog = await openGroupDetails(page);
-  await expect(dialog.getByText(`@${group.leader.username}`, { exact: true })).toBeVisible();
-  return dialog;
+  const panel = await openGroupDetails(page, group.name);
+  await openTab(panel, "Members");
+  await expect(panel.getByText(`@${group.leader.username}`, { exact: true })).toBeVisible();
+  return panel;
+}
+
+async function openTab(panel: Locator, name: string) {
+  await panel.getByRole("tab", { name }).click();
 }
 
 /** The member-list row of the user. */
-function memberRow(dialog: Locator, user: TestUser): Locator {
-  return dialog.locator(".group-details-member-item").filter({ hasText: `@${user.username}` });
+function memberRow(panel: Locator, user: TestUser): Locator {
+  return panel.locator(".group-member-list-item-wrapper").filter({ hasText: `@${user.username}` });
+}
+
+/** Opens the user's row menu and returns it. It is rendered outside the panel. */
+async function openRowMenu(page: Page, panel: Locator, user: TestUser): Promise<Locator> {
+  await panel.getByRole("button", { name: `Actions for ${user.username}` }).click();
+  const menu = page.getByRole("menu", { name: `Actions for ${user.username}` });
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 /** The sidebar entry of the group. */
@@ -61,54 +69,52 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
 
     test("the member sees no actions", async ({ browser }) => {
       const page = await openAs(browser, group.member);
-      const dialog = await openMemberList(group, page);
+      const panel = await openMemberList(group, page);
 
       // Expected: 1. The member sees no actions
-      for (const action of Object.values(ACTIONS)) {
-        await expect(dialog.getByRole("button", { name: action })).toHaveCount(0);
-      }
+      await expect(panel.getByRole("button", { name: ANY_ROW_MENU })).toHaveCount(0);
       await page.context().close();
     });
 
     test("the elder sees kick only", async ({ browser }) => {
       test.fixme(true, BLOCKED_BY_54);
       const page = await openAs(browser, group.elder);
-      const dialog = await openMemberList(group, page);
+      const panel = await openMemberList(group, page);
 
       // Expected: 2. The elder sees kick only, on the member below them
-      await expect(dialog.getByRole("button", { name: `Kick out ${group.member.username}` })).toBeVisible();
-      await expect(dialog.getByRole("button", { name: ACTIONS.kick })).toHaveCount(1);
-      await expect(dialog.getByRole("button", { name: ACTIONS.ban })).toHaveCount(0);
-      await expect(dialog.getByRole("button", { name: ACTIONS.changeRole })).toHaveCount(0);
-      await expect(dialog.getByRole("button", { name: ACTIONS.transfer })).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: ANY_ROW_MENU })).toHaveCount(1);
+      const menu = await openRowMenu(page, panel, group.member);
+      await expect(menu.getByRole("menuitem")).toHaveText(["Kick out"]);
+      await expect(menu.getByRole("menuitemradio")).toHaveCount(0);
       await page.context().close();
     });
 
     test("the co-leader sees kick, ban and change role", async ({ browser }) => {
       test.fixme(true, BLOCKED_BY_54);
       const page = await openAs(browser, group.coLeader);
-      const dialog = await openMemberList(group, page);
+      const panel = await openMemberList(group, page);
 
       // Expected: 3. The co-leader sees kick, ban, change role
-      const row = memberRow(dialog, group.member);
-      await expect(row.getByRole("button", { name: ACTIONS.kick })).toBeVisible();
-      await expect(row.getByRole("button", { name: ACTIONS.ban })).toBeVisible();
-      await expect(row.getByRole("button", { name: ACTIONS.changeRole })).toBeVisible();
       // Expected: 4. Only the leader sees transfer leadership
-      await expect(dialog.getByRole("button", { name: ACTIONS.transfer })).toHaveCount(0);
+      const menu = await openRowMenu(page, panel, group.member);
+      await expect(menu.getByRole("menuitemradio")).toHaveText(["Co-leader", "Elder", "Member"]);
+      await expect(menu.getByRole("menuitem")).toHaveText(["Kick out", "Ban"]);
       await page.context().close();
     });
 
     test("only the leader sees transfer leadership", async ({ browser }) => {
       test.fixme(true, BLOCKED_BY_54);
       const page = await openAs(browser, group.leader);
-      const dialog = await openMemberList(group, page);
+      const panel = await openMemberList(group, page);
 
       // Expected: 4. Only the leader sees transfer leadership, on every other member
       for (const other of [group.coLeader, group.elder, group.member]) {
-        await expect(dialog.getByRole("button", { name: `Transfer leadership to ${other.username}` })).toBeVisible();
+        const menu = await openRowMenu(page, panel, other);
+        await expect(menu.getByRole("menuitem", { name: "Transfer leadership" })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
       }
-      await expect(dialog.getByRole("button", { name: ACTIONS.transfer })).toHaveCount(3);
+      await expect(panel.getByRole("button", { name: ANY_ROW_MENU })).toHaveCount(3);
       await page.context().close();
     });
   });
@@ -125,14 +131,15 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       const leader = await openAs(browser, group.leader);
 
       // Step 1. A opens the member list
-      const dialog = await openMemberList(group, leader);
+      const panel = await openMemberList(group, leader);
       // Step 2. A kicks B and confirms
-      await dialog.getByRole("button", { name: `Kick out ${group.member.username}` }).click();
+      const menu = await openRowMenu(leader, panel, group.member);
+      await menu.getByRole("menuitem", { name: "Kick out" }).click();
       const confirm = leader.getByRole("dialog", { name: "Kick out member?" });
       await confirm.getByRole("button", { name: "Kick out", exact: true }).click();
 
       // Expected: 1. B disappears from A's member list
-      await expect(memberRow(dialog, group.member)).toHaveCount(0);
+      await expect(memberRow(panel, group.member)).toHaveCount(0);
       // Expected: 2. The group disappears from B's sidebar without a reload
       await expect(sidebarEntry(kicked, group)).toHaveCount(0, { timeout: 10_000 });
 
@@ -147,18 +154,20 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     test("a ban from the UI lists B as banned with the reason", async ({ browser }) => {
       test.fixme(true, BLOCKED_BY_54);
       const leader = await openAs(browser, group.leader);
-      const dialog = await openMemberList(group, leader);
+      const panel = await openMemberList(group, leader);
       const reason = "e2e spam";
 
       // Step 1. A bans B with a reason
-      await dialog.getByRole("button", { name: `Ban ${group.member.username}` }).click();
+      const menu = await openRowMenu(leader, panel, group.member);
+      await menu.getByRole("menuitem", { name: "Ban" }).click();
       const confirm = leader.getByRole("dialog", { name: "Ban member?" });
       await confirm.getByLabel("Reason (optional)").fill(reason);
       await confirm.getByRole("button", { name: "Ban", exact: true }).click();
 
       // Expected: 1. B is listed as banned with the reason
-      await expect(memberRow(dialog, group.member)).toHaveCount(0);
-      const banned = dialog.locator(".group-banned-member-list-wrapper");
+      await expect(memberRow(panel, group.member)).toHaveCount(0);
+      await openTab(panel, "Banned");
+      const banned = panel.locator(".group-banned-member-list-wrapper");
       await expect(banned.getByText(`@${group.member.username}`, { exact: true })).toBeVisible();
       await expect(banned.getByText(`Reason: ${reason}`)).toBeVisible();
       await leader.context().close();
@@ -183,13 +192,14 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
       const token = await createJoinLink(group.leaderApi, group.id);
       await ban(group, group.member);
       const leader = await openAs(browser, group.leader);
-      const dialog = await openMemberList(group, leader);
+      const panel = await openMemberList(group, leader);
 
       // Step 3. A unbans B
-      await dialog.getByRole("button", { name: `Unban ${group.member.username}` }).click();
+      await openTab(panel, "Banned");
+      await panel.getByRole("button", { name: `Unban ${group.member.username}` }).click();
       const confirm = leader.getByRole("dialog", { name: "Unban user?" });
       await confirm.getByRole("button", { name: "Unban", exact: true }).click();
-      await expect(dialog.getByRole("button", { name: `Unban ${group.member.username}` })).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: `Unban ${group.member.username}` })).toHaveCount(0);
 
       // Step 4. B opens the join link again
       const rejoined = await openAs(browser, group.member);
@@ -210,28 +220,28 @@ test.describe("Group roles from the UI", { tag: "@mutate" }, () => {
     test("B becomes leader and A a member without management actions", async ({ browser }) => {
       test.fixme(true, BLOCKED_BY_54);
       const leader = await openAs(browser, group.leader);
-      const dialog = await openMemberList(group, leader);
+      const panel = await openMemberList(group, leader);
 
       // Step 1. A transfers leadership to B and confirms
-      await dialog.getByRole("button", { name: `Transfer leadership to ${group.member.username}` }).click();
+      const menu = await openRowMenu(leader, panel, group.member);
+      await menu.getByRole("menuitem", { name: "Transfer leadership" }).click();
       const confirm = leader.getByRole("dialog", { name: "Transfer leadership?" });
       await confirm.getByRole("button", { name: "Transfer", exact: true }).click();
       await expect(confirm).toBeHidden();
 
       // Step 2. Both open the group details
       const newLeader = await openAs(browser, group.member);
-      const newLeaderDialog = await openMemberList(group, newLeader);
+      const newLeaderPanel = await openMemberList(group, newLeader);
       await leader.reload();
-      const formerLeaderDialog = await openGroupDetails(leader);
+      const formerLeaderPanel = await openGroupDetails(leader, group.name);
+      await openTab(formerLeaderPanel, "Members");
 
       // Expected: 1. B's role is leader
-      await expect(roleChip(newLeaderDialog)).toHaveText("LEADER");
+      await expect(roleSummary(newLeaderPanel)).toHaveText("Leader");
       // Expected: 2. A's role is member and A sees no management actions
-      await expect(roleChip(formerLeaderDialog)).toHaveText("MEMBER");
-      await expect(formerLeaderDialog.getByText(`@${group.coLeader.username}`, { exact: true })).toBeVisible();
-      for (const action of Object.values(ACTIONS)) {
-        await expect(formerLeaderDialog.getByRole("button", { name: action })).toHaveCount(0);
-      }
+      await expect(roleSummary(formerLeaderPanel)).toHaveText("Member");
+      await expect(formerLeaderPanel.getByText(`@${group.coLeader.username}`, { exact: true })).toBeVisible();
+      await expect(formerLeaderPanel.getByRole("button", { name: ANY_ROW_MENU })).toHaveCount(0);
 
       await leader.context().close();
       await newLeader.context().close();
@@ -306,7 +316,7 @@ async function ban(group: GroupWithRoles, user: TestUser) {
   expect(response.ok(), `ban ${user.username}`).toBe(true);
 }
 
-/** The "Your role" chip of the Group Details dialog. */
-function roleChip(dialog: Locator): Locator {
-  return dialog.locator(".group-role-permissions-section-wrapper .group-details-chip").first();
+/** The role in the "Your role" card of the Overview tab. */
+function roleSummary(panel: Locator): Locator {
+  return panel.locator(".role-summary-role");
 }

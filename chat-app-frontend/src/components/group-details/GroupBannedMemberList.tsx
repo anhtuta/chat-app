@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Box,
   Button,
   CircularProgress,
   Dialog,
@@ -9,16 +8,12 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  IconButton,
-  List,
-  ListItem,
-  ListItemText,
-  Typography,
 } from "@mui/material";
-import LockOpenOutlinedIcon from "@mui/icons-material/LockOpenOutlined";
 import { getGroupBans, unbanGroupMember } from "../../services/api";
+import { getAvatarTint } from "../../theme/avatarTints";
 import type { GroupBan } from "../../types/groups";
 import { formatAbsoluteTimeVi } from "../../utils/dateUtils";
+import InitialsAvatar from "../InitialsAvatar";
 
 interface GroupBannedMemberListProps {
   groupId: number | string | null | undefined;
@@ -108,11 +103,7 @@ function GroupBannedMemberList({
   const pendingDisplayName = pendingUnban?.fullname?.trim() || pendingUnban?.username || "user";
 
   return (
-    <div className="group-banned-member-list-wrapper group-details-section">
-      <Typography variant="subtitle1" className="group-details-section-title">
-        Banned users
-      </Typography>
-
+    <div className="group-banned-member-list-wrapper">
       {error ? (
         <Alert severity="error" sx={{ mb: 1.5 }}>
           {error}
@@ -120,67 +111,41 @@ function GroupBannedMemberList({
       ) : null}
 
       {isLoading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+        <div className="group-details-spinner">
           <CircularProgress size={24} />
-        </Box>
+        </div>
       ) : (
-        <Box className="group-details-member-scroll">
-          <List dense disablePadding>
-            {bans.map((ban) => {
-              const displayName = ban.fullname?.trim() || ban.username;
-              return (
-                <ListItem
-                  key={ban.userId}
-                  alignItems="flex-start"
-                  className="group-details-member-item"
-                  sx={{ px: 1.5, py: 1.25, pr: 8 }}
-                  secondaryAction={
-                    <IconButton
-                      edge="end"
-                      title={`Unban ${displayName}`}
-                      aria-label={`Unban ${displayName}`}
-                      onClick={() => setPendingUnban(ban)}
-                      size="small"
-                      disabled={isUnbanning}
-                    >
-                      <LockOpenOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  }
-                >
-                  <ListItemText
-                    primary={
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {displayName}
-                      </Typography>
-                    }
-                    secondary={
-                      <Box>
-                        <Typography variant="body2" className="group-details-muted-text">
-                          @{ban.username}
-                        </Typography>
-                        <Typography variant="caption" className="group-details-muted-text" sx={{ display: "block" }}>
-                          Banned {formatAbsoluteTimeVi(ban.bannedAt)}
-                          {ban.bannedByUsername ? ` by @${ban.bannedByUsername}` : ""}
-                        </Typography>
-                        {ban.reason ? (
-                          <Typography variant="caption" className="group-details-muted-text" sx={{ display: "block" }}>
-                            Reason: {ban.reason}
-                          </Typography>
-                        ) : null}
-                      </Box>
-                    }
-                  />
-                </ListItem>
-              );
-            })}
-            {!bans.length ? (
-              <Typography variant="body2" className="group-details-muted-text" sx={{ px: 1.5, py: 2 }}>
-                No banned users.
-              </Typography>
-            ) : null}
-          </List>
-        </Box>
+        bans.map((ban) => {
+          const displayName = ban.fullname?.trim() || ban.username;
+          return (
+            <div key={ban.userId} className="group-details-row">
+              <InitialsAvatar name={displayName} tint={getAvatarTint(ban.username)} shape="round" size={36} />
+              <div className="group-details-row-text">
+                <span className="group-details-row-name">{displayName}</span>
+                <span className="group-details-muted">@{ban.username}</span>
+                <span className="group-details-muted">
+                  Banned {formatAbsoluteTimeVi(ban.bannedAt)}
+                  {ban.bannedByUsername ? ` by @${ban.bannedByUsername}` : ""}
+                </span>
+                {ban.reason ? <span className="group-details-muted">Reason: {ban.reason}</span> : null}
+              </div>
+              <Button
+                size="small"
+                variant="outlined"
+                title={`Unban ${displayName}`}
+                aria-label={`Unban ${displayName}`}
+                onClick={() => setPendingUnban(ban)}
+                disabled={isUnbanning}
+              >
+                Unban
+              </Button>
+            </div>
+          );
+        })
       )}
+      {!isLoading && !bans.length ? (
+        <p className="group-details-muted group-details-empty">Nobody is banned from this group.</p>
+      ) : null}
 
       <Dialog open={Boolean(pendingUnban)} onClose={isUnbanning ? undefined : () => setPendingUnban(null)}>
         <DialogTitle>Unban user?</DialogTitle>

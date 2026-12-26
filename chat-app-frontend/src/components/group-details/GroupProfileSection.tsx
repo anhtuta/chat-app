@@ -1,5 +1,5 @@
-import React from "react";
-import { Stack, TextField, Typography } from "@mui/material";
+import React, { useId } from "react";
+import { Button, OutlinedInput } from "@mui/material";
 import { isAllowedMaxMembersInput } from "../../utils/groupMemberLimit";
 
 interface GroupProfileSectionProps {
@@ -7,10 +7,13 @@ interface GroupProfileSectionProps {
   description: string;
   maxMembersInput: string;
   canManageGroupDetails: boolean;
+  canSave: boolean;
   isSaving: boolean;
+  isSaved: boolean;
   onGroupNameChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
   onMaxMembersChange: (value: string) => void;
+  onSave: () => void;
 }
 
 function GroupProfileSection({
@@ -18,66 +21,95 @@ function GroupProfileSection({
   description,
   maxMembersInput,
   canManageGroupDetails,
+  canSave,
   isSaving,
+  isSaved,
   onGroupNameChange,
   onDescriptionChange,
   onMaxMembersChange,
+  onSave,
 }: GroupProfileSectionProps) {
+  const id = useId();
+  const isDisabled = !canManageGroupDetails || isSaving;
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (canSave) {
+      onSave();
+    }
+  };
+
+  let saveLabel = "Save changes";
+  if (isSaving) {
+    saveLabel = "Saving...";
+  } else if (isSaved) {
+    saveLabel = "Saved";
+  }
+
   return (
-    <div className="group-profile-section-wrapper group-details-section">
-      <Typography variant="subtitle1" className="group-details-section-title">
-        Group profile
-      </Typography>
-      <Stack spacing={2}>
-        <TextField
-          label="Group name"
-          value={groupName}
-          onChange={(event) => onGroupNameChange(event.target.value)}
-          fullWidth
-          required
-          disabled={!canManageGroupDetails || isSaving}
-          className="group-details-text-field"
-        />
-        <TextField
-          label="Description"
-          value={description}
-          onChange={(event) => onDescriptionChange(event.target.value)}
-          fullWidth
-          multiline
-          minRows={3}
-          disabled={!canManageGroupDetails || isSaving}
-          helperText={canManageGroupDetails ? "Leave blank to clear the description." : "Read-only"}
-          className="group-details-text-field"
-        />
-        <TextField
-          label="Maximum members"
-          type="number"
-          value={maxMembersInput}
-          onChange={(event) => {
-            const next = event.target.value;
-            if (isAllowedMaxMembersInput(next)) {
-              onMaxMembersChange(next);
-            }
-          }}
-          onKeyDown={(event) => {
-            if (["e", "E", "+", "-", "."].includes(event.key)) {
-              event.preventDefault();
-            }
-          }}
-          slotProps={{ htmlInput: { min: 0, step: 1, inputMode: "numeric" } }}
-          fullWidth
-          placeholder="Unlimited"
-          disabled={!canManageGroupDetails || isSaving}
-          helperText={
-            canManageGroupDetails
-              ? "Leave blank or 0 for unlimited. Lowering below the current roster is allowed; new joins stay blocked until there is a free seat."
-              : maxMembersInput.trim()
-                ? "Read-only"
-                : "Unlimited"
-          }
-          className="group-details-text-field"
-        />
-      </Stack>
+    <div className="group-profile-section-wrapper">
+      <form onSubmit={handleSubmit}>
+        <div>
+          <label htmlFor={`${id}-name`}>Name</label>
+          <OutlinedInput
+            id={`${id}-name`}
+            value={groupName}
+            onChange={(event) => onGroupNameChange(event.target.value)}
+            disabled={isDisabled}
+            fullWidth
+            size="small"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-description`}>Description</label>
+          <OutlinedInput
+            id={`${id}-description`}
+            value={description}
+            onChange={(event) => onDescriptionChange(event.target.value)}
+            disabled={isDisabled}
+            placeholder={canManageGroupDetails ? "What is this group for?" : "No description"}
+            multiline
+            minRows={3}
+            maxRows={8}
+            fullWidth
+            size="small"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-limit`}>Member limit</label>
+          <OutlinedInput
+            id={`${id}-limit`}
+            type="number"
+            value={maxMembersInput}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (isAllowedMaxMembersInput(next)) {
+                onMaxMembersChange(next);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (["e", "E", "+", "-", "."].includes(event.key)) {
+                event.preventDefault();
+              }
+            }}
+            inputProps={{ min: 0, step: 1, inputMode: "numeric" }}
+            placeholder="No limit"
+            disabled={isDisabled}
+            size="small"
+            className="group-profile-section-limit"
+          />
+          {canManageGroupDetails ? (
+            <p className="group-details-muted">
+              Leave blank for no limit. A limit below the current member count removes nobody, but blocks new members.
+            </p>
+          ) : null}
+        </div>
+        {canManageGroupDetails ? (
+          <Button type="submit" variant="contained" disabled={!canSave} className="group-profile-section-save">
+            {saveLabel}
+          </Button>
+        ) : null}
+      </form>
     </div>
   );
 }

@@ -1,0 +1,319 @@
+/* The drawer is portaled to document.body, so these rules can't be scoped under
+   .group-details-panel-wrapper. */
+
+.group-details-panel.MuiPaper-root {
+  width: 480px;
+  max-width: 100vw;
+  border-left: 1px solid var(--color-border);
+  box-shadow: -16px 0 40px var(--color-shadow);
+}
+
+/* Lighter than behind a dialog, so the chat stays readable next to the panel. */
+.group-details-panel-backdrop.MuiBackdrop-root:not(.MuiBackdrop-invisible) {
+  background-color: color-mix(in srgb, var(--color-overlay) 55%, transparent);
+}
+
+.group-details-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 0;
+}
+
+.group-details-panel-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.group-details-panel-heading h2 {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-details-panel-tabs.MuiTabs-root {
+  flex-shrink: 0;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.group-details-panel-tabs .MuiTab-root {
+  min-width: 0;
+  margin-right: 20px;
+  padding: 12px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.group-details-panel-tabs .MuiTab-root.Mui-selected {
+  color: var(--color-text-primary);
+}
+
+.group-details-panel-loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.group-details-panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.group-details-panel-body > .MuiAlert-root {
+  margin: 16px 20px 0;
+}
+
+.group-details-tab-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.group-details-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Shared by the sections */
+
+.group-details-muted {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.group-details-card {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+
+.group-details-spinner {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.group-details-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.group-details-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-details-row-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.group-details-row-text .group-details-muted {
+  font-size: 12px;
+}
+
+.group-details-empty {
+  padding: 16px 4px;
+}
+
+.group-details-empty strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Overview */
+
+.group-profile-section-wrapper form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.group-profile-section-wrapper label,
+.group-join-links-section-create label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.group-profile-section-wrapper .group-details-muted {
+  margin-top: 6px;
+}
+
+.group-profile-section-limit.MuiOutlinedInput-root {
+  width: 140px;
+}
+
+.group-profile-section-save.MuiButton-root {
+  align-self: flex-end;
+}
+
+.role-summary-wrapper {
+  background: var(--color-surface-sidebar);
+}
+
+.role-summary-role {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.role-summary-wrapper ul {
+  margin: 10px 0;
+  padding-left: 18px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.leave-group-section-wrapper.group-details-card {
+  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+}
+
+.leave-group-section-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.leave-group-section-wrapper .group-details-muted {
+  margin: 4px 0 12px;
+}
+
+/* Members: the list scrolls and loads more pages, the search stays in place. */
+
+.group-member-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.group-member-list-toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.group-member-list-toolbar .MuiButton-root {
+  flex-shrink: 0;
+}
+
+.group-member-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.group-member-list-scroll ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-member-role {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--color-selection-bg);
+  color: var(--color-on-selection);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.group-member-role.leader {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.group-member-role.member {
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+}
+
+/* Keeps the role pills aligned when a row has no menu: the width of a small icon button. */
+.group-member-no-actions {
+  flex-shrink: 0;
+  width: 30px;
+}
+
+.group-member-menu-label {
+  padding: 4px 16px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.group-member-menu-danger.MuiMenuItem-root {
+  color: var(--color-error);
+}
+
+/* Invite links */
+
+.group-join-links-section-create {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.group-join-links-section-create > div {
+  flex: 1;
+}
+
+.group-join-links-section-create .MuiButton-root {
+  height: 40px;
+}
+
+.group-join-link {
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.group-join-link-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.group-join-link-main code,
+.group-join-link-main span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-join-link-main .group-join-link-status {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.group-join-link.inactive code,
+.group-join-link.inactive .group-join-link-main span:first-child {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}

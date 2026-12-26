@@ -1,6 +1,7 @@
 import { GROUP_ROLES } from "../constant/groupRoles";
 import {
   canPreviewManageTarget,
+  describeRolePermissions,
   formatGroupRoleLabel,
   getAssignableGroupRoles,
   getRoleRank,
@@ -47,11 +48,36 @@ describe("groupRoles", () => {
     });
   });
 
+  describe("describeRolePermissions", () => {
+    it("tells a member what everyone can do", () => {
+      expect(describeRolePermissions(GROUP_ROLES.MEMBER, ["READ_MESSAGES", "SEND_MESSAGES"])).toEqual([
+        "Read and send messages",
+      ]);
+    });
+
+    it("limits an elder to kicking up to their own role", () => {
+      expect(describeRolePermissions(GROUP_ROLES.ELDER, ["KICK_MEMBERS"])).toEqual(["Kick members up to Elder"]);
+    });
+
+    it("lets the leader manage anyone", () => {
+      const abilities = describeRolePermissions(GROUP_ROLES.LEADER, [
+        "KICK_MEMBERS",
+        "BAN_MEMBERS",
+        "TRANSFER_LEADERSHIP",
+      ]);
+      expect(abilities).toEqual(["Kick and ban anyone", "Transfer leadership"]);
+    });
+
+    it("says nothing without permissions", () => {
+      expect(describeRolePermissions(GROUP_ROLES.LEADER, [])).toEqual([]);
+    });
+  });
+
   describe("formatGroupRoleLabel", () => {
     it("formats underscores as spaces", () => {
-      expect(formatGroupRoleLabel(GROUP_ROLES.CO_LEADER)).toBe("CO LEADER");
-      expect(formatGroupRoleLabel(GROUP_ROLES.LEADER)).toBe("LEADER");
-      expect(formatGroupRoleLabel(undefined)).toBe("MEMBER");
+      expect(formatGroupRoleLabel(GROUP_ROLES.CO_LEADER)).toBe("Co-leader");
+      expect(formatGroupRoleLabel(GROUP_ROLES.LEADER)).toBe("Leader");
+      expect(formatGroupRoleLabel(undefined)).toBe("Member");
     });
   });
 

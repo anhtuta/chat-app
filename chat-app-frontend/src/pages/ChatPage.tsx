@@ -4,7 +4,7 @@ import { Box } from "@mui/material";
 import Sidebar from "../components/Sidebar";
 import ChatArea from "../components/ChatArea";
 import CreateGroupModal from "../components/CreateGroupModal";
-import GroupDetailsDialog from "../components/group-details/GroupDetailsDialog";
+import GroupDetailsPanel from "../components/group-details/GroupDetailsPanel";
 import { getGroups, getPublicMessages, getGroupMessages, markGroupAsRead } from "../services/api";
 import { SYSTEM_EVENT_TYPES } from "../constant/systemEventTypes";
 import { useWebSocket } from "../context/WebSocketProvider";
@@ -97,7 +97,7 @@ function ChatPage({
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [hasMoreGroupMessages, setHasMoreGroupMessages] = useState(true);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
-  const [showGroupDetailsDialog, setShowGroupDetailsDialog] = useState(false);
+  const [showGroupDetailsPanel, setShowGroupDetailsPanel] = useState(false);
   const [roleChangeSignal, setRoleChangeSignal] = useState(0);
   const [profileChangeSignal, setProfileChangeSignal] = useState(0);
 
@@ -579,7 +579,7 @@ function ChatPage({
   };
 
   const handleGroupLeft = (leftGroupId: number | string) => {
-    setShowGroupDetailsDialog(false);
+    setShowGroupDetailsPanel(false);
     setGroups((previousGroups) =>
       previousGroups.filter((group) => Number(group.id) !== Number(leftGroupId)),
     );
@@ -619,15 +619,15 @@ function ChatPage({
           onMediaMessageDelivered={handleMediaMessageDelivered}
           onMessageModerated={handleMessageModerated}
           onLoadOlderMessages={loadOlderGroupMessages}
-          onOpenGroupDetails={() => setShowGroupDetailsDialog(true)}
+          onOpenGroupDetails={() => setShowGroupDetailsPanel(true)}
         />
-        {showGroupDetailsDialog && currentGroup ? (
-          <GroupDetailsDialog
-            open={showGroupDetailsDialog}
+        {showGroupDetailsPanel && currentGroup ? (
+          <GroupDetailsPanel
+            open={showGroupDetailsPanel}
             groupId={currentGroup.id}
             initialGroup={currentGroup}
             currentUsername={username}
-            onClose={() => setShowGroupDetailsDialog(false)}
+            onClose={() => setShowGroupDetailsPanel(false)}
             onGroupUpdated={handleGroupUpdated}
             onGroupLeft={handleGroupLeft}
             roleChangeSignal={roleChangeSignal}
