@@ -1,16 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import {
-    Container,
-    Card,
-    TextField,
-    Button,
-    Typography,
-    Box,
-    Alert,
-    CircularProgress,
-    Stack,
-} from "@mui/material";
+import { Button, CircularProgress } from "@mui/material";
+import AuthField from "../components/auth/AuthField";
+import AuthLayout from "../components/auth/AuthLayout";
 import { login } from "../services/api";
 import { toUserErrorMessage } from "../utils/apiError";
 
@@ -27,18 +19,17 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        document.title = "Login | Chat App";
+        document.title = "Sign in | Chat App";
     }, []);
+
+    const handlePasswordChange = (value: string) => {
+        setPassword(value);
+        setError(null);
+    };
 
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setError(null);
-
-        if (!username.trim() || !password) {
-            setError("Please fill in all fields");
-            return;
-        }
-
         setLoading(true);
         try {
             const result = await login(username.trim(), password);
@@ -46,7 +37,7 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                 onLoginSuccess(result.username ?? username.trim(), result.fullname ?? null);
                 navigate(redirectTo || "/group/public", { replace: true });
             } else {
-                setError(result.message || "Login failed");
+                setError(result.message || "Sign in failed");
             }
         } catch (err) {
             setError(toUserErrorMessage(err, "An error occurred. Please try again."));
@@ -57,86 +48,57 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
 
     return (
         <div className="login-page-wrapper">
-            <Box
-                sx={{
-                    background: "var(--color-primary)",
-                    minHeight: "100vh",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    py: 2,
-                }}
+            <AuthLayout
+                brandTitle="Group conversations that stay in sync."
+                brandContent={
+                    <>
+                        <p>
+                            Messages, photos and video reach everyone in the group as they're sent, with roles that
+                            decide who can moderate.
+                        </p>
+                        <div className="auth-layout-bubbles" aria-hidden="true">
+                            <span>Release branch is cut. QA starts tomorrow.</span>
+                            <span className="own">On it. I'll watch the media worker backlog.</span>
+                        </div>
+                    </>
+                }
+                title="Welcome back"
+                subtitle="Sign in to continue to your chats."
             >
-                <Container maxWidth="sm">
-                    <Card
-                        sx={{
-                            p: 4,
-                            borderRadius: 2,
-                            boxShadow: "0 8px 32px 0 var(--color-shadow)",
-                        }}
+                <form onSubmit={handleSubmit}>
+                    <div className="auth-layout-fields">
+                        <AuthField
+                            label="Username"
+                            value={username}
+                            onChange={setUsername}
+                            autoComplete="username"
+                        />
+                        <AuthField
+                            label="Password"
+                            value={password}
+                            onChange={handlePasswordChange}
+                            autoComplete="current-password"
+                            isPassword
+                            hint={error ? { tone: "error", text: error } : null}
+                        />
+                    </div>
+                    <Button
+                        type="submit"
+                        disabled={loading || !username.trim() || !password}
+                        fullWidth
+                        variant="contained"
+                        size="large"
                     >
-                        <Box sx={{ textAlign: "center", mb: 3 }}>
-                            <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
-                                💬 Chat App
-                            </Typography>
-                            <Typography variant="body1" color="textSecondary">
-                                Login to continue
-                            </Typography>
-                        </Box>
-
-                        {error && (
-                            <Alert severity="error" sx={{ mb: 2 }}>
-                                {error}
-                            </Alert>
-                        )}
-
-                        <form onSubmit={handleSubmit}>
-                            <Stack spacing={2} sx={{ mb: 3 }}>
-                                <TextField
-                                    label="Username"
-                                    type="text"
-                                    value={username}
-                                    onChange={(event) => setUsername(event.target.value)}
-                                    autoComplete="username"
-                                    required
-                                    fullWidth
-                                    variant="outlined"
-                                />
-                                <TextField
-                                    label="Password"
-                                    type="password"
-                                    value={password}
-                                    onChange={(event) => setPassword(event.target.value)}
-                                    autoComplete="current-password"
-                                    required
-                                    fullWidth
-                                    variant="outlined"
-                                />
-                            </Stack>
-
-                            <Button type="submit" disabled={loading} fullWidth variant="contained" sx={{ py: 1.5, mb: 2 }}>
-                                {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Login"}
-                            </Button>
-                        </form>
-
-                        <Box sx={{ textAlign: "center" }}>
-                            <Typography variant="body2">
-                                Don't have an account?{" "}
-                                <Link
-                                    to="/register"
-                                    style={{
-                                        color: "var(--color-link)",
-                                        textDecoration: "none",
-                                        fontWeight: "bold",
-                                    }}
-                                >
-                                    Register
-                                </Link>
-                            </Typography>
-                        </Box>
-                    </Card>
-                </Container>
-            </Box>
+                        {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Sign in"}
+                    </Button>
+                </form>
+                <p className="auth-layout-footer">
+                    New here? <Link to="/register">Create an account</Link>
+                </p>
+                <p className="auth-layout-footer">
+                    Have an invite? <Link to="/join">Open join link</Link>
+                </p>
+            </AuthLayout>
         </div>
     );
 }

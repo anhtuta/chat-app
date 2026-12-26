@@ -1,0 +1,151 @@
+/* The page scrolls here because App.css hides overflow on the body. */
+.auth-layout-wrapper {
+  height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+  overflow-y: auto;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.auth-layout-brand,
+.auth-layout-main {
+  flex: 1 1 480px;
+  min-height: 100%;
+}
+
+.auth-layout-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  padding: 56px 64px;
+}
+
+/* In light themes the selection text color is the theme's darkest tone, so it fills the panel. */
+.auth-layout-brand.light {
+  background: var(--color-on-selection);
+  color: var(--color-avatar-ink);
+}
+
+.auth-layout-brand.dark {
+  background: var(--color-selection-bg);
+  color: var(--color-on-selection);
+}
+
+.auth-layout-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.auth-layout-brand-body {
+  max-width: 460px;
+  margin: auto 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.auth-layout-brand-body h2 {
+  margin-bottom: 20px;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.auth-layout-brand-body ol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-left: 1.4em;
+}
+
+.auth-layout-brand-body li {
+  padding-left: 8px;
+}
+
+.auth-layout-brand-body li::marker {
+  font-weight: 700;
+}
+
+.auth-layout-bubbles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 40px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.auth-layout-bubbles span {
+  align-self: flex-start;
+  max-width: 300px;
+  padding: 10px 14px;
+  border-radius: 14px 14px 14px 4px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.auth-layout-bubbles span.own {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+}
+
+.auth-layout-brand.light .auth-layout-bubbles span.own {
+  background: var(--color-selection-bg);
+  color: var(--color-on-selection);
+}
+
+.auth-layout-brand.dark .auth-layout-bubbles span.own {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.auth-layout-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.auth-layout-form {
+  width: 100%;
+  max-width: 380px;
+}
+
+.auth-layout-form h1 {
+  margin-bottom: 6px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.auth-layout-subtitle {
+  margin-bottom: 32px;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.auth-layout-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.auth-layout-footer {
+  margin-top: 24px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.auth-layout-footer + .auth-layout-footer {
+  margin-top: 12px;
+}
+
+.auth-layout-footer a {
+  color: var(--color-link);
+  font-weight: 600;
+}

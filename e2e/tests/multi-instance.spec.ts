@@ -22,8 +22,8 @@ test.describe("Realtime across instances", { tag: ["@mutate", "@multi_instance"]
     const receiver = await receiverContext.newPage();
     await receiver.goto("/login");
     await receiver.getByLabel("Username").fill(SECOND_SEED_USER.username);
-    await receiver.getByLabel("Password").fill(SECOND_SEED_USER.password);
-    await receiver.getByRole("button", { name: "Login" }).click();
+    await receiver.getByLabel("Password", { exact: true }).fill(SECOND_SEED_USER.password);
+    await receiver.getByRole("button", { name: "Sign in" }).click();
     await expect(receiver).toHaveURL(/\/group\/public/);
     await receiver.getByText(SEED_GROUP_NAME, { exact: true }).click();
     await expect(receiver).toHaveURL(/\/group\/1/);

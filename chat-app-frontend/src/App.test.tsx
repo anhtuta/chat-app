@@ -26,5 +26,5 @@ beforeEach(() => {
 
 test("renders login screen for unauthenticated users", async () => {
   render(<App />);
-  expect(await screen.findByText(/login to continue/i)).toBeInTheDocument();
+  expect(await screen.findByText(/sign in to continue/i)).toBeInTheDocument();
 });

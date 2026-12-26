@@ -1,0 +1,28 @@
+.auth-field-wrapper label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-field-wrapper .MuiOutlinedInput-root {
+  min-height: 44px;
+}
+
+.auth-field-wrapper .MuiOutlinedInput-root.Mui-focused:not(.Mui-error) {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.auth-field-hint {
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.auth-field-hint.success {
+  color: var(--color-link);
+}
+
+.auth-field-hint.error {
+  color: var(--color-error);
+}

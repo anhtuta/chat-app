@@ -81,8 +81,8 @@ async function signIn(browser: Browser) {
   const page = await context.newPage();
   await goto(page, "/login");
   await page.getByLabel("Username").fill(USER.username);
-  await page.getByLabel("Password").fill(USER.password);
-  await page.getByRole("button", { name: /^(Login|Sign in)$/ }).click();
+  await page.getByLabel("Password", { exact: true }).fill(USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/group\//);
   const state = await context.storageState();
   await context.close();
