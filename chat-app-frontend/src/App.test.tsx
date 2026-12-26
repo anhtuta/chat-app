@@ -4,7 +4,9 @@ import type { MockedFunction } from "vitest";
 import App from "./App";
 import { useGroupMemberCount } from "./hooks/useGroupMemberCount";
 import { checkAuth, getGroupMembers, login } from "./services/api";
+import { THEME_STORAGE_KEY } from "./theme/tokens";
 import type { AuthCheckResponse } from "./types/auth";
+import type { ThemeId } from "./types/theme";
 
 vi.mock("./services/api", () => ({
   checkAuth: vi.fn(),
@@ -14,12 +16,18 @@ vi.mock("./services/api", () => ({
 }));
 
 vi.mock("./pages/ChatPage", () => ({
-  default: function FakeChatPage({ username, onLogout }: { username: string; onLogout: () => void }) {
+  default: function FakeChatPage({ username, onLogout, onThemeChange }: {
+    username: string;
+    onLogout: () => void;
+    onThemeChange: (themeId: ThemeId) => void;
+  }) {
     const count = useGroupMemberCount({ groupId: 7, enabled: true, revision: null });
     return (
       <>
         <p>{`${username} sees ${count ?? "no count"}`}</p>
         <button onClick={onLogout}>Log out</button>
+        <input aria-label="Draft" />
+        <button onClick={() => onThemeChange("darkSlate")}>Dark theme</button>
       </>
     );
   },
@@ -32,6 +40,7 @@ vi.mock("./context/WebSocketProvider", () => ({
 const mockCheckAuth = checkAuth as MockedFunction<typeof checkAuth>;
 
 beforeEach(() => {
+  localStorage.clear();
   mockCheckAuth.mockResolvedValue({
     authenticated: false,
     username: null,
@@ -64,4 +73,20 @@ test("does not show a member count loaded by the previous account", async () => 
   expect(await screen.findByText(/^bob sees/)).toHaveTextContent("bob sees no count");
   await waitFor(() => expect(getGroupMembers).toHaveBeenCalledTimes(2));
   expect(screen.getByText("bob sees no count")).toBeInTheDocument();
+});
+
+// Record 59. Precondition: user A (alice) has a chat open. The fake page's input stands for everything the page holds.
+test("MSG-036 Changing the theme keeps the open chat", async () => {
+  mockCheckAuth.mockResolvedValue({ authenticated: true, username: "alice", fullname: null });
+  render(<App />);
+
+  // Step 1. A types a message and changes the theme.
+  const draft = await screen.findByLabelText("Draft");
+  fireEvent.change(draft, { target: { value: "half a message" } });
+  fireEvent.click(screen.getByRole("button", { name: "Dark theme" }));
+
+  // Expected: the theme changes, and the page is the same one with its text.
+  await waitFor(() => expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("darkSlate"));
+  expect(screen.getByLabelText("Draft")).toBe(draft);
+  expect(draft).toHaveValue("half a message");
 });

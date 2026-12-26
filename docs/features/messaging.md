@@ -59,4 +59,5 @@ The full `MessageResponse` payload and every place it is published: [39](../reco
 - [45 Database writes after commit](../records/bugs/45_AFTER_COMMIT_DATABASE_WRITES.md)
 - [49 Users can fake system messages](../records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)
 - [56 Public history returns the oldest messages](../records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)
+- [59 Changing the theme resets the open chat](../records/bugs/59_THEME_CHANGE_REMOUNTS_CHAT.md)
 - [55 Frontend UI redesign](../records/tasks/55_FRONTEND_UI_REDESIGN.md): message grouping, inline actions and reconnect banner
