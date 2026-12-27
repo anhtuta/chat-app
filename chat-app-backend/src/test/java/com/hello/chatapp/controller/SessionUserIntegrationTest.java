@@ -139,6 +139,23 @@ class SessionUserIntegrationTest {
         assertThat(getGroupsStatus()).isEqualTo(401);
     }
 
+    /**
+     * AUTH-030 step 4: the auth check agrees with the protected endpoints, or the frontend would loop between login and
+     * chat.
+     */
+    @Test
+    void auth030_accountIsDeleted_authCheckReportsSignedOut() throws Exception {
+        userRepository.delete(user);
+
+        // Step 4. Call the auth check. Expected: it answers that nobody is logged in.
+        MockHttpServletResponse response =
+                mockMvc.perform(get("/api/auth/check").session(session)).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentAsString())
+                .contains("\"authenticated\":false")
+                .doesNotContain(user.getUsername());
+    }
+
     private int getGroupsStatus() throws Exception {
         return mockMvc.perform(get("/api/groups").session(session)).andReturn().getResponse().getStatus();
     }
