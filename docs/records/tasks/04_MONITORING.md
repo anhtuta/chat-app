@@ -69,6 +69,8 @@ Run your backend normally in debug mode on port 9010. Actuator starts on port 90
 - Prometheus targets page: http://localhost:9090/targets
 - Grafana: http://localhost:3010
 
+If you set `MANAGEMENT_SERVER_ADDRESS` for Linux (section 2), Actuator does not listen on localhost. Use `http://<bridge-address>:9030` for the two Actuator URLs.
+
 Grafana login:
 
 - Username: admin
@@ -79,7 +81,7 @@ Grafana login:
 If you are new, always verify in this exact order:
 
 1. App endpoint works:
-   - http://localhost:9030/actuator/prometheus returns text metrics
+   - http://localhost:9030/actuator/prometheus returns text metrics (with the Linux IDE setup from section 2, use `http://<bridge-address>:9030/actuator/prometheus`)
 2. Prometheus can scrape app:
    - http://localhost:9090/targets shows host.docker.internal:9030 as UP (on Linux, see section 2)
 3. Grafana datasource works:
