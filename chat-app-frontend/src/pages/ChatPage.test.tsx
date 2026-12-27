@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import ChatPage from "./ChatPage";
 import * as api from "../services/api";
 import { DEFAULT_THEME_ID, themeOptions } from "../theme/tokens";
@@ -49,9 +49,10 @@ const sidebarEntry: ChatGroup = {
   currentUserPermissions: [],
 };
 
-function openGroup() {
+function openChat(path: string) {
   render(
-    <MemoryRouter initialEntries={["/group/7"]}>
+    <MemoryRouter initialEntries={[path]}>
+      <Link to="/group/8">open group 8</Link>
       <Routes>
         <Route
           path="/group/:groupId"
@@ -69,6 +70,8 @@ function openGroup() {
     </MemoryRouter>,
   );
 }
+
+const openGroup = () => openChat("/group/7");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -194,5 +197,78 @@ describe("ChatPage edits and deletes from other users", () => {
     await act(async () => resolvePage(latestPage));
 
     expect(shown()?.slice(0, 2)).toEqual(["changed", "m21"]);
+  });
+});
+
+describe("ChatPage message history", () => {
+  const message = (id: number, groupId: number | null = null): ChatMessage => ({
+    id,
+    groupId,
+    messageType: "TEXT",
+    content: `m${id}`,
+    timestamp: `2026-01-01T00:00:${String(id).padStart(2, "0")}Z`,
+  });
+  const shown = () => screen.getByTestId("messages").textContent;
+
+  beforeEach(() => {
+    vi.mocked(api.markGroupAsRead).mockResolvedValue(undefined);
+  });
+
+  describe("MSG-035 Older public messages can be loaded", () => {
+    // Preconditions: the public chat has more than one page of messages.
+    it("adds the page before the oldest shown message", async () => {
+      const latestPage = Array.from({ length: 10 }, (_, index) => message(20 + index));
+      vi.mocked(api.getPublicMessages).mockResolvedValueOnce(latestPage).mockResolvedValueOnce([message(19)]);
+
+      // Step 1. Open the public chat.
+      openChat("/group/public");
+
+      // Expected: 1. The newest messages are shown.
+      await waitFor(() => expect(shown()).toBe(latestPage.map(({ content }) => content).join(",")));
+
+      // Step 2. Load older messages.
+      fireEvent.click(screen.getByRole("button", { name: "older" }));
+
+      // Expected: 2. The older message appears above them.
+      await waitFor(() => expect(shown()).toMatch(/^m19,m20,/));
+      expect(api.getPublicMessages).toHaveBeenLastCalledWith({
+        size: 10,
+        beforeTimestamp: latestPage[0].timestamp,
+        beforeId: 20,
+      });
+    });
+  });
+
+  describe("MSG-013 Switching chats while history loads does not mix messages", () => {
+    // Step 1. Open group 8 before the first chat's history arrives.
+    // Expected: only group 8's messages are shown.
+    it("ignores a late response of the public chat", async () => {
+      let resolvePublic: (messages: ChatMessage[]) => void = () => {};
+      vi.mocked(api.getPublicMessages).mockReturnValue(new Promise((resolve) => { resolvePublic = resolve; }));
+      vi.mocked(api.getGroupMessages).mockResolvedValue([message(2, 8)]);
+      openChat("/group/public");
+
+      fireEvent.click(screen.getByRole("link", { name: "open group 8" }));
+      await waitFor(() => expect(shown()).toBe("m2"));
+      await act(async () => resolvePublic([message(1)]));
+
+      expect(shown()).toBe("m2");
+    });
+
+    it("ignores a late response of another group", async () => {
+      let resolveFirst: (messages: ChatMessage[]) => void = () => {};
+      vi.mocked(api.getGroupMessages).mockImplementation((groupId) => (
+        groupId === 7
+          ? new Promise((resolve) => { resolveFirst = resolve; })
+          : Promise.resolve([message(2, 8)])
+      ));
+      openGroup();
+
+      fireEvent.click(screen.getByRole("link", { name: "open group 8" }));
+      await waitFor(() => expect(shown()).toBe("m2"));
+      await act(async () => resolveFirst([message(1, 7)]));
+
+      expect(shown()).toBe("m2");
+    });
   });
 });

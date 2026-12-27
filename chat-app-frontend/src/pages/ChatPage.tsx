@@ -16,14 +16,14 @@ import { SYSTEM_EVENT_TYPES } from "../constant/systemEventTypes";
 import { useWebSocket } from "../context/WebSocketProvider";
 import { buildLatestMessagePreviewFromMessage } from "../utils/messageModeration";
 import { applyGroupSummaryUpdate } from "../utils/groupSummaryUpdates";
-import type { ChatMessage } from "../types/chat";
+import type { ChatMessage, MessageHistoryQuery } from "../types/chat";
 import type { ChatGroup } from "../types/groups";
 import type { ThemeId, ThemeOption } from "../types/theme";
 import type { Unsubscribe } from "../types/websocket";
 
 type ChatRouteId = "public" | number;
 
-interface GroupMessageCursor {
+interface MessageCursor {
   timestamp: string;
   id: number;
 }
@@ -50,7 +50,7 @@ function ChatPage({
   onThemeChange,
   themeOptions,
 }: ChatPageProps) {
-  const GROUP_PAGE_SIZE = 10;
+  const MESSAGE_PAGE_SIZE = 10;
   const MAX_TITLE_LENGTH = 50;
 
   const toEpochMillis = (value: string | null | undefined): number => {
@@ -106,7 +106,7 @@ function ChatPage({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-  const [hasMoreGroupMessages, setHasMoreGroupMessages] = useState(true);
+  const [hasMoreMessages, setHasMoreMessages] = useState(true);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
   const [showGroupDetailsPanel, setShowGroupDetailsPanel] = useState(false);
   const [roleChangeSignal, setRoleChangeSignal] = useState(0);
@@ -114,7 +114,7 @@ function ChatPage({
 
   // Hold the current topic's unsubscribe function so we can cleanly unsubscribe when switching chats or unmounting.
   const currentUnsubscribeRef = useRef<Unsubscribe | null>(null);
-  const oldestGroupCursorRef = useRef<GroupMessageCursor | null>(null);
+  const oldestMessageCursorRef = useRef<MessageCursor | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const groupsRef = useRef<ChatGroup[]>([]);
   // Edits and deletes received for the open chat, applied to pages that were read before the change.
@@ -300,20 +300,20 @@ function ChatPage({
       });
   }, [currentChatId, messages, isLoading]);
 
-  const updateOldestGroupCursor = (oldestMessage: ChatMessage | undefined) => {
+  const updateOldestMessageCursor = (oldestMessage: ChatMessage | undefined) => {
     if (!oldestMessage?.timestamp || oldestMessage.id === undefined || oldestMessage.id === null) {
-      oldestGroupCursorRef.current = null;
+      oldestMessageCursorRef.current = null;
       return;
     }
 
-    oldestGroupCursorRef.current = {
+    oldestMessageCursorRef.current = {
       timestamp: oldestMessage.timestamp,
       id: oldestMessage.id,
     };
   };
 
   useEffect(() => {
-    updateOldestGroupCursor(messages[0]);
+    updateOldestMessageCursor(messages[0]);
   }, [messages]);
 
   useEffect(() => {
@@ -415,8 +415,8 @@ function ChatPage({
     messagesRef.current = [];
     moderatedMessagesRef.current.clear();
     setIsLoadingOlder(false);
-    setHasMoreGroupMessages(true);
-    oldestGroupCursorRef.current = null;
+    setHasMoreMessages(true);
+    oldestMessageCursorRef.current = null;
 
     // Subscribe to new topic (works for both public and groups)
     const topicPath = chatId === "public" ? "/topic/public" : `/topic/group.${chatId}`;
@@ -439,29 +439,12 @@ function ChatPage({
     currentUnsubscribeRef.current = unsubscribe;
 
     // Load messages
-    if (chatId === 'public') {
-      loadMessages();
-    } else {
-      loadGroupMessages(chatId, { prepend: false });
-    }
+    loadChatMessages(chatId, { prepend: false });
   };
 
-  const loadMessages = async () => {
-    setIsLoading(true);
-    try {
-      const messagesData = applyModeratedMessages(await getPublicMessages());
-      messagesRef.current = messagesData;
-      setMessages(messagesData);
-    } catch (error) {
-      console.error("Error loading messages:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadGroupMessages = async (
-    targetGroupId: number,
-    { prepend = false, cursor = null }: { prepend?: boolean; cursor?: GroupMessageCursor | null } = {},
+  const loadChatMessages = async (
+    targetChatId: ChatRouteId,
+    { prepend = false, cursor = null }: { prepend?: boolean; cursor?: MessageCursor | null } = {},
   ) => {
     if (prepend) {
       setIsLoadingOlder(true);
@@ -471,14 +454,14 @@ function ChatPage({
 
     try {
       const fetchedMessages = prepend
-        ? await getGroupMessages(targetGroupId, {
-          size: GROUP_PAGE_SIZE,
+        ? await getMessagePage(targetChatId, {
+          size: MESSAGE_PAGE_SIZE,
           beforeTimestamp: cursor?.timestamp,
           beforeId: cursor?.id,
         })
-        : await fetchLatestGroupMessages(targetGroupId, GROUP_PAGE_SIZE);
+        : await fetchLatestMessages(targetChatId, MESSAGE_PAGE_SIZE);
 
-      if (currentChatIdRef.current !== targetGroupId) {
+      if (currentChatIdRef.current !== targetChatId) {
         return [];
       }
 
@@ -491,14 +474,14 @@ function ChatPage({
           || nextMessages.some((message, index) => message !== previousMessages[index]);
 
         if (!didChange) {
-          setHasMoreGroupMessages(messagesData.length === GROUP_PAGE_SIZE);
+          setHasMoreMessages(messagesData.length === MESSAGE_PAGE_SIZE);
           return [];
         }
 
         messagesRef.current = nextMessages;
-        updateOldestGroupCursor(nextMessages[0]);
+        updateOldestMessageCursor(nextMessages[0]);
         setMessages(nextMessages);
-        setHasMoreGroupMessages(messagesData.length === GROUP_PAGE_SIZE);
+        setHasMoreMessages(messagesData.length === MESSAGE_PAGE_SIZE);
         return messagesData;
       }
 
@@ -506,16 +489,16 @@ function ChatPage({
         const mergedMessages = mergeMessagesById(messagesData, currentMessages)
           .sort(compareMessagesChronologically);
         messagesRef.current = mergedMessages;
-        updateOldestGroupCursor(mergedMessages[0]);
+        updateOldestMessageCursor(mergedMessages[0]);
         return mergedMessages;
       });
-      setHasMoreGroupMessages(messagesData.length === GROUP_PAGE_SIZE);
+      setHasMoreMessages(messagesData.length === MESSAGE_PAGE_SIZE);
       return messagesData;
     } catch (error) {
-      console.error("Error loading group messages:", error);
+      console.error("Error loading messages:", error);
       return [];
     } finally {
-      if (currentChatIdRef.current === targetGroupId) {
+      if (currentChatIdRef.current === targetChatId) {
         if (prepend) {
           setIsLoadingOlder(false);
         } else {
@@ -525,17 +508,17 @@ function ChatPage({
     }
   };
 
-  const loadOlderGroupMessages = async () => {
-    if (currentChatId === "public" || isLoading || isLoadingOlder || !hasMoreGroupMessages) {
+  const loadOlderMessages = async () => {
+    if (isLoading || isLoadingOlder || !hasMoreMessages) {
       return false;
     }
 
-    const cursor = oldestGroupCursorRef.current;
+    const cursor = oldestMessageCursorRef.current;
     if (!cursor) {
       return false;
     }
 
-    const olderMessages = await loadGroupMessages(currentChatId, {
+    const olderMessages = await loadChatMessages(currentChatId, {
       prepend: true,
       cursor,
     });
@@ -677,13 +660,13 @@ function ChatPage({
           messages={messages}
           isLoading={isLoading}
           isLoadingOlder={isLoadingOlder}
-          hasMoreMessages={currentChatId !== "public" && hasMoreGroupMessages}
+          hasMoreMessages={hasMoreMessages}
           isConnected={wsConnected}
           username={username}
           onSendMessage={sendMessage}
           onMediaMessageDelivered={handleMediaMessageDelivered}
           onMessageModerated={handleMessageModerated}
-          onLoadOlderMessages={loadOlderGroupMessages}
+          onLoadOlderMessages={loadOlderMessages}
           onOpenGroupDetails={() => setShowGroupDetailsPanel(true)}
         />
         {showGroupDetailsPanel && currentGroup ? (
@@ -716,17 +699,21 @@ function isModeratedMessage(message: ChatMessage): boolean {
   return Boolean(message.updatedAt || message.deletedAt);
 }
 
-const inFlightInitialGroupMessageLoads = new Map<number, Promise<ChatMessage[]>>();
+function getMessagePage(chatId: ChatRouteId, query: MessageHistoryQuery): Promise<ChatMessage[]> {
+  return chatId === "public" ? getPublicMessages(query) : getGroupMessages(chatId, query);
+}
 
-function fetchLatestGroupMessages(groupId: number, size: number): Promise<ChatMessage[]> {
-  const existingRequest = inFlightInitialGroupMessageLoads.get(groupId);
+const inFlightInitialMessageLoads = new Map<ChatRouteId, Promise<ChatMessage[]>>();
+
+function fetchLatestMessages(chatId: ChatRouteId, size: number): Promise<ChatMessage[]> {
+  const existingRequest = inFlightInitialMessageLoads.get(chatId);
   if (existingRequest) {
     return existingRequest;
   }
 
-  const request = getGroupMessages(groupId, { size }).finally(() => {
-    inFlightInitialGroupMessageLoads.delete(groupId);
+  const request = getMessagePage(chatId, { size }).finally(() => {
+    inFlightInitialMessageLoads.delete(chatId);
   });
-  inFlightInitialGroupMessageLoads.set(groupId, request);
+  inFlightInitialMessageLoads.set(chatId, request);
   return request;
 }

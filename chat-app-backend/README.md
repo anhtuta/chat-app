@@ -54,7 +54,7 @@ Stop all: `make stop`
 
 ### Using docker for infra only, and build static FE + run BE locally for development
 
-We can start only infra services (Postgres, Redis, RabbitMQ) in docker, and start Chat App from IDE or terminal for debugging:
+We can start only infra services (Postgres, Redis, RabbitMQ, RustFS, ClamAV) in docker, and start Chat App from IDE or terminal for debugging:
 
 ```sh
 make upd
@@ -96,6 +96,7 @@ Terminal 2 - Instance 2:
 ```bash
 java -jar target/chat-app-0.0.1-SNAPSHOT.jar \
   --server.port=9011 \
+  --management.server.port=9031 \
   --spring.application.instance-id=instance-2
 ```
 
@@ -104,6 +105,7 @@ Terminal 3 - Instance 3 (optional):
 ```bash
 java -jar target/chat-app-0.0.1-SNAPSHOT.jar \
   --server.port=9012 \
+  --management.server.port=9032 \
   --spring.application.instance-id=instance-3
 ```
 

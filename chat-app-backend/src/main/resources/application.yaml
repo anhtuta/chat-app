@@ -44,6 +44,11 @@ spring:
         await-termination-period: 30s
 
 management:
+  server:
+    # Actuator has no login, so it gets its own port that only this machine can reach.
+    # Compose binds it to all container interfaces but publishes it on the host's loopback only.
+    port: 9030
+    address: 127.0.0.1
   endpoints:
     web:
       exposure:
@@ -100,6 +105,12 @@ chat:
       image-routing-key: ${MEDIA_PROCESSING_IMAGE_ROUTING_KEY:media.processing.image}
       callback-token: ${MEDIA_PROCESSING_CALLBACK_TOKEN:change-me-in-production}
       replaced-original-cleanup-interval-ms: ${MEDIA_PROCESSING_REPLACED_ORIGINAL_CLEANUP_INTERVAL_MS:60000}
+    # ClamAV scans every upload. While it is unreachable, uploads are refused with 503.
+    malware-scan:
+      host: ${CHAT_MEDIA_MALWARE_SCAN_HOST:localhost}
+      port: ${CHAT_MEDIA_MALWARE_SCAN_PORT:3310}
+      connect-timeout: ${CHAT_MEDIA_MALWARE_SCAN_CONNECT_TIMEOUT:2s}
+      timeout: ${CHAT_MEDIA_MALWARE_SCAN_TIMEOUT:150s}
     max-size:
       image-bytes: ${CHAT_MEDIA_MAX_SIZE_IMAGE_BYTES:10485760}
       audio-bytes: ${CHAT_MEDIA_MAX_SIZE_AUDIO_BYTES:52428800}

@@ -35,6 +35,7 @@ class S3ObjectStorageTransferTest {
     private volatile String uploadedPath;
     private volatile String uploadedContentType;
     private volatile byte[] uploadedBytes;
+    private volatile boolean downloadStarted;
 
     /** Starts a stub that serves one object, accepts uploads and denies one key. */
     @BeforeEach
@@ -77,6 +78,39 @@ class S3ObjectStorageTransferTest {
         assertDownloadFails("denied.mp4", MediaProcessingFailureReason.SOURCE_UNREADABLE);
     }
 
+    /** An object of exactly the limit is still downloaded. */
+    @Test
+    void download_objectAtTheLimit_writesFile() throws IOException {
+        storageProperties.setMaxSourceBytes(CONTENT.length);
+        Path target = workspace.resolve("source.mp4");
+
+        downloader().download("media", "source.mp4", target);
+
+        assertThat(Files.readAllBytes(target)).isEqualTo(CONTENT);
+    }
+
+    /** MED-058 step 1: an object above the limit is refused before its content is requested. */
+    @Test
+    void med058_objectAboveTheLimit_isRefusedBeforeDownload() {
+        // Precondition: the object in storage is one byte above the worker's limit.
+        storageProperties.setMaxSourceBytes(CONTENT.length - 1);
+
+        // Step 1. Process it. Expected: it fails as too large, and nothing is downloaded.
+        assertDownloadFails("source.mp4", MediaProcessingFailureReason.SOURCE_TOO_LARGE);
+        assertThat(downloadStarted).isFalse();
+    }
+
+    /** MED-058 step 2: an object that grows after its size was checked is cut off at the limit. */
+    @Test
+    void med058_objectGrowsAfterTheCheck_stopsAtTheLimit() {
+        // Precondition: storage reports 1 byte, then serves a larger object.
+        storageProperties.setMaxSourceBytes(5);
+
+        // Step 2. Process it. Expected: it fails as too large, with at most one byte over the limit on disk.
+        assertDownloadFails("grown.mp4", MediaProcessingFailureReason.SOURCE_TOO_LARGE);
+        assertThat(workspace.resolve("grown.mp4")).hasSize(6);
+    }
+
     /** An upload sends the file bytes unchanged, with its content type, to the path-style address. */
     @Test
     void upload_localFile_sendsBytesAndContentType() throws IOException {
@@ -112,13 +146,14 @@ class S3ObjectStorageTransferTest {
                 uploadedContentType = exchange.getRequestHeaders().getFirst("Content-Type");
                 uploadedBytes = exchange.getRequestBody().readAllBytes();
                 exchange.sendResponseHeaders(200, -1);
-            } else if (path.endsWith("/source.mp4")) {
+            } else if (path.endsWith("/source.mp4") || path.endsWith("/grown.mp4")) {
                 exchange.getResponseHeaders().set("Content-Type", "video/mp4");
                 exchange.getResponseHeaders().set("ETag", "\"abc\"");
                 if ("HEAD".equals(method)) {
-                    exchange.getResponseHeaders().set("Content-Length", String.valueOf(CONTENT.length));
+                    exchange.getResponseHeaders().set("Content-Length", path.endsWith("/grown.mp4") ? "1" : String.valueOf(CONTENT.length));
                     exchange.sendResponseHeaders(200, -1);
                 } else {
+                    downloadStarted = true;
                     exchange.sendResponseHeaders(200, CONTENT.length);
                     exchange.getResponseBody().write(CONTENT);
                 }

@@ -18,7 +18,7 @@ Monorepo with independent build units (no root build):
 Backend (run from `chat-app-backend/`; Make targets source `.env.local`, created from `.env.local.example` on first run):
 
 ```sh
-make upd                 # infra only in Docker: Postgres(5434), Redis, RabbitMQ, RustFS
+make upd                 # infra only in Docker: Postgres(5434), Redis, RabbitMQ, RustFS, ClamAV
 make db.migrate          # Flyway migrations (Flyway is disabled at app startup; run this explicitly)
 make run.be              # backend on :9010
 make run.local           # build FE into static/ then run backend
@@ -32,7 +32,7 @@ make test.be             # both
 make test.e2e            # Playwright against a running app on :9010
 ```
 
-Multiple instances locally: `mvn clean package`, then `java -jar target/chat-app-0.0.1-SNAPSHOT.jar --server.port=9011 --spring.application.instance-id=instance-2`.
+Multiple instances locally: `mvn clean package`, then `java -jar target/chat-app-0.0.1-SNAPSHOT.jar --server.port=9011 --management.server.port=9031 --spring.application.instance-id=instance-2`.
 
 Frontend (from `chat-app-frontend/`): `pnpm install`, `pnpm dev` (:3000), `pnpm lint`, `pnpm typecheck`, `make test` (all, once), `make test.file FILE=joinLinks` (single), `make test.components`, `make test.utils`.
 

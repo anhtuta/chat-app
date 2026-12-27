@@ -1,6 +1,6 @@
 # Multipart Complete vs DB Transaction Compensation
 
-> Status: draft
+> Status: draft. [Record 33](./33_MEDIA_SCAN_AND_COMPLETE_TX.md) built part of it, see Implementation details.
 
 ## Current Problem
 
@@ -209,7 +209,10 @@ Open points for review:
 
 ## Implementation details
 
-(Planned — not implemented yet.)
+Partly done with [record 33](./33_MEDIA_SCAN_AND_COMPLETE_TX.md):
+
+- **Done:** `/complete` commits `UPLOAD_COMPLETED` before the scan. If the scan or saving the message fails, a retry skips `completeMultipartUpload`. The scan runs outside any transaction, and infected files are deleted.
+- **Open:** a crash between the provider's completion and that commit still leaves a consumed multipart id. In a message with several files, a failure on one also rolls back the marker of those finalized before it. The `FINALIZING` claim is not built; the row lock of [record 50](./50_MEDIA_COMPLETE_DUPLICATE_MESSAGE.md) still covers the storage calls.
 
 ## Lesson (look back here)
 

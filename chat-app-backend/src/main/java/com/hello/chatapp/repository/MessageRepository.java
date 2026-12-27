@@ -17,9 +17,29 @@ import java.util.Optional;
 
 @Repository
 public interface MessageRepository extends JpaRepository<Message, Long> {
-    // TODO: Add pagination, for now, only get latest 100 public messages
-    @Query("SELECT m.id FROM Message m WHERE m.group IS NULL ORDER BY m.timestamp ASC LIMIT 100")
-    List<Long> findAllPublicMessageIds();
+    /**
+     * Returns the ids of the newest public messages, newest first.
+     */
+    @Query("""
+            SELECT m.id FROM Message m
+            WHERE m.group IS NULL
+            ORDER BY m.timestamp DESC, m.id DESC
+            """)
+    List<Long> findLatestPublicMessageIds(Pageable pageable);
+
+    /**
+     * Returns the ids of the public messages older than the cursor, newest first.
+     */
+    @Query("""
+            SELECT m.id FROM Message m
+            WHERE m.group IS NULL
+                AND (m.timestamp < :beforeTimestamp OR (m.timestamp = :beforeTimestamp AND m.id < :beforeId))
+            ORDER BY m.timestamp DESC, m.id DESC
+            """)
+    List<Long> findPublicMessageIdsBeforeCursor(
+            @Param("beforeTimestamp") Instant beforeTimestamp,
+            @Param("beforeId") Long beforeId,
+            Pageable pageable);
 
     @Query("SELECT m FROM Message m JOIN FETCH m.user WHERE m.group = :group ORDER BY m.timestamp ASC")
     List<Message> findByGroupOrderByTimestampAsc(Group group);

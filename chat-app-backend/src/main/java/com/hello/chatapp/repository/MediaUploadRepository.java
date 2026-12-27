@@ -1,5 +1,6 @@
 package com.hello.chatapp.repository;
 
+import com.hello.chatapp.constant.MediaScanStatus;
 import com.hello.chatapp.constant.UploadSessionStatus;
 import com.hello.chatapp.entity.MediaUpload;
 import jakarta.persistence.LockModeType;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,4 +51,26 @@ public interface MediaUploadRepository extends JpaRepository<MediaUpload, Long> 
             @Param("id") Long id,
             @Param("multipartUploadId") String multipartUploadId,
             @Param("expectedStatus") UploadSessionStatus expectedStatus);
+
+    /**
+     * Stores a scan verdict. A passed or blocked upload keeps its verdict, so a concurrent completion of the same
+     * session cannot replace it with a later failure.
+     *
+     * @return number of rows updated ({@code 0} or {@code 1})
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE MediaUpload mu
+            SET mu.scanStatus = :scanStatus, mu.scanDetail = :scanDetail, mu.scannedAt = :scannedAt,
+                mu.updatedAt = :scannedAt
+            WHERE mu.id = :id
+                AND mu.scanStatus IN (
+                    com.hello.chatapp.constant.MediaScanStatus.SCAN_PENDING,
+                    com.hello.chatapp.constant.MediaScanStatus.SCAN_FAILED)
+            """)
+    int recordScanResult(
+            @Param("id") Long id,
+            @Param("scanStatus") MediaScanStatus scanStatus,
+            @Param("scanDetail") String scanDetail,
+            @Param("scannedAt") Instant scannedAt);
 }

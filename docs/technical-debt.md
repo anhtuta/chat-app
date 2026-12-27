@@ -7,19 +7,13 @@ Method: every finding was re-read against current source and configuration. Test
 
 ## Executive summary
 
-Of the 48 original findings, **6 are resolved** and **42 remain**, 15 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
+Of the 48 original findings, **12 are resolved** and **36 remain**, 14 of them partly fixed or mitigated. Since the audit the project gained CI, server-side subscription revocation, a connected media worker, Vite with strict TypeScript, and much wider test coverage.
 
-It is still not production-ready. Release blockers:
+No P0 finding is open, but it is still not production-ready: the P1 findings below remain.
 
-1. Non-health Actuator endpoints are unauthenticated (DEBT-001).
-2. Media completion trusts the client-declared size (DEBT-004).
-3. Malware scanning always succeeds (DEBT-005).
+One open finding became more important than the original audit suggested:
 
-Three findings became more important than the original audit suggested:
-
-- **DEBT-036:** public chat history returns the *oldest* 100 messages, so newer ones disappear on reload.
 - **DEBT-037:** the `User` stored in the Redis session includes the BCrypt password hash.
-- **DEBT-005:** the placeholder scan also sleeps one second per attachment inside a database transaction.
 
 Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` and `/ws/**` (DEBT-008, DEBT-014).
 
@@ -27,12 +21,12 @@ Two were overstated: `CorsFilter` already rejects foreign origins on `/api/**` a
 
 | Priority | Open | Partly fixed |
 |---|---|---|
-| **P0** | 001, 004, 005 | |
-| **P1** | 009, 013, 015, 017, 018, 036 | 007, 011 |
-| **P2** | 020, 021, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 010, 012, 016, 019, 023, 029, 032, 035 |
+| **P0** | | |
+| **P1** | 009, 013, 015, 017, 018 | 007, 011 |
+| **P2** | 020, 022, 024, 025, 026, 027, 028, 030, 031, 037 | 008, 012, 016, 019, 023, 029, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
-Resolved: 002, 003, 006, 034, 046, 047 (see [Resolved findings](#resolved-findings)).
+Resolved: 001, 002, 003, 004, 005, 006, 010, 021, 034, 036, 046, 047 (see [Resolved findings](#resolved-findings)).
 
 Priority changes since the audit:
 
@@ -59,62 +53,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 ## P0 — Critical
 
-### DEBT-001: Non-health Actuator endpoints are publicly accessible
-
-**Status:** open
-
-**Evidence**
-
-- `config/SecurityConfig.java:64` ends with `anyRequest().permitAll()`; only `/api/**` and `/ws/**` need a login. An anonymous request to `/actuator/threaddump` or `/actuator/prometheus` passes the security chain, while `/api/groups` gets 401.
-- `chat-app-backend/src/main/resources/application.yaml:50` exposes `metrics`, `prometheus`, `threaddump`, and `metrics-tags`.
-
-**Impact:** anonymous callers can read thread state, internal metrics, and route behavior. Thread dumps are also expensive enough to help a denial of service.
-
-**Remediation:** expose only health publicly. Put management endpoints on an internal port or network, or require an administrative identity for `/actuator/**`. Prometheus scrapes `/actuator/prometheus`, so give it access at the same time.
-
-**Acceptance criteria**
-
-- Anonymous requests to Prometheus, metrics, and thread-dump endpoints return 401/403 or are unreachable.
-- Security tests cover each exposed management endpoint.
-
-### DEBT-004: Media size limits are bypassable at upload completion
-
-**Status:** open
-
-**Evidence**
-
-- `service/MediaUploadSessionService.java:364` validates only the client-declared `sizeBytes`, at prepare time.
-- `MediaUploadSessionService.java:418` checks only that the object exists, and line 518 stores the declared size as the real one.
-- `storage/ObjectStorageProvider.java` has no method that returns an object's size.
-
-**Impact:** a client can declare a small file and upload a much larger one, consuming storage, bandwidth, worker disk, and transcoding capacity beyond the limits.
-
-**Remediation:** return object metadata from storage, and check the actual size against the declaration and the per-type maximum before scanning or publishing. Apply it to multipart completion too.
-
-**Acceptance criteria**
-
-- Oversized and mismatched objects are rejected and removed or quarantined.
-- Integration tests use real object-storage metadata.
-
-### DEBT-005: Malware scanning is a production no-op
-
-**Status:** open
-
-**Evidence**
-
-- `service/NoOpMalwareScanService.java` is the only implementation and always succeeds. Attachments are then stored as `SCAN_PASSED`.
-- It sleeps one second per attachment. `MediaUploadSessionService.java:247` calls it inside the completion transaction, which holds row locks. An image message may have 50 attachments, so one completion can hold a database connection for about 50 seconds.
-- Any `image/*` type is accepted, including SVG (`docs/features/media-messages.md`, Known gaps).
-
-**Impact:** malware can be distributed through signed download URLs, and large image batches can exhaust the connection pool.
-
-**Remediation:** quarantine uploads until a real scanner returns a durable result, and fail closed on timeout or error. Run the scan outside the transaction, as drafted in [record 33](records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md).
-
-**Acceptance criteria**
-
-- Infected, timeout, and scanner-unavailable cases never become downloadable messages.
-- Scan status is persisted and auditable.
-- No database transaction is open while a scan runs.
+None open.
 
 ## P1 — High
 
@@ -250,21 +189,6 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 - Production configuration fails fast when secrets are absent or equal known defaults.
 - Infrastructure is not internet-addressable.
 
-### DEBT-036: Public history returns the oldest 100 messages
-
-**Status:** open; raised from P3
-
-**Evidence:** `repository/MessageRepository.java:21` selects public message IDs with `ORDER BY m.timestamp ASC LIMIT 100`, and `MessageHistoryService.getPublicMessages` returns exactly those.
-
-**Impact:** once the public room has more than 100 messages, newer ones appear in realtime but vanish on reload. There is no way to page to them.
-
-**Remediation:** return the latest page and add the cursor pagination that group history already has.
-
-**Acceptance criteria**
-
-- With more than 100 public messages, a reload shows the newest ones.
-- Older messages can be reached by paging.
-
 ## P2 — Medium
 
 ### DEBT-008: Cookie-authenticated APIs opt out of CSRF protection
@@ -283,16 +207,6 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 - Hostile-origin writes are covered by a regression test.
 - Cookie attributes are explicit.
-
-### DEBT-010: A late public-chat response can overwrite the active group
-
-**Status:** partly fixed. Group loads now check the active chat before changing state (`pages/ChatPage.tsx:481`).
-
-**Remaining evidence:** `ChatPage.tsx:449-460` (`loadMessages`) has no such check. Opening the public chat and quickly switching to a group can show public messages under the group's header. It also clears the group's loading state early.
-
-**Remediation:** apply the same check to `loadMessages`.
-
-**Acceptance criteria:** a deterministic test switches from public to a group before the public response arrives.
 
 ### DEBT-012: Cross-service contracts are duplicated
 
@@ -345,16 +259,6 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 **Remediation:** a durable lease keyed by media operation, with expiry.
 
-### DEBT-021: Worker source downloads have no size limit
-
-**Status:** open
-
-**Evidence:** `storage/S3ObjectStorageDownloader.java:75-81` reads the object metadata but copies the whole stream to disk without checking its length.
-
-**Impact:** together with DEBT-004, an oversized object can fill the worker's disk.
-
-**Remediation:** reject objects above a configured limit before download, and cap the stream.
-
 ### DEBT-022: Worker configuration advertises controls that do nothing
 
 **Status:** open
@@ -386,6 +290,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 - `chat.media.retention-days` is returned to clients, but no cleanup job or storage lifecycle rule uses it.
 - Deleting a message does not delete its storage objects.
+- Nothing removes the parts of multipart uploads that are never completed.
 
 **Impact:** storage grows without limit, and users are told about a retention period that does not exist.
 
@@ -490,7 +395,7 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 - `WebSocketProvider`, `services/api.ts`, and multipart upload have no direct tests.
 - The worker has no RabbitMQ consumer test.
 - `bot-simulator` has no tests.
-- Nothing covers Actuator access or hostile origins.
+- Nothing covers hostile origins.
 
 **Remediation:** add these alongside the fix for each related finding.
 
@@ -554,10 +459,16 @@ Backend paths below are relative to `chat-app-backend/src/main/java/com/hello/ch
 
 | Finding | Resolution | Residual |
 |---|---|---|
+| **DEBT-001:** Actuator endpoints were public | Actuator runs on its own port (`management.server.port`, 9030), bound to loopback; Compose publishes it on the host's loopback only. `ActuatorExposureIntegrationTest` covers the exposed endpoints | No login on the management port, so it must stay off public networks |
 | **DEBT-002:** clients could spoof system messages | The `[SYSTEM]` prefix branch was removed ([record 49](records/bugs/49_SPOOFED_SYSTEM_MESSAGES.md)), and clients can no longer send directly to topics ([record 48](records/bugs/48_CLIENT_SEND_TO_TOPIC_DESTINATIONS.md)) | The legacy `classic.html` still decides by text (DEBT-033) |
 | **DEBT-003:** kicked or banned users kept group subscriptions | `GroupSubscriptionRevocationService` ends them on every instance after commit, and a re-check covers the subscribe race ([record 15](records/tasks/15_GROUP_ROLES_AND_PERMISSIONS.md)) | Incomplete on other instances if the broker publish fails (DEBT-026) |
+| **DEBT-004:** media size limits could be bypassed | Completion compares the stored size with the declared one and deletes mismatches, and S3 upload URLs accept only the declared size ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Parts of a multipart upload that is never completed are not limited (DEBT-024) |
+| **DEBT-005:** malware scanning always succeeded | ClamAV scans every upload outside any transaction, before the message is saved. Malware, errors and timeouts are refused, and the result is stored ([record 33](records/bugs/33_MEDIA_SCAN_AND_COMPLETE_TX.md)) | Older uploads were never scanned. Any `image/*` type is still accepted, including SVG. ClamAV's size limit must be raised together with the video limit |
 | **DEBT-006:** unauthenticated media trigger was on by default | `media-processing.local-trigger.enabled` defaults to false, and the controller is not registered without it | No authentication or bucket allowlist when enabled, so keep it to local use |
+| **DEBT-010:** a late public-chat response could overwrite the active group | The public chat uses the same guarded loader as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | None |
+| **DEBT-021:** worker downloads had no size limit | Sources above `media-processing.storage.max-source-bytes` are refused, and the copy stops at the limit ([record 57](records/bugs/57_MEDIA_SIZE_LIMIT_BYPASS.md)) | Must be raised together with the backend's video limit |
 | **DEBT-034:** unsupported frontend toolchain | Vite 8, Vitest 5, TypeScript 5.9 with `strict: true` ([record 14](records/tasks/14_FRONTEND_TYPESCRIPT_MIGRATION.md)) | None |
+| **DEBT-036:** public history returned the oldest 100 messages | It returns the newest page and has the same cursor paging as groups ([record 56](records/bugs/56_PUBLIC_HISTORY_OLDEST_MESSAGES.md)) | The legacy `classic.html` shows only the latest 100 |
 | **DEBT-046:** fragile ignore rules | Module `.gitignore` files cover environment files, Node output, build output, and `docker/data` | None found |
 | **DEBT-047:** stale operational documentation | `docs/features/` describes current behavior with known gaps, draft and in-progress records carry a status, and the `make` targets named in the feature, testing, and README docs exist | Commands are not checked in CI; older records were not re-checked |
 
@@ -578,7 +489,7 @@ Run on 2026-12-26:
 - Backend integration tests on H2: **101 passed**.
 - Media-processing: **78 passed**.
 - Dependency audits: frontend 28 advisories (19 in production dependencies); `e2e` none.
-- Security probe (temporary, not committed): requests from a foreign origin to `/api/groups`, `/ws/info`, and a SockJS WebSocket path returned 403 `Invalid CORS request`. The same WebSocket path from an allowed origin returned 401. Anonymous Actuator requests were not blocked by the security chain.
+- Security probe (temporary, not committed): requests from a foreign origin to `/api/groups`, `/ws/info`, and a SockJS WebSocket path returned 403 `Invalid CORS request`. The same WebSocket path from an allowed origin returned 401. Anonymous Actuator requests were not blocked by the security chain (DEBT-001, fixed since).
 
 Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulator`. The security probe used Spring's MVC test slice, not a deployed server.
 
@@ -586,18 +497,14 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ### Phase 0: Close the release blockers
 
-1. Lock down Actuator (001).
-2. Enforce the real upload size in the backend and worker (004, 021).
-3. Add real malware scanning outside the transaction (005).
+Done.
 
 ### Phase 1: Small fixes with high value
 
-1. Return the latest public messages (036).
-2. Guard the public-chat load (010).
-3. Move `RequireAuth` to module scope (028).
-4. Keep the draft when a send fails (029).
-5. Stop storing the password hash in sessions (037).
-6. Upgrade React Router (016).
+1. Move `RequireAuth` to module scope (028).
+2. Keep the draft when a send fails (029).
+3. Stop storing the password hash in sessions (037).
+4. Upgrade React Router (016).
 
 ### Phase 2: Protect accounts and deployments
 
@@ -620,10 +527,10 @@ Not run: Docker-backed integration tests, Playwright, Gatling, and `bot-simulato
 
 ## Suggested ownership
 
-- **Security/platform:** DEBT-001, 008, 013-019, 032, 043-045.
-- **Backend/realtime:** DEBT-004, 005, 009, 015, 025, 026, 031, 036, 037.
-- **Media platform:** DEBT-004, 005, 007, 011, 012, 020-024, 042.
-- **Frontend:** DEBT-009, 010, 016, 027-030, 033, 035, 038-041.
+- **Security/platform:** DEBT-008, 013-019, 032, 043-045.
+- **Backend/realtime:** DEBT-009, 015, 025, 026, 031, 037.
+- **Media platform:** DEBT-007, 011, 012, 020, 022-024, 042.
+- **Frontend:** DEBT-009, 016, 027-030, 033, 035, 038-041.
 - **Product/privacy:** DEBT-015, 024, 030, 048.
 
 ## Audit limitations

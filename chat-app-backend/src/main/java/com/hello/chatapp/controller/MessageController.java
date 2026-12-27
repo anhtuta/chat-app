@@ -43,12 +43,23 @@ public class MessageController {
         this.messageModerationService = messageModerationService;
     }
 
+    /**
+     * Returns a page of public history. The legacy classic.html sends no size, so the default is the maximum.
+     */
     @GetMapping("/public")
-    public List<MessageResponse> getPublicMessages() {
+    public List<MessageResponse> getPublicMessages(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant beforeTimestamp,
+            @RequestParam(required = false) Long beforeId,
+            @RequestParam(defaultValue = "100") int size) {
         fakeDelay();
-        return messageHistoryService.getPublicMessages();
+        requireCompleteCursor(beforeTimestamp, beforeId);
+
+        return messageHistoryService.getPublicMessages(beforeTimestamp, beforeId, clampPageSize(size));
     }
 
+    /**
+     * Returns a page of a group's history to a member who may read it.
+     */
     @GetMapping("/groups/{groupId}")
     public ResponseEntity<List<MessageResponse>> getGroupMessages(
             @PathVariable @NonNull Long groupId,
@@ -61,15 +72,10 @@ public class MessageController {
         User user = getAuthenticatedUser(session);
         Group group = groupAuthorizationService.requirePermission(user, groupId, GroupPermission.READ_MESSAGES);
 
-        int validatedSize = Math.min(Math.max(size, 1), 100);
-        boolean hasCursorTimestamp = beforeTimestamp != null;
-        boolean hasCursorId = beforeId != null;
+        requireCompleteCursor(beforeTimestamp, beforeId);
 
-        if (hasCursorTimestamp != hasCursorId) {
-            throw new BadRequestException("Both beforeTimestamp and beforeId are required when using cursor pagination");
-        }
-
-        return ResponseEntity.ok(messageHistoryService.getGroupMessages(group, beforeTimestamp, beforeId, validatedSize));
+        return ResponseEntity.ok(messageHistoryService.getGroupMessages(
+                group, beforeTimestamp, beforeId, clampPageSize(size)));
     }
 
     @PatchMapping("/{messageId}")
@@ -94,6 +100,22 @@ public class MessageController {
             throw new UnauthorizedException("User is not authenticated");
         }
         return user;
+    }
+
+    /**
+     * Rejects a request that sends only one half of the pagination cursor.
+     */
+    private void requireCompleteCursor(Instant beforeTimestamp, Long beforeId) {
+        if ((beforeTimestamp != null) != (beforeId != null)) {
+            throw new BadRequestException("Both beforeTimestamp and beforeId are required when using cursor pagination");
+        }
+    }
+
+    /**
+     * Limits the page size to 1-100.
+     */
+    private int clampPageSize(int size) {
+        return Math.min(Math.max(size, 1), 100);
     }
 
     private void fakeDelay() {

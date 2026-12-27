@@ -109,6 +109,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Maps a temporarily unavailable dependency to 503 with {@link ErrorResponse}.
+     */
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(
+            ServiceUnavailableException e, HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), request);
+    }
+
+    /**
      * Concurrent {@code Message} edit/delete (JPA {@code @Version}) — loser gets 409, not 500.
      */
     @ExceptionHandler(OptimisticLockingFailureException.class)

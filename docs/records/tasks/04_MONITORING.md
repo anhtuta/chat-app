@@ -21,12 +21,14 @@ Flow: Spring Boot Actuator exposes metrics -> Prometheus scrapes them every inte
 
 Your app exposes metrics through Spring Boot Actuator at:
 
-- http://localhost:9010/actuator/prometheus
+- http://localhost:9030/actuator/prometheus
+
+Actuator has no login, so it runs on its own management port (`management.server.port`), bound to `127.0.0.1`. The app port `9010` does not serve `/actuator/**`. Compose publishes the management port of `instance-1` on the host's loopback only; `instance-2` and `instance-3` are reachable only inside the Docker network.
 
 Prometheus scrapes the app target from:
 
 - docker/prometheus.yml
-- target: host.docker.internal:9010 (so Prometheus in Docker can scrape app running in your IDE)
+- target: host.docker.internal:9030 (so Prometheus in Docker can scrape app running in your IDE)
 
 Grafana connects to Prometheus via provisioning:
 
@@ -51,13 +53,13 @@ docker compose up -d postgres redis rabbitmq prometheus grafana
 
 ### Step B: Start Spring Boot app from IDE
 
-Run your backend normally in debug mode on port 9010.
+Run your backend normally in debug mode on port 9010. Actuator starts on port 9030.
 
 ### Step C: Open the UIs
 
 - App health (liveness): http://localhost:9010/health
-- App health (dependencies via Actuator): http://localhost:9010/actuator/health
-- App metrics (Prometheus format): http://localhost:9010/actuator/prometheus
+- App health (dependencies via Actuator): http://localhost:9030/actuator/health
+- App metrics (Prometheus format): http://localhost:9030/actuator/prometheus
 - Prometheus: http://localhost:9090
 - Prometheus targets page: http://localhost:9090/targets
 - Grafana: http://localhost:3010
@@ -72,9 +74,9 @@ Grafana login:
 If you are new, always verify in this exact order:
 
 1. App endpoint works:
-   - http://localhost:9010/actuator/prometheus returns text metrics
+   - http://localhost:9030/actuator/prometheus returns text metrics
 2. Prometheus can scrape app:
-   - http://localhost:9090/targets shows host.docker.internal:9010 as UP
+   - http://localhost:9090/targets shows host.docker.internal:9030 as UP
 3. Grafana datasource works:
    - In Grafana, Data sources -> Prometheus should be healthy
 4. Dashboard has data:
@@ -154,7 +156,7 @@ Note:
    - Check Prometheus targets page first.
    - If target is DOWN, verify the app is running on 9010.
 2. Prometheus target DOWN when app runs in IDE:
-   - Confirm target uses host.docker.internal:9010 in docker/prometheus.yml.
+   - Confirm target uses host.docker.internal:9030 in docker/prometheus.yml.
    - Restart Prometheus container after changing config.
 3. Grafana opens but no dashboards:
    - Verify dashboard provisioning files under docker/grafana/provisioning/dashboards.

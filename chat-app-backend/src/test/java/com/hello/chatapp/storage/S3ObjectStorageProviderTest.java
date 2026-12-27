@@ -26,7 +26,7 @@ class S3ObjectStorageProviderTest {
         properties.getS3().setPathStyleAccess(true);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
-        URI uploadUrl = URI.create(provider.buildUploadUrl("file.txt"));
+        URI uploadUrl = URI.create(provider.buildUploadUrl("file.txt", 4));
         assertThat(uploadUrl.getHost()).isEqualTo("localhost");
         assertThat(uploadUrl.getPath()).startsWith("/chat-media/");
         assertThat(uploadUrl.getQuery()).contains("X-Amz-Signature=");
@@ -46,7 +46,7 @@ class S3ObjectStorageProviderTest {
         properties.getS3().setPathStyleAccess(true);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
-        assertThat(URI.create(provider.buildUploadUrl("file.txt")).getHost()).isEqualTo("rustfs");
+        assertThat(URI.create(provider.buildUploadUrl("file.txt", 4)).getHost()).isEqualTo("rustfs");
         properties.getS3().setPublicEndpoint("");
         assertThat(URI.create(provider.buildReadUrl("file.txt")).getHost()).isEqualTo("rustfs");
     }
@@ -64,7 +64,7 @@ class S3ObjectStorageProviderTest {
         properties.getS3().setPublicEndpoint(publicEndpoint);
         S3ObjectStorageProvider provider = new S3ObjectStorageProvider(properties);
 
-        assertThatThrownBy(() -> provider.buildUploadUrl("file.txt"))
+        assertThatThrownBy(() -> provider.buildUploadUrl("file.txt", 4))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Invalid S3 endpoint: " + publicEndpoint);
     }

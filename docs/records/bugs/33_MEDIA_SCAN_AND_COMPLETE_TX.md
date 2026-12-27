@@ -1,6 +1,6 @@
 # Media Scan vs Complete Transaction (Persist Early)
 
-> Status: draft
+> Status: done with solution 2, a scan inside the request (DEBT-005 in [technical-debt.md](../../technical-debt.md)). The background scan recommended below is not built.
 
 ## Current Problem
 
@@ -129,7 +129,40 @@ Open points for review:
 
 ## Implementation details
 
-(Planned — not implemented yet.)
+### Phase 1 - Real scan outside the transaction (solution 2) - **Done**
+
+Solution 2 was built instead of the recommended solution 1. It closes the security gap without rules for who may see a pending file, and an infected file never gets a message row. The cost is that `/complete` waits for the scan. In a local probe, a 200 MB file took about 13 seconds.
+
+`/complete` now has three steps:
+
+1. **First transaction:** validate, finalize the objects, check their size and commit `UPLOAD_COMPLETED`.
+2. **No transaction:** `ClamAvMalwareScanService` streams each object to ClamAV. Each verdict is saved in its own short transaction.
+3. **Second transaction:** lock the rows again, require `SCAN_PASSED` on every file, check the user's permission again, then save the message.
+
+| Scan result | Stored status | Response | Object |
+| --- | --- | --- | --- |
+| Clean | `SCAN_PASSED` | the message | kept |
+| Malware | `SCAN_BLOCKED` | 400, also on every retry | deleted |
+| Error, timeout, ClamAV down | `SCAN_FAILED` | 503 | kept, so Retry scans it again |
+
+- **Audit:** `media_uploads` has `scan_status`, `scan_detail` (the malware's name or the error) and `scanned_at` (migration V20). A late result cannot overwrite a pass or a block.
+- **Open-in-view:** Spring keeps a request's database connection until the response is sent, even after the transaction ends. Splitting the transaction was therefore not enough. `OpenInViewConfig` turns this off for `/complete` only.
+- **Replacing a scanned file:** S3 upload URLs are also signed with `If-None-Match: *`, so they store a file only once. Part URLs are refused once the upload is completed.
+- **Limits:** ClamAV accepts files up to 210 MB. Raise its limits in `docker-compose.yml` together with `CHAT_MEDIA_MAX_SIZE_VIDEO_BYTES`, or larger files fail with 503. A file too complex to scan fully, such as a deeply nested archive, is reported as malware.
+
+Rollout:
+
+- Run migration V20 and start ClamAV before the new backend. Without ClamAV, every media message is refused with 503.
+- The storage's CORS rules must allow the `If-None-Match` request header. A browser tab with the old frontend cannot upload single-part files until it is reloaded.
+
+Tests: MED-051 and MED-059 to MED-062 in the [media-messages matrix](../../testing/features/media-messages/matrix.csv).
+
+## Known limits
+
+- Files of one message are scanned one after another, on the request thread. The timeout (`CHAT_MEDIA_MALWARE_SCAN_TIMEOUT`, 150 s) applies to each file. Solution 1 is the next step if this becomes too slow.
+- Files uploaded before this change were never scanned, although their messages say `SCAN_PASSED`.
+- The MinIO provider, kept for rollback, does not sign `If-None-Match`, so there a file can still be replaced until its URL expires.
+- `If-None-Match` was tested on RustFS. Check it on Cloudflare R2 before the production migration ([43](../tasks/43_OBJECT_STORAGE_REPLACEMENT.md)).
 
 ## Lesson (look back here)
 

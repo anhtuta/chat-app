@@ -7,11 +7,13 @@ import com.hello.mediaprocessing.model.ObjectStorageDownloadResult;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
@@ -26,11 +28,13 @@ public class S3ObjectStorageDownloader implements ObjectStorageDownloader {
 
     private final ObjectStorageProviderType providerType;
     private final String endpoint;
+    private final long maxSourceBytes;
     private final S3Client s3Client;
 
     public S3ObjectStorageDownloader(MediaProcessingStorageProperties storageProperties, S3Client s3Client) {
         this.providerType = storageProperties.getProvider();
         this.endpoint = storageProperties.getMinio().getEndpoint();
+        this.maxSourceBytes = storageProperties.getMaxSourceBytes();
         this.s3Client = s3Client;
     }
 
@@ -64,6 +68,7 @@ public class S3ObjectStorageDownloader implements ObjectStorageDownloader {
 
     /**
      * Downloads an object to a local file and returns metadata captured from the storage response.
+     * An object above {@code media-processing.storage.max-source-bytes} is refused.
      *
      * @param bucket bucket that contains the source object
      * @param objectKey object key to download
@@ -75,10 +80,19 @@ public class S3ObjectStorageDownloader implements ObjectStorageDownloader {
         try {
             HeadObjectResponse head = headObject(bucket, objectKey);
 
+            if (head.contentLength() != null && head.contentLength() > maxSourceBytes) {
+                throw sourceTooLarge(bucket, objectKey);
+            }
+
             long bytesCopied;
-            try (InputStream inputStream = s3Client.getObject(
+            try (ResponseInputStream<GetObjectResponse> inputStream = s3Client.getObject(
                     GetObjectRequest.builder().bucket(bucket).key(objectKey).build())) {
-                bytesCopied = Files.copy(inputStream, targetPath, StandardCopyOption.REPLACE_EXISTING);
+                bytesCopied = copyWithinLimit(inputStream, targetPath);
+                if (bytesCopied > maxSourceBytes) {
+                    // Closing alone would first read the rest of the object.
+                    inputStream.abort();
+                    throw sourceTooLarge(bucket, objectKey);
+                }
             }
             if (bytesCopied <= 0) {
                 // TODO: Replace the zero-byte corruption heuristic with decoder-level validation once Phase 4 metadata extraction is in place.
@@ -116,6 +130,35 @@ public class S3ObjectStorageDownloader implements ObjectStorageDownloader {
     /** Reads object metadata without transferring its content. */
     private HeadObjectResponse headObject(String bucket, String objectKey) {
         return s3Client.headObject(HeadObjectRequest.builder().bucket(bucket).key(objectKey).build());
+    }
+
+    /**
+     * Copies the stream to disk, stopping after the first byte above the limit. The object can be replaced after its
+     * metadata was read, so the metadata check alone is not enough.
+     *
+     * @return bytes written, which is more than the limit only when the object is too large
+     */
+    private long copyWithinLimit(InputStream inputStream, Path targetPath) throws IOException {
+        try (OutputStream outputStream = Files.newOutputStream(targetPath)) {
+            byte[] buffer = new byte[64 * 1024];
+            long copied = 0;
+            while (copied <= maxSourceBytes) {
+                int read = inputStream.read(buffer, 0, (int) Math.min(buffer.length, maxSourceBytes + 1 - copied));
+                if (read < 0) {
+                    break;
+                }
+                outputStream.write(buffer, 0, read);
+                copied += read;
+            }
+            return copied;
+        }
+    }
+
+    /** Builds the failure reported when the object is above the configured limit. */
+    private ObjectStorageDownloadException sourceTooLarge(String bucket, String objectKey) {
+        return new ObjectStorageDownloadException(
+                MediaProcessingFailureReason.SOURCE_TOO_LARGE,
+                "Source object is larger than " + maxSourceBytes + " bytes: " + bucket + "/" + objectKey);
     }
 
     /** Builds the failure reported when the bucket or object does not exist. */
