@@ -78,6 +78,9 @@ test("does not show a member count loaded by the previous account", async () => 
 // Record 59. Precondition: user A (alice) has a chat open. The fake page's input stands for everything the page holds.
 test("MSG-036 Changing the theme keeps the open chat", async () => {
   mockCheckAuth.mockResolvedValue({ authenticated: true, username: "alice", fullname: null });
+  vi.mocked(getGroupMembers).mockResolvedValue({
+    content: [], page: 0, size: 1, totalElements: 6, totalPages: 6, hasNext: true,
+  });
   render(<App />);
 
   // Step 1. A types a message and changes the theme.
