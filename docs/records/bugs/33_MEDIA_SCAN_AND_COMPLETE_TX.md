@@ -142,10 +142,10 @@ Solution 2 was built instead of the recommended solution 1. It closes the securi
 | Scan result | Stored status | Response | Object |
 | --- | --- | --- | --- |
 | Clean | `SCAN_PASSED` | the message | kept |
-| Malware | `SCAN_BLOCKED` | 400, also on every retry | deleted |
+| Malware | `SCAN_BLOCKED` | 400, also on every retry | deleted; stays if the delete fails (see Known limits) |
 | Error, timeout, ClamAV down | `SCAN_FAILED` | 503 | kept, so Retry scans it again |
 
-- **Audit:** `media_uploads` has `scan_status`, `scan_detail` (the malware's name or the error) and `scanned_at` (migration V20). A late result cannot overwrite a pass or a block.
+- **Audit:** `media_uploads` has `scan_status`, `scan_detail` (the malware's name or the error) and `scanned_at` (migration V20). A late result cannot overwrite a pass or a block: the stored verdict decides the response, and the late result deletes nothing.
 - **Open-in-view:** Spring keeps a request's database connection until the response is sent, even after the transaction ends. Splitting the transaction was therefore not enough. `OpenInViewConfig` turns this off for `/complete` only.
 - **Replacing a scanned file:** S3 upload URLs are also signed with `If-None-Match: *`, so they store a file only once. Part URLs are refused once the upload is completed.
 - **Limits:** ClamAV accepts files up to 210 MB. Raise its limits in `docker-compose.yml` together with `CHAT_MEDIA_MAX_SIZE_VIDEO_BYTES`, or larger files fail with 503. A file too complex to scan fully, such as a deeply nested archive, is reported as malware.
@@ -154,11 +154,13 @@ Rollout:
 
 - Run migration V20 and start ClamAV before the new backend. Without ClamAV, every media message is refused with 503.
 - The storage's CORS rules must allow the `If-None-Match` request header. A browser tab with the old frontend cannot upload single-part files until it is reloaded.
+- Upload URLs issued by the old backend are not signed with `If-None-Match`, so a file could be replaced after its scan. The old backend also saves messages without a real scan. Do not run old and new instances together: stop all old ones, wait for the upload URL lifetime (`CHAT_MEDIA_UPLOAD_URL_TTL_MINUTES`, 15 minutes by default), then start the new ones. Reloading a browser tab does not cancel a URL.
 
-Tests: MED-051 and MED-059 to MED-062 in the [media-messages matrix](../../testing/features/media-messages/matrix.csv).
+Tests: MED-051 and MED-059 to MED-063 in the [media-messages matrix](../../testing/features/media-messages/matrix.csv).
 
 ## Known limits
 
+- If storage refuses to delete an infected file, the file stays, and no retry deletes it. No message links to it. The backend logs `Failed to delete rejected object` with the object key; delete that object from the bucket by hand. `media_uploads` rows with `SCAN_BLOCKED` list the keys of all infected files.
 - Files of one message are scanned one after another, on the request thread. The timeout (`CHAT_MEDIA_MALWARE_SCAN_TIMEOUT`, 150 s) applies to each file. Solution 1 is the next step if this becomes too slow.
 - Files uploaded before this change were never scanned, although their messages say `SCAN_PASSED`.
 - The MinIO provider, kept for rollback, does not sign `If-None-Match`, so there a file can still be replaced until its URL expires.

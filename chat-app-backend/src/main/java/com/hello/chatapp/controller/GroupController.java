@@ -6,7 +6,7 @@ import com.hello.chatapp.dto.MarkGroupReadRequest;
 import com.hello.chatapp.dto.UpdateGroupRequest;
 import com.hello.chatapp.dto.UserResponse;
 import com.hello.chatapp.entity.User;
-import com.hello.chatapp.exception.UnauthorizedException;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -30,9 +30,11 @@ import java.util.stream.Collectors;
 public class GroupController {
 
     private final GroupService groupService;
+    private final CurrentUserService currentUserService;
 
-    public GroupController(GroupService groupService) {
+    public GroupController(GroupService groupService, CurrentUserService currentUserService) {
         this.groupService = groupService;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -95,10 +97,6 @@ public class GroupController {
     }
 
     private User getAuthenticatedUser(HttpSession session) {
-        User user = (User) session.getAttribute("user");
-        if (user == null) {
-            throw new UnauthorizedException("User is not authenticated");
-        }
-        return user;
+        return currentUserService.requireUser(session);
     }
 }

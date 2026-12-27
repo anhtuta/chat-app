@@ -12,9 +12,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.io.Serializable;
 import java.time.Instant;
 
+/**
+ * An account. Not {@code Serializable} on purpose: it holds the password hash, so it must not be stored in a session
+ * (record 58).
+ */
 @Entity
 @Table(name = "users", uniqueConstraints = {
         @UniqueConstraint(columnNames = "username")
@@ -22,9 +25,7 @@ import java.time.Instant;
 @Getter
 @Setter
 @NoArgsConstructor
-public class User implements Serializable {
-
-    private static final long serialVersionUID = 1763724157088L;
+public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

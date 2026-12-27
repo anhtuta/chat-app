@@ -5,6 +5,7 @@ import com.hello.chatapp.constant.MessageType;
 import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.Message;
 import com.hello.chatapp.entity.User;
+import com.hello.chatapp.service.CurrentUserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -24,11 +25,14 @@ public class WebSocketEventListener {
 
     private final SimpMessageSendingOperations messagingTemplate;
     private final CustomRabbitMQBrokerHandler rabbitMQBrokerHandler;
+    private final CurrentUserService currentUserService;
 
     public WebSocketEventListener(SimpMessageSendingOperations messagingTemplate,
-            CustomRabbitMQBrokerHandler rabbitMQBrokerHandler) {
+            CustomRabbitMQBrokerHandler rabbitMQBrokerHandler,
+            CurrentUserService currentUserService) {
         this.messagingTemplate = messagingTemplate;
         this.rabbitMQBrokerHandler = rabbitMQBrokerHandler;
+        this.currentUserService = currentUserService;
     }
 
     @EventListener
@@ -47,7 +51,7 @@ public class WebSocketEventListener {
 
         Map<String, Object> sessionAttributes = headerAccessor.getSessionAttributes();
         if (sessionAttributes != null) {
-            User user = (User) sessionAttributes.get("user");
+            User user = currentUserService.findUser(sessionAttributes).orElse(null);
             if (user != null) {
                 logger.info("User Disconnected : {}", user.getUsername());
                 // Create disconnect notification (not saved to DB)

@@ -7,8 +7,10 @@ import com.hello.chatapp.dto.MessageRequest;
 import com.hello.chatapp.dto.MessageResponse;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.ForbiddenException;
+import com.hello.chatapp.model.SessionUser;
 import com.hello.chatapp.repository.MessageRepository;
 import com.hello.chatapp.repository.UserRepository;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import com.hello.chatapp.service.GroupMembershipRealtimePublisher;
 import com.hello.chatapp.service.GroupMembershipService;
@@ -63,6 +65,7 @@ import static org.mockito.Mockito.verify;
         GroupService.class,
         GroupMembershipService.class,
         GroupAuthorizationService.class,
+        CurrentUserService.class,
         MessageService.class,
         SystemMessageService.class,
         WebSocketSecurityChannelInterceptor.class,
@@ -388,7 +391,7 @@ class WebSocketGroupAccessIntegrationTest {
     /** Handshake-style session map used by the inbound interceptor and controller. */
     private Map<String, Object> sessionAttributes(User user) {
         Map<String, Object> attributes = new HashMap<>();
-        attributes.put("user", user);
+        attributes.put(SessionUser.ATTRIBUTE, SessionUser.of(user));
         return attributes;
     }
 

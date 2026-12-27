@@ -20,6 +20,7 @@ interface AppRoutesProps {
 }
 
 interface RequireAuthProps {
+  isAuth: boolean;
   children: React.ReactNode;
 }
 
@@ -37,6 +38,19 @@ function LoginRoute({ isAuth, onLoginSuccess }: LoginRouteProps) {
   }
 
   return <LoginPage onLoginSuccess={onLoginSuccess} redirectTo={redirectTo} />;
+}
+
+/**
+ * Sends signed-out visitors to the login page. Keep it at module scope: a component defined inside another one is a new
+ * type on every render, so React would remount the whole chat (record 59).
+ */
+function RequireAuth({ isAuth, children }: RequireAuthProps) {
+  const location = useLocation();
+  if (!isAuth) {
+    const redirect = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
+  }
+  return <>{children}</>;
 }
 
 function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
@@ -109,15 +123,6 @@ function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
     );
   }
 
-  const RequireAuth = ({ children }: RequireAuthProps) => {
-    const location = useLocation();
-    if (!authState.isAuth) {
-      const redirect = `${location.pathname}${location.search}`;
-      return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
-    }
-    return <>{children}</>;
-  };
-
   return (
     <WebSocketProvider username={authState.isAuth ? authState.username : null}>
       <Routes>
@@ -132,7 +137,7 @@ function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
         <Route
           path="/group"
           element={
-            <RequireAuth>
+            <RequireAuth isAuth={authState.isAuth}>
               <Navigate to="/group/public" replace />
             </RequireAuth>
           }
@@ -140,7 +145,7 @@ function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
         <Route
           path="/group/:groupId"
           element={
-            <RequireAuth>
+            <RequireAuth isAuth={authState.isAuth}>
               <ChatPage
                 username={authState.username}
                 fullname={authState.fullname}

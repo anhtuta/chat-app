@@ -62,7 +62,7 @@ interface ChatAreaProps {
   hasMoreMessages: boolean;
   isConnected: boolean;
   username: string | null;
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string) => boolean;
   onMediaMessageDelivered?: (message: ChatMessage) => void;
   onMessageModerated?: (message: ChatMessage) => void;
   onLoadOlderMessages?: () => Promise<boolean>;
@@ -718,8 +718,8 @@ function ChatArea({
   };
 
   const handleSendText = (content: string) => {
-    onSendMessage(content);
     setMediaComposerError("");
+    return onSendMessage(content);
   };
 
   const handleSendMedia = () => {
@@ -813,6 +813,7 @@ function ChatArea({
         />
         <ChatMessageComposer
           chatName={chatName}
+          isConnected={isConnected}
           onSendMessage={handleSendText}
           onSendMedia={handleSendMedia}
           selectedMedia={selectedMedia}

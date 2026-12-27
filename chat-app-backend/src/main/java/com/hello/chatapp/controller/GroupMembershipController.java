@@ -12,7 +12,7 @@ import com.hello.chatapp.dto.TransferLeadershipRequest;
 import com.hello.chatapp.dto.UpdateGroupMemberRoleRequest;
 import com.hello.chatapp.dto.UserResponse;
 import com.hello.chatapp.entity.User;
-import com.hello.chatapp.exception.UnauthorizedException;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupMembershipService;
 import com.hello.chatapp.service.RateLimitService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,12 +44,15 @@ public class GroupMembershipController {
 
     private final GroupMembershipService groupMembershipService;
     private final RateLimitService rateLimitService;
+    private final CurrentUserService currentUserService;
 
     public GroupMembershipController(
             GroupMembershipService groupMembershipService,
-            RateLimitService rateLimitService) {
+            RateLimitService rateLimitService,
+            CurrentUserService currentUserService) {
         this.groupMembershipService = groupMembershipService;
         this.rateLimitService = rateLimitService;
+        this.currentUserService = currentUserService;
     }
 
     @GetMapping("/{groupId}/members")
@@ -213,10 +216,6 @@ public class GroupMembershipController {
     }
 
     private User getAuthenticatedUser(HttpSession session) {
-        User user = (User) session.getAttribute("user");
-        if (user == null) {
-            throw new UnauthorizedException("User is not authenticated");
-        }
-        return user;
+        return currentUserService.requireUser(session);
     }
 }

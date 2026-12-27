@@ -5,7 +5,9 @@ import com.hello.chatapp.dto.AuthResponse;
 import com.hello.chatapp.dto.UserRequest;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.BadRequestException;
+import com.hello.chatapp.model.SessionUser;
 import com.hello.chatapp.service.AuthService;
+import com.hello.chatapp.service.CurrentUserService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,10 +34,12 @@ import java.util.Collections;
 public class AuthController {
 
     private final AuthService authService;
+    private final CurrentUserService currentUserService;
 
     @Autowired
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CurrentUserService currentUserService) {
         this.authService = authService;
+        this.currentUserService = currentUserService;
     }
 
     @PostMapping("/register")
@@ -86,26 +90,20 @@ public class AuthController {
     }
 
     /**
-     * Returns whether the current request has an authenticated session user.
-     * When authenticated, includes username from the security context and fullname from the session {@code user}.
+     * Returns whether the current session belongs to an existing account, with its username and current fullname.
+     * A deleted account counts as signed out: the protected endpoints refuse it, so the frontend must show the login.
      */
     @GetMapping("/check")
     public ResponseEntity<AuthCheckResponse> checkAuth(HttpSession session) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication != null && authentication.isAuthenticated()
-                && !authentication.getName().equals("anonymousUser")) {
-            User user = (User) session.getAttribute("user");
-            return ResponseEntity.ok(AuthCheckResponse.builder()
-                    .authenticated(true)
-                    .username(authentication.getName())
-                    .fullname(user != null ? user.getFullname() : null)
-                    .build());
-        } else {
-            return ResponseEntity.ok(AuthCheckResponse.builder()
-                    .authenticated(false)
-                    .build());
-        }
+        return ResponseEntity.ok(currentUserService.findUser(session)
+                .map(user -> AuthCheckResponse.builder()
+                        .authenticated(true)
+                        .username(user.getUsername())
+                        .fullname(user.getFullname())
+                        .build())
+                .orElseGet(() -> AuthCheckResponse.builder()
+                        .authenticated(false)
+                        .build()));
     }
 
     /**
@@ -137,7 +135,7 @@ public class AuthController {
         // Store SecurityContext in session
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, securityContext);
 
-        // Store user object in session
-        session.setAttribute("user", user);
+        // Store only the id and username: the User entity holds the password hash
+        session.setAttribute(SessionUser.ATTRIBUTE, SessionUser.of(user));
     }
 }

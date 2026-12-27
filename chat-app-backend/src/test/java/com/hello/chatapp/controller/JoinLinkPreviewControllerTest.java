@@ -5,6 +5,7 @@ import com.hello.chatapp.config.SecurityConfig;
 import com.hello.chatapp.constant.JoinLinkStatus;
 import com.hello.chatapp.dto.JoinLinkPreviewResponse;
 import com.hello.chatapp.exception.TooManyRequestsException;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupMembershipService;
 import com.hello.chatapp.service.RateLimitService;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,9 @@ class JoinLinkPreviewControllerTest {
 
     @MockitoBean
     private RateLimitService rateLimitService;
+
+    @MockitoBean
+    private CurrentUserService currentUserService;
 
     /** A signed-out user gets the preview. */
     @Test

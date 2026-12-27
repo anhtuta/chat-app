@@ -3,6 +3,8 @@ package com.hello.chatapp.interceptor;
 import com.hello.chatapp.constant.GroupPermission;
 import com.hello.chatapp.entity.User;
 import com.hello.chatapp.exception.ForbiddenException;
+import com.hello.chatapp.model.SessionUser;
+import com.hello.chatapp.service.CurrentUserService;
 import com.hello.chatapp.service.GroupAuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,8 +19,10 @@ import org.springframework.messaging.support.MessageBuilder;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,6 +37,9 @@ class GroupTopicAccessRevocationInterceptorTest {
     private GroupAuthorizationService groupAuthorizationService;
 
     @Mock
+    private CurrentUserService currentUserService;
+
+    @Mock
     private MessageChannel channel;
 
     private GroupTopicAccessRevocationInterceptor interceptor;
@@ -40,7 +47,7 @@ class GroupTopicAccessRevocationInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new GroupTopicAccessRevocationInterceptor(groupAuthorizationService);
+        interceptor = new GroupTopicAccessRevocationInterceptor(groupAuthorizationService, currentUserService);
         user = new User();
         user.setId(1L);
         user.setUsername("alice");
@@ -51,6 +58,7 @@ class GroupTopicAccessRevocationInterceptorTest {
      */
     @Test
     void preSend_activeMember_keepsMessage() {
+        when(currentUserService.findUser(anyMap())).thenReturn(Optional.of(user));
         Message<byte[]> message = buildMessage("/topic/group.100", user);
 
         Message<?> result = interceptor.preSend(message, channel);
@@ -64,6 +72,7 @@ class GroupTopicAccessRevocationInterceptorTest {
      */
     @Test
     void preSend_revokedMember_dropsMessage() {
+        when(currentUserService.findUser(anyMap())).thenReturn(Optional.of(user));
         Message<byte[]> message = buildMessage("/topic/group.100", user);
         when(groupAuthorizationService.requirePermission(user, 100L, GroupPermission.READ_MESSAGES))
                 .thenThrow(new ForbiddenException("You are not a member of this group"));
@@ -90,7 +99,7 @@ class GroupTopicAccessRevocationInterceptorTest {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.MESSAGE);
         accessor.setDestination(destination);
         Map<String, Object> sessionAttributes = new HashMap<>();
-        sessionAttributes.put("user", sessionUser);
+        sessionAttributes.put(SessionUser.ATTRIBUTE, SessionUser.of(sessionUser));
         accessor.setSessionAttributes(sessionAttributes);
         accessor.setLeaveMutable(true);
         return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());

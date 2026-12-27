@@ -74,7 +74,7 @@ authenticateUser(user, session);  // session parameter triggers session creation
 - Key-value pairs stored in `HttpSession` object
 - In your code, you store:
   - `SecurityContext` (Spring Security authentication info)
-  - `user` (User entity)
+  - `user` (`SessionUser`: id and username only, see [58](../bugs/58_PASSWORD_HASH_IN_SESSION.md))
   - `username` (String)
 
 **Client-side:**
@@ -150,7 +150,7 @@ In your `SecurityConfig`:
 
 ### 8. **Important Notes**
 
-- **Session is server-side**: All session data lives on the server (in this app: **Redis** via Spring Session, namespace `chatapp`)
+- **Session is server-side**: All session data lives on the server (in this app: **Redis** via Spring Session, namespace `chatapp:v2`)
 - **Cookie is just an identifier**: The session cookie only contains the session ID, not the actual data. With Spring Session Redis the default name is typically `SESSION`, and this app overrides it to `CHATAPP_SESSION`
 - **Automatic**: You don't manually create cookies - Spring Session / the servlet container handles it
 - **Secure by default**: Cookies are HttpOnly (not accessible via JavaScript)
@@ -184,7 +184,7 @@ Giả sử set `server.servlet.session.timeout=120s` (2 phút).
 With Spring Session’s default Redis repository (`RedisSessionRepository`):
 
 1. Browser sends the session cookie on an HTTP request (`/api/**`, SockJS `/ws` handshake/reconnect, etc.).
-2. Spring Session loads `chatapp:sessions:<id>` from Redis.
+2. Spring Session loads `chatapp:v2:sessions:<id>` from Redis.
 3. The request updates `lastAccessedTime` on the session.
 4. At the end of the request (`flush-mode: on_save`), Spring Session writes the delta and sets Redis expiry roughly to:
 
@@ -212,7 +212,7 @@ So: an idle browser with no HTTP session access will expire; an open tab that ke
 
 #### How to verify true expiry
 
-1. Note the session UUID under `chatapp:sessions:<id>`.
+1. Note the session UUID under `chatapp:v2:sessions:<id>`.
 2. Close all app tabs (no SockJS reconnect / API traffic).
 3. Wait longer than `timeout` → key should disappear and **stay** gone.
 4. If TTL resets and the UUID is unchanged, that was sliding renewal, not resurrection.
@@ -242,17 +242,14 @@ session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEX
 - Spring Security retrieves it automatically on each HTTP request via its filter chain (`HttpSessionSecurityContextRepository`), loads it into `SecurityContextHolder`, and makes it available via `SecurityContextHolder.getContext()`.
 
 - We use it in:
-  1. `checkAuth()` endpoint — reads from `SecurityContextHolder.getContext().getAuthentication()`
-  2. Spring Security authorization — `.authenticated()` checks use the `SecurityContext`
-  3. `WebSocketHandshakeInterceptor` — fallback when the user object isn't in session
+  1. Spring Security authorization — `.authenticated()` checks use the `SecurityContext`
+  2. `WebSocketHandshakeInterceptor` — fallback when the user object isn't in session
 
 We need it because:
 
 1. Spring Security's authorization checks (`.authenticated()` in `SecurityConfig`) rely on the SecurityContext being in the session.
-2. The `/check` endpoint uses `SecurityContextHolder.getContext().getAuthentication()`.
-3. It's the standard Spring Security pattern for session-based authentication.
+2. It's the standard Spring Security pattern for session-based authentication.
 
 We could simplify by removing it and using only the user object, but that would require:
 
-- Changing `checkAuth()` to read from the session instead of `SecurityContextHolder`
 - Ensuring Spring Security's `.authenticated()` checks still work (they may not without a SecurityContext)

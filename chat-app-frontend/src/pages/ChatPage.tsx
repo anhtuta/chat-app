@@ -122,6 +122,8 @@ function ChatPage({
   const lastMarkedMessagePerGroupRef = useRef<Map<number, number>>(new Map());
 
   const currentChatIdRef = useRef<ChatRouteId>("public");
+  // Counts chat openings, so a late response from an earlier visit to the same chat is ignored.
+  const chatVisitRef = useRef(0);
   const {
     isConnected: wsConnected,
     subscribeSingleGroup,
@@ -399,6 +401,12 @@ function ChatPage({
   }, [currentGroupId]);
 
   const switchToChat = async (chatId: ChatRouteId, chatName: string) => {
+    if (currentChatIdRef.current !== chatId) {
+      // Messages can arrive while this chat is closed, so reopening it must not reuse a pending request.
+      inFlightInitialMessageLoads.delete(currentChatIdRef.current);
+    }
+    chatVisitRef.current += 1;
+
     // Update ref immediately so subscriptions can use the latest value
     currentChatIdRef.current = chatId;
 
@@ -446,6 +454,7 @@ function ChatPage({
     targetChatId: ChatRouteId,
     { prepend = false, cursor = null }: { prepend?: boolean; cursor?: MessageCursor | null } = {},
   ) => {
+    const visit = chatVisitRef.current;
     if (prepend) {
       setIsLoadingOlder(true);
     } else {
@@ -461,7 +470,7 @@ function ChatPage({
         })
         : await fetchLatestMessages(targetChatId, MESSAGE_PAGE_SIZE);
 
-      if (currentChatIdRef.current !== targetChatId) {
+      if (chatVisitRef.current !== visit) {
         return [];
       }
 
@@ -498,7 +507,7 @@ function ChatPage({
       console.error("Error loading messages:", error);
       return [];
     } finally {
-      if (currentChatIdRef.current === targetChatId) {
+      if (chatVisitRef.current === visit) {
         if (prepend) {
           setIsLoadingOlder(false);
         } else {
@@ -525,16 +534,16 @@ function ChatPage({
     return olderMessages.length > 0;
   };
 
-  const sendMessage = (content: string) => {
+  /** Returns whether the message was sent, so the composer keeps the text otherwise. */
+  const sendMessage = (content: string): boolean => {
     if (!content.trim() || !wsConnected) {
-      return;
+      return false;
     }
 
     if (currentChatId === "public") {
-      sendWebSocketMessage("/app/chat.send", { content });
-    } else {
-      sendWebSocketMessage("/app/group.send", { content, groupId: Number(currentChatId) });
+      return sendWebSocketMessage("/app/chat.send", { content });
     }
+    return sendWebSocketMessage("/app/group.send", { content, groupId: Number(currentChatId) });
   };
 
   const handleGroupCreated = (newGroup: ChatGroup) => {
@@ -712,7 +721,10 @@ function fetchLatestMessages(chatId: ChatRouteId, size: number): Promise<ChatMes
   }
 
   const request = getMessagePage(chatId, { size }).finally(() => {
-    inFlightInitialMessageLoads.delete(chatId);
+    // Leaving the chat may have removed this request, and a newer one may have taken its place.
+    if (inFlightInitialMessageLoads.get(chatId) === request) {
+      inFlightInitialMessageLoads.delete(chatId);
+    }
   });
   inFlightInitialMessageLoads.set(chatId, request);
   return request;
