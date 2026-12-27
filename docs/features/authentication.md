@@ -34,7 +34,7 @@ After the handshake, the WebSocket uses that copy of `user`. It does not look up
 - Session idle timeout: `spring.session.timeout: 12h` (sliding).
 - Cookie name: `CHATAPP_SESSION`, configurable with `CHAT_SESSION_COOKIE_NAME`.
 - Every user gets the single app role `ROLE_USER`; nothing checks it. Per-group permissions are in [group roles and permissions](./group-roles-and-permissions.md).
-- If the account of an open session is deleted, its API requests get 401.
+- If the account of an open session is deleted, the auth check reports it as signed out, and API requests that load the account get 401. Endpoints that do not load it, such as the public chat history, still answer until the session expires.
 - Failed login or registration returns a 4xx `ErrorResponse` JSON body.
 
 ## Known gaps
