@@ -1,6 +1,6 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
 import type { ChatAttachment, MessageType } from "../../types/chat";
+import MediaCard from "./MediaCard";
 import { formatBytes, formatDuration, getAttachmentDisplayUrl } from "./mediaUtils";
 
 interface InlineVideoProps {
@@ -21,25 +21,23 @@ function InlineVideo({ attachment, messageType }: InlineVideoProps) {
 
   return (
     <div className="inline-video-wrapper">
-      <Box className="chat-message-video-card">
+      <MediaCard>
         {videoUrl ? (
           <video
-            className="chat-message-video"
+            className="max-h-80 min-h-45 w-full rounded-control bg-[black]"
             controls
             preload="metadata"
             poster={attachment.posterUrl || attachment.thumbnailUrl || undefined}
             src={videoUrl}
           />
         ) : (
-          <Box className="chat-message-media-fallback">
-            <Typography variant="body2">Video preview unavailable</Typography>
-          </Box>
+          <p className="rounded-lg bg-surface-raised p-4 text-sm text-text-secondary">Video preview unavailable</p>
         )}
-        <Typography variant="caption" className="chat-message-attachment-meta">
+        <p className="text-xs/5 opacity-80">
           {attachment.originalFilename}
           {metadataParts.length ? ` • ${metadataParts.join(" • ")}` : ""}
-        </Typography>
-      </Box>
+        </p>
+      </MediaCard>
     </div>
   );
 }

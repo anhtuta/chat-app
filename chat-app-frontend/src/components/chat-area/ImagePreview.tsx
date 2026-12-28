@@ -1,8 +1,10 @@
 import React, { useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Box, IconButton, Typography } from "@mui/material";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
-import "./ImagePreview.css";
+
+/** Not IconButton: white on a dark backdrop in every theme. z-1 keeps it above the image on small screens. */
+const BUTTON_CLASSES =
+  "fixed z-1 flex cursor-pointer rounded-full border-0 bg-[rgb(255_255_255/0.12)] p-3 text-[white] outline-[white] hover:bg-[rgb(255_255_255/0.22)] focus-visible:outline-2";
 
 const FOCUSABLE_ELEMENTS_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -161,75 +163,72 @@ function ImagePreview({
   return createPortal(
     <div
       ref={dialogRef}
-      className="image-preview-wrapper"
+      className="image-preview-wrapper fixed inset-0 flex cursor-pointer items-center justify-center bg-[rgb(0_0_0/0.88)]"
       role="dialog"
       aria-modal="true"
       aria-label="Image preview"
       tabIndex={-1}
       onClick={onClose}
     >
-      <IconButton
+      <button
+        type="button"
         ref={closeButtonRef}
-        className="image-preview-close-button"
+        className={`${BUTTON_CLASSES} top-4 right-4`}
         onClick={onClose}
         title="Close"
         aria-label="Close"
-        size="large"
-        sx={{ position: "fixed", top: 16, right: 16, left: "auto", bottom: "auto" }}
       >
         <XIcon />
-      </IconButton>
+      </button>
 
       {hasMultiple ? (
-        <IconButton
-          className="image-preview-nav-button image-preview-prev-button"
+        <button
+          type="button"
+          className={`${BUTTON_CLASSES} top-1/2 left-4 -translate-y-1/2`}
           onClick={(event) => {
             event.stopPropagation();
             showPrevious();
           }}
           title="Previous image"
           aria-label="Previous image"
-          size="large"
-          sx={{ position: "fixed", top: "50%", left: 16, right: "auto", transform: "translateY(-50%)" }}
         >
           <ChevronLeftIcon size={35} />
-        </IconButton>
+        </button>
       ) : null}
 
       {hasMultiple ? (
-        <IconButton
-          className="image-preview-nav-button image-preview-next-button"
+        <button
+          type="button"
+          className={`${BUTTON_CLASSES} top-1/2 right-4 -translate-y-1/2`}
           onClick={(event) => {
             event.stopPropagation();
             showNext();
           }}
           title="Next image"
           aria-label="Next image"
-          size="large"
-          sx={{ position: "fixed", top: "50%", right: 16, left: "auto", transform: "translateY(-50%)" }}
         >
           <ChevronRightIcon size={35} />
-        </IconButton>
+        </button>
       ) : null}
 
-      <Box className="image-preview-content">
+      <div className="pointer-events-none flex max-h-[96vh] max-w-[min(96vw,1400px)] flex-col items-center gap-3 px-18 pt-14 pb-6 text-[white]">
         <img
           src={currentImage.url}
           alt={currentImage.alt}
-          className="image-preview-image"
+          className="pointer-events-auto block max-h-[calc(96vh-100px)] max-w-full cursor-default rounded-lg object-contain select-none"
           onClick={(event) => event.stopPropagation()}
         />
         {currentImage.originalFilename ? (
-          <Typography variant="body2" className="image-preview-filename" title={currentImage.originalFilename}>
+          <p className="max-w-[min(90vw,800px)] truncate text-center text-sm opacity-92" title={currentImage.originalFilename}>
             {currentImage.originalFilename}
-          </Typography>
+          </p>
         ) : null}
         {hasMultiple ? (
-          <Typography variant="caption" className="image-preview-counter">
+          <p className="text-xs/5 opacity-85">
             {safeIndex + 1} / {images.length}
-          </Typography>
+          </p>
         ) : null}
-      </Box>
+      </div>
     </div>,
     document.body,
   );

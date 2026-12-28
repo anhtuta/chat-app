@@ -1,11 +1,10 @@
 import React from "react";
-import { IconButton } from "@mui/material";
 import { InfoIcon } from "lucide-react";
 import { useGroupMemberCount } from "../../hooks/useGroupMemberCount";
 import { getAvatarTint, PUBLIC_CHAT_TINT } from "../../theme/avatarTints";
 import InitialsAvatar from "../InitialsAvatar";
+import { IconButton } from "../ui/IconButton";
 import ReconnectBanner from "./ReconnectBanner";
-import "./ChatAreaHeader.css";
 
 interface ChatAreaHeaderProps {
   chatId: "public" | number;
@@ -40,20 +39,22 @@ function ChatAreaHeader({
   }
 
   return (
-    <div className="chat-area-header-wrapper">
-      <header className="chat-area-header">
+    <div className="chat-area-header-wrapper shrink-0">
+      <header className="flex h-17 items-center gap-3 border-b border-border bg-surface-raised px-5">
         <InitialsAvatar name={chatName} tint={isPublic ? PUBLIC_CHAT_TINT : getAvatarTint(chatId)} />
-        <div className="chat-area-header-text">
-          <h1 title={chatName}>{chatName}</h1>
-          <p>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base/normal font-bold" title={chatName}>
+            {chatName}
+          </h1>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[13px]/normal text-text-muted">
             {audience ? <span>{audience}</span> : null}
             {audience ? <span aria-hidden="true">·</span> : null}
-            <span className={`chat-area-header-dot ${isConnected ? "connected" : "reconnecting"}`} />
+            <span className={`size-2 rounded-full ${isConnected ? "bg-status-success-text" : "bg-status-warning"}`} />
             <span>{isConnected ? "Connected" : "Reconnecting"}</span>
           </p>
         </div>
         {isPublic ? null : (
-          <IconButton onClick={onOpenGroupDetails} title="Group details" aria-label="Group details">
+          <IconButton label="Group details" onClick={onOpenGroupDetails}>
             <InfoIcon size={20} />
           </IconButton>
         )}

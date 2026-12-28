@@ -2,7 +2,6 @@ import React from "react";
 import type { ThemeId, ThemeOption } from "../types/theme";
 import InitialsAvatar from "./InitialsAvatar";
 import AccountMenu from "./sidebar/AccountMenu";
-import "./SidebarUserDetails.css";
 
 interface SidebarUserDetailsProps {
   username?: string | null;
@@ -18,13 +17,13 @@ function SidebarUserDetails({ username, fullname, ...accountMenuProps }: Sidebar
   const displayName = fullname?.trim() || displayUsername;
 
   return (
-    <div className="sidebar-user-details-wrapper">
+    <div className="sidebar-user-details-wrapper flex shrink-0 items-center gap-2.5 border-t border-border px-4 py-3">
       <InitialsAvatar name={displayName} shape="round" size={36} />
-      <div className="sidebar-user-details-text">
-        <span className="sidebar-user-details-fullname" title={displayName}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm/normal font-semibold" title={displayName}>
           {displayName}
         </span>
-        <span className="sidebar-user-details-username" title={`@${displayUsername}`}>
+        <span className="truncate text-xs/normal text-text-muted" title={`@${displayUsername}`}>
           @{displayUsername}
         </span>
       </div>

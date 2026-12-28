@@ -129,8 +129,7 @@ function InvitePreviewCard({ token, isAuthenticated }: InvitePreviewCardProps) {
     <div className="invite-preview-card-wrapper">
       <Card>
         <p className="text-[13px] font-semibold tracking-[0.06em] text-text-muted uppercase">You're invited to join</p>
-        {/* "!" because InitialsAvatar.css is outside Tailwind's layers. */}
-        <div className="flex items-center gap-4 [&>.initials-avatar-wrapper]:text-[22px]!">
+        <div className="flex items-center gap-4">
           <InitialsAvatar name={groupName} tint={getAvatarTint(groupName)} size={56} />
           <div>
             <h1 className="text-2xl/normal font-bold wrap-anywhere">{groupName}</h1>

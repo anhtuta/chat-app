@@ -1,11 +1,11 @@
 import React, { useMemo } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import type { ChatMessage } from "../../types/chat";
 import { groupMessages } from "../../utils/groupMessages";
+import { Button } from "../ui/Button";
+import { Spinner } from "../ui/Spinner";
 import ChatMessageItem from "./ChatMessageItem";
 import DayDivider from "./DayDivider";
 import { type DisplayChatMessage, getPendingLocalId } from "./displayChatMessage";
-import "./ChatMessageList.css";
 
 interface ChatMessageListProps {
   chatMessagesRef: React.RefObject<HTMLDivElement | null>;
@@ -76,20 +76,22 @@ function ChatMessageList({
   });
 
   return (
-    <div className="chat-message-list-wrapper">
+    <div className="chat-message-list-wrapper flex min-h-0 flex-1 flex-col overflow-hidden">
       {isLoading && (
-        <Box className="chat-message-list-loading-header">
-          <CircularProgress size={24} />
+        // chat-message-list-loading-header has no styles; the e2e screenshot script waits for it.
+        <div className="chat-message-list-loading-header flex items-center justify-center gap-2 p-4">
+          <div className="text-primary">
+            <Spinner label="Loading previous messages" />
+          </div>
           Loading previous messages
-        </Box>
+        </div>
       )}
 
-      <Box className="chat-message-list-container" ref={chatMessagesRef} onScroll={onScroll}>
-        <div className="chat-message-list-content" ref={messagesContentRef}>
+      <div className="flex-1 overflow-y-auto px-7 pt-1 pb-5" ref={chatMessagesRef} onScroll={onScroll}>
+        <div ref={messagesContentRef}>
           {showLoadOlderFallback && !isLoadingOlder && (
-            <Box className="chat-message-list-load-older-action">
+            <div className="flex justify-center pt-1 pb-3">
               <Button
-                type="button"
                 variant="outlined"
                 size="small"
                 title="Load older messages"
@@ -98,23 +100,23 @@ function ChatMessageList({
               >
                 Load older messages
               </Button>
-            </Box>
+            </div>
           )}
 
           {isLoadingOlder && (
-            <Box className="chat-message-list-loading-older-container">
-              <CircularProgress size={24} />
-              <Typography variant="body2" className="chat-message-list-loading-older-text">
-                Loading older messages...
-              </Typography>
-            </Box>
+            <div className="flex flex-col items-center gap-2 py-4">
+              <div className="text-primary">
+                <Spinner label="Loading older messages" />
+              </div>
+              <p className="text-sm text-text-secondary">Loading older messages...</p>
+            </div>
           )}
 
           {rows}
 
           <div ref={messagesEndRef} />
         </div>
-      </Box>
+      </div>
     </div>
   );
 }

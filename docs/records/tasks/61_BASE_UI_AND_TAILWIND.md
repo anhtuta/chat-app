@@ -1,6 +1,6 @@
 # Replace MUI with Base UI and Tailwind CSS
 
-> Status: in progress (phases 1 to 3 are done, the sidebar and chat area are next)
+> Status: in progress (phases 1 to 4 are done, removing MUI is next)
 
 ## Current Problem
 
@@ -182,7 +182,41 @@ JavaScript is now 848 kB (270 kB gzipped). This is the peak: MUI is still in the
 | Leave group | ![](../photo/61_3_leave-group_before.png) | ![](../photo/61_3_leave-group_after.png) |
 | Leave group, Dark Purple | ![](../photo/61_3_darkPurple_leave-group_before.png) | ![](../photo/61_3_darkPurple_leave-group_after.png) |
 
-### Phase 4 - Sidebar and chat area
+### Phase 4 - Sidebar and chat area - **Done**
+
+What changed:
+
+- The sidebar, the account menu, the chat header, the message list, media messages, the composer and the image preview use the ui components and Tailwind. Their eight CSS files are gone, and `App.css` only holds the page basics.
+- New `Popover` and `ProgressBar` in `components/ui/`. `IconButton` has a filled `primary` tone and a `square` shape, `Button` a `plain` variant for text on a colored background, and `TextField` a `small` size and a `startAdornment`.
+- `MediaCard` is the box around an attachment. Its color depends on whether the message was sent or received, through `data-side` on the bubble.
+- The composer is a plain `textarea` that grows with `field-sizing`. Browsers without it grow with line breaks, but not with a long line that wraps.
+- `ImagePreview` keeps its own focus handling; only its look moved.
+- A few class names without styles are left (`sidebar-badge`, `sidebar-group-list`, `chat-message-list-loading-header`, `chat-message-system-message`), because tests look for them.
+
+Visible differences: text lines are up to 2 px taller, message text is slightly narrower (MUI added letter spacing), the Edit and Delete buttons on a message are a little larger, the edit box has the focus ring of the other fields, Save shows "Saving..." instead of a spinner, and the account menu lines up with its button.
+
+Checks: frontend tests, lint, typecheck, build, and the e2e login and chat tests that don't write data pass. In a browser, with every write request stubbed: account menu focus and closing, composer growth, loading older messages, a failed edit, a failed and a running upload, the lost connection banner, and the keyboard in the image preview. The `@mutate` specs were not run: they need an ephemeral stack.
+
+JavaScript is now 730 kB (237 kB gzipped), down from 848 kB.
+
+| Screen | Before | After |
+|--------|--------|-------|
+| Chat | ![](../photo/61_4_chat_before.png) | ![](../photo/61_4_chat_after.png) |
+| Chat, Dark Purple | ![](../photo/61_4_darkPurple_chat_before.png) | ![](../photo/61_4_darkPurple_chat_after.png) |
+| Account menu | ![](../photo/61_4_account-menu_before.png) | ![](../photo/61_4_account-menu_after.png) |
+| Account menu, Dark Purple | ![](../photo/61_4_darkPurple_account-menu_before.png) | ![](../photo/61_4_darkPurple_account-menu_after.png) |
+| Search without matches | ![](../photo/61_4_search-empty_before.png) | ![](../photo/61_4_search-empty_after.png) |
+| Search without matches, Dark Purple | ![](../photo/61_4_darkPurple_search-empty_before.png) | ![](../photo/61_4_darkPurple_search-empty_after.png) |
+| Media messages | ![](../photo/61_4_media-messages_before.png) | ![](../photo/61_4_media-messages_after.png) |
+| Media messages, Dark Purple | ![](../photo/61_4_darkPurple_media-messages_before.png) | ![](../photo/61_4_darkPurple_media-messages_after.png) |
+| Attachments to send | ![](../photo/61_4_media-draft_before.png) | ![](../photo/61_4_media-draft_after.png) |
+| Attachments to send, Dark Purple | ![](../photo/61_4_darkPurple_media-draft_before.png) | ![](../photo/61_4_darkPurple_media-draft_after.png) |
+| Edit message | ![](../photo/61_4_edit-message_before.png) | ![](../photo/61_4_edit-message_after.png) |
+| Edit message, Dark Purple | ![](../photo/61_4_darkPurple_edit-message_before.png) | ![](../photo/61_4_darkPurple_edit-message_after.png) |
+| Delete message | ![](../photo/61_4_delete-message_before.png) | ![](../photo/61_4_delete-message_after.png) |
+| Delete message, Dark Purple | ![](../photo/61_4_darkPurple_delete-message_before.png) | ![](../photo/61_4_darkPurple_delete-message_after.png) |
+| Image preview | ![](../photo/61_4_image-preview_before.png) | ![](../photo/61_4_image-preview_after.png) |
+| Image preview, Dark Purple | ![](../photo/61_4_darkPurple_image-preview_before.png) | ![](../photo/61_4_darkPurple_image-preview_after.png) |
 
 ### Phase 5 - Remove MUI
 

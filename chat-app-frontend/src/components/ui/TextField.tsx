@@ -14,7 +14,7 @@ const HINT_CLASSES: Record<TextFieldHint["tone"], string> = {
 
 type InputProps = Pick<
   React.ComponentProps<"input">,
-  "autoComplete" | "disabled" | "inputMode" | "maxLength" | "min" | "onKeyDown" | "placeholder" | "required" | "step"
+  "autoComplete" | "autoFocus" | "disabled" | "inputMode" | "maxLength" | "min" | "onKeyDown" | "placeholder" | "required" | "step"
 >;
 
 interface TextFieldProps extends InputProps {
@@ -30,6 +30,9 @@ interface TextFieldProps extends InputProps {
   rows?: { min: number; max: number };
   /** Shown under the input. The error tone also marks the field as invalid. */
   hint?: TextFieldHint | null;
+  size?: "small" | "medium";
+  /** Shown inside the input's box, before the text. */
+  startAdornment?: React.ReactNode;
   /** Shown inside the input's box, after the text. */
   endAdornment?: React.ReactNode;
 }
@@ -43,6 +46,8 @@ export function TextField({
   onChange,
   rows,
   hint,
+  size = "medium",
+  startAdornment,
   endAdornment,
   disabled,
   ...inputProps
@@ -62,13 +67,14 @@ export function TextField({
         {label}
         {isOptional ? <span className="font-normal text-text-muted"> (optional)</span> : null}
       </Field.Label>
-      <div className={`flex min-h-11 items-center rounded-control border bg-surface-soft ${boxClasses}`}>
+      <div className={`flex ${size === "small" ? "min-h-9.25 text-sm" : "min-h-11 text-base"} items-center rounded-control border bg-surface-soft ${boxClasses}`}>
+        {startAdornment ? <div className="flex pl-3.5 text-text-muted">{startAdornment}</div> : null}
         <Field.Control
           {...inputProps}
           value={value}
           onValueChange={onChange}
           render={rows ? <textarea rows={rows.min} style={getTextAreaHeight(rows)} /> : undefined}
-          className={`min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent px-3.5 font-sans text-base text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100 disabled:text-text-muted ${rows ? "field-sizing-content resize-none py-2.5" : ""}`}
+          className={`min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent font-sans text-[length:inherit] leading-[inherit] text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100 disabled:text-text-muted ${startAdornment ? "px-2" : "px-3.5"} ${rows ? "field-sizing-content resize-none py-2.5" : ""}`}
         />
         {endAdornment ? <div className="pr-3.5">{endAdornment}</div> : null}
       </div>

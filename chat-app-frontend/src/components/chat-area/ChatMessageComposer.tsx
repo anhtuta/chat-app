@@ -1,15 +1,11 @@
 import React, { useRef, useState } from "react";
-import {
-  Box,
-  Button,
-  IconButton,
-  InputBase,
-  Typography,
-} from "@mui/material";
 import { PaperclipIcon, SendHorizontalIcon, XIcon } from "lucide-react";
 import type { PendingChatAttachment } from "../../types/chat";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 import { formatBytes } from "./mediaUtils";
-import "./ChatMessageComposer.css";
+
+const MAX_INPUT_LINES = 6;
 
 interface ChatMessageComposerProps {
   chatName: string;
@@ -62,7 +58,7 @@ function ChatMessageComposer({
     }
   };
 
-  const handleKeyPress = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleKeyPress = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleSend();
@@ -70,122 +66,105 @@ function ChatMessageComposer({
   };
 
   return (
-    <div className="chat-message-composer-wrapper">
-      <Box className="chat-message-composer-container">
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="chat-message-file-input"
-          onChange={handleFileInputChange}
-        />
-        {(hasSelectedMedia || mediaError) && (
-          <Box className="chat-message-media-draft-panel">
-            {hasSelectedMedia && (
+    <div className="chat-message-composer-wrapper w-full shrink-0 px-7 pt-3 pb-4">
+      <div className="rounded-2xl border border-border-strong bg-surface-raised p-2 shadow-[0_2px_8px_var(--color-shadow)] focus-within:border-primary">
+        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInputChange} />
+        {hasSelectedMedia || mediaError ? (
+          <div className="mb-3 rounded-control border border-border bg-surface p-3">
+            {hasSelectedMedia ? (
               <>
-                <Box className="chat-message-media-draft-header">
-                  <Typography variant="subtitle2" className="chat-message-media-draft-title">
-                    Ready to send
-                  </Typography>
-                  <Button size="small" onClick={onClearSelectedMedia}>
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Ready to send</p>
+                  <Button variant="text" size="small" onClick={onClearSelectedMedia}>
                     Clear all
                   </Button>
-                </Box>
-                <Box className="chat-message-media-draft-list">
+                </div>
+                <div className="flex flex-wrap gap-2.5">
                   {selectedMedia.map((attachment) => (
-                    <Box key={attachment.localId} className="chat-message-media-draft-card">
-                      {attachment.localPreviewUrl ? (
-                        attachment.mimeType.startsWith("image/") ? (
-                          <img
-                            src={attachment.localPreviewUrl}
-                            alt={attachment.originalFilename}
-                            className="chat-message-media-draft-preview"
-                          />
-                        ) : attachment.mimeType.startsWith("video/") ? (
-                          <video
-                            src={attachment.localPreviewUrl}
-                            className="chat-message-media-draft-preview"
-                            muted
-                          />
-                        ) : (
-                          <audio
-                            src={attachment.localPreviewUrl}
-                            className="chat-message-media-draft-audio"
-                            controls
-                          />
-                        )
-                      ) : (
-                        <Box className="chat-message-media-draft-fallback">
-                          {attachment.originalFilename.slice(0, 1).toUpperCase()}
-                        </Box>
-                      )}
-                      <Box className="chat-message-media-draft-meta">
-                        <Typography variant="body2" className="chat-message-media-draft-name">
-                          {attachment.originalFilename}
-                        </Typography>
-                        <Typography variant="caption" className="chat-message-media-draft-size">
-                          {formatBytes(attachment.sizeBytes)}
-                        </Typography>
-                      </Box>
-                      <IconButton
-                        size="small"
-                        className="chat-message-media-draft-remove"
-                        onClick={() => onRemoveSelectedMedia(attachment.localId)}
-                        title={`Remove ${attachment.originalFilename}`}
-                        aria-label={`Remove ${attachment.originalFilename}`}
-                      >
-                        <XIcon size={20} />
-                      </IconButton>
-                    </Box>
+                    <div
+                      key={attachment.localId}
+                      className="flex w-80 max-w-full items-center gap-2.5 rounded-control border border-border bg-surface p-2.5"
+                    >
+                      <DraftPreview attachment={attachment} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium wrap-anywhere">{attachment.originalFilename}</p>
+                        <p className="text-xs/5 text-text-secondary">{formatBytes(attachment.sizeBytes)}</p>
+                      </div>
+                      <div className="self-start">
+                        <IconButton
+                          label={`Remove ${attachment.originalFilename}`}
+                          size="small"
+                          onClick={() => onRemoveSelectedMedia(attachment.localId)}
+                        >
+                          <XIcon size={20} />
+                        </IconButton>
+                      </div>
+                    </div>
                   ))}
-                </Box>
+                </div>
               </>
-            )}
-            {mediaError && (
-              <Typography variant="caption" className="chat-message-media-error">
-                {mediaError}
-              </Typography>
-            )}
-            {hasSelectedMedia && hasText && (
-              <Typography variant="caption" className="chat-message-media-error">
+            ) : null}
+            {mediaError ? <p className="mt-2.5 text-xs/5 text-error">{mediaError}</p> : null}
+            {hasSelectedMedia && hasText ? (
+              <p className="mt-2.5 text-xs/5 text-error">
                 Media messages are sent without text for now. Clear the text box or send the text separately.
-              </Typography>
-            )}
-          </Box>
-        )}
-        <div className="chat-message-composer-row">
-          <IconButton
-            className="chat-message-attach-button"
-            onClick={() => fileInputRef.current?.click()}
-            title="Attach files"
-            aria-label="Attach files"
-          >
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex items-end gap-1.5">
+          <IconButton label="Attach files" shape="square" onClick={() => fileInputRef.current?.click()}>
             <PaperclipIcon size={20} />
           </IconButton>
-          <InputBase
-            className="chat-message-input"
+          {/* Grows with field-sizing. Browsers without it follow `rows`, so they grow with line breaks only. */}
+          <textarea
+            className="field-sizing-content max-h-[calc(6lh+14px)] min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-[7px] font-sans text-[15px]/[22px] text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100"
             placeholder={hasSelectedMedia ? "Attachments are sent without text" : `Message ${chatName}`}
-            inputProps={{ "aria-label": `Message ${chatName}` }}
+            aria-label={`Message ${chatName}`}
             value={messageInput}
             onChange={(event) => setMessageInput(event.target.value)}
             onKeyDown={handleKeyPress}
-            multiline
-            maxRows={6}
+            rows={Math.min(messageInput.split("\n").length, MAX_INPUT_LINES)}
           />
-          <IconButton
-            className="chat-send-button"
-            onClick={handleSend}
-            disabled={disableSend}
-            title={sendButtonLabel}
-            aria-label={sendButtonLabel}
-          >
+          <IconButton label={sendButtonLabel} tone="primary" shape="square" onClick={handleSend} disabled={disableSend}>
             <SendHorizontalIcon size={20} />
           </IconButton>
         </div>
-      </Box>
-      <p className="chat-message-composer-hint">Enter to send · Shift + Enter for a new line</p>
+      </div>
+      <p className="mx-1 mt-1.5 text-xs/normal text-text-muted">Enter to send · Shift + Enter for a new line</p>
     </div>
   );
 }
 
 export default ChatMessageComposer;
+
+interface DraftPreviewProps {
+  attachment: PendingChatAttachment;
+}
+
+function DraftPreview({ attachment }: DraftPreviewProps) {
+  const { localPreviewUrl, mimeType, originalFilename } = attachment;
+  if (!localPreviewUrl) {
+    return (
+      <div className="draft-preview-wrapper flex size-14 shrink-0 items-center justify-center rounded-lg bg-surface-raised font-bold">
+        {originalFilename.slice(0, 1).toUpperCase()}
+      </div>
+    );
+  }
+  if (mimeType.startsWith("audio/")) {
+    return (
+      <div className="draft-preview-wrapper w-45 max-w-full">
+        <audio src={localPreviewUrl} className="w-full" controls />
+      </div>
+    );
+  }
+  return (
+    <div className="draft-preview-wrapper flex size-14 shrink-0 overflow-hidden rounded-lg">
+      {mimeType.startsWith("image/") ? (
+        <img src={localPreviewUrl} alt={originalFilename} className="size-full object-cover" />
+      ) : (
+        <video src={localPreviewUrl} className="size-full object-cover" muted />
+      )}
+    </div>
+  );
+}

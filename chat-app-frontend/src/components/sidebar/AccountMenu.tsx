@@ -1,7 +1,8 @@
-import React, { useState } from "react";
-import { Button, IconButton, Popover } from "@mui/material";
+import React from "react";
 import { EllipsisIcon, LogOutIcon } from "lucide-react";
 import type { ThemeId, ThemeOption } from "../../types/theme";
+import { Button } from "../ui/Button";
+import { Popover } from "../ui/Popover";
 import ThemeSwatches from "./ThemeSwatches";
 
 interface AccountMenuProps {
@@ -13,31 +14,12 @@ interface AccountMenuProps {
 
 /** A popover, not a role="menu": the theme swatches are toggle buttons in a grid. */
 function AccountMenu({ selectedThemeId, onThemeChange, themeOptions, onLogout }: AccountMenuProps) {
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const isOpen = Boolean(anchorEl);
-
   return (
     <div className="account-menu-wrapper">
-      <IconButton
-        onClick={(event) => setAnchorEl(event.currentTarget)}
-        title="Account menu"
-        aria-label="Account menu"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        size="small"
-      >
-        <EllipsisIcon size={20} />
-      </IconButton>
-      <Popover
-        open={isOpen}
-        anchorEl={anchorEl}
-        onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "right" }}
-        slotProps={{ paper: { className: "account-menu-paper", role: "dialog", "aria-label": "Account menu" } }}
-      >
+      <Popover label="Account menu" icon={<EllipsisIcon size={20} />}>
         <ThemeSwatches options={themeOptions} selectedThemeId={selectedThemeId} onSelect={onThemeChange} />
-        <Button color="error" fullWidth startIcon={<LogOutIcon size={20} />} onClick={onLogout} className="account-menu-logout">
+        <Button variant="text" tone="danger" fullWidth align="start" onClick={onLogout}>
+          <LogOutIcon size={20} />
           Log out
         </Button>
       </Popover>

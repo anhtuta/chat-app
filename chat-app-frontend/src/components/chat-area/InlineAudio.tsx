@@ -1,6 +1,6 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
 import type { ChatAttachment, MessageType } from "../../types/chat";
+import MediaCard from "./MediaCard";
 import { formatBytes, getAttachmentDisplayUrl } from "./mediaUtils";
 
 interface InlineAudioProps {
@@ -16,20 +16,18 @@ function InlineAudio({ attachment, messageType }: InlineAudioProps) {
 
   return (
     <div className="inline-audio-wrapper">
-      <Box className="chat-message-audio-card">
+      <MediaCard>
         {audioUrl ? (
-          <audio className="chat-message-audio" controls preload="metadata" src={audioUrl}>
+          <audio className="w-full" controls preload="metadata" src={audioUrl}>
             <track kind="captions" />
           </audio>
         ) : (
-          <Box className="chat-message-media-fallback">
-            <Typography variant="body2">Audio preview unavailable</Typography>
-          </Box>
+          <p className="rounded-lg bg-surface-raised p-4 text-sm text-text-secondary">Audio preview unavailable</p>
         )}
-        <Typography variant="caption" className="chat-message-attachment-meta">
+        <p className="text-xs/5 opacity-80">
           {attachment.originalFilename} {attachment.sizeBytes ? `• ${formatBytes(attachment.sizeBytes)}` : ""}
-        </Typography>
-      </Box>
+        </p>
+      </MediaCard>
     </div>
   );
 }

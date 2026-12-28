@@ -1,5 +1,4 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
 import { getProcessingIndicator, MESSAGE_TYPES } from "./mediaUtils";
 import type { DisplayChatMessage } from "./displayChatMessage";
 import ImageGallery from "./ImageGallery";
@@ -27,40 +26,36 @@ function MessageMediaContent({
   const processingIndicator = getProcessingIndicator(message);
 
   return (
-    <div className="message-media-content-wrapper">
-      <Box className="chat-message-media-block">
-        {messageType === MESSAGE_TYPES.IMAGE && (
-          <ImageGallery attachments={attachments} />
-        )}
-        {messageType === MESSAGE_TYPES.VIDEO && (
-          <InlineVideo attachment={attachments[0]} messageType={messageType} />
-        )}
-        {messageType === MESSAGE_TYPES.AUDIO && (
-          <InlineAudio attachment={attachments[0]} messageType={messageType} />
-        )}
-        {messageType === MESSAGE_TYPES.FILE && (
-          <FileAttachmentCard attachment={attachments[0]} />
-        )}
-        {processingIndicator && (
-          <Box className={`chat-message-processing-indicator ${processingIndicator.tone}`}>
-            <Typography variant="caption" className="chat-message-processing-title">
-              {processingIndicator.label}
-            </Typography>
-            <Typography variant="caption" className="chat-message-processing-copy">
-              {processingIndicator.description}
-            </Typography>
-          </Box>
-        )}
-        {localUploadState && (
-          <LocalUploadStatus
-            message={message}
-            localUploadState={localUploadState}
-            onRetryPendingMessage={onRetryPendingMessage}
-            onCancelPendingMessage={onCancelPendingMessage}
-            onDismissPendingMessage={onDismissPendingMessage}
-          />
-        )}
-      </Box>
+    <div className="message-media-content-wrapper flex flex-col gap-2.5">
+      {messageType === MESSAGE_TYPES.IMAGE && (
+        <ImageGallery attachments={attachments} />
+      )}
+      {messageType === MESSAGE_TYPES.VIDEO && (
+        <InlineVideo attachment={attachments[0]} messageType={messageType} />
+      )}
+      {messageType === MESSAGE_TYPES.AUDIO && (
+        <InlineAudio attachment={attachments[0]} messageType={messageType} />
+      )}
+      {messageType === MESSAGE_TYPES.FILE && (
+        <FileAttachmentCard attachment={attachments[0]} />
+      )}
+      {processingIndicator && (
+        <div
+          className={`flex flex-col gap-1.5 rounded-lg p-2.5 text-xs/5 ${processingIndicator.tone === "error" ? "bg-warning-bg text-warning-text" : "bg-[rgb(255_255_255/0.12)] group-data-[side=other]/bubble:bg-surface"}`}
+        >
+          <p className="font-semibold">{processingIndicator.label}</p>
+          <p className="opacity-85">{processingIndicator.description}</p>
+        </div>
+      )}
+      {localUploadState && (
+        <LocalUploadStatus
+          message={message}
+          localUploadState={localUploadState}
+          onRetryPendingMessage={onRetryPendingMessage}
+          onCancelPendingMessage={onCancelPendingMessage}
+          onDismissPendingMessage={onDismissPendingMessage}
+        />
+      )}
     </div>
   );
 }

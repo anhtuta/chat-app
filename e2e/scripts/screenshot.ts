@@ -25,6 +25,8 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
     open: async (page) => {
       await goto(page, "/group/public");
       await page.getByText(GROUP_NAME, { exact: true }).first().click();
+      await page.getByPlaceholder(`Message ${GROUP_NAME}`).waitFor();
+      await page.locator(".chat-message-item-wrapper").first().waitFor();
       await page.locator(".chat-message-list-loading-header").waitFor({ state: "hidden" });
     },
   },
@@ -57,6 +59,34 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
   // Needs a group where the user can manage links: set E2E_GROUP_NAME (u1 is a Co-leader of "Group 2").
   "group-details-links": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Invite links") },
   "image-preview": { signedIn: true, open: openImagePreview },
+  "media-messages": { signedIn: true, open: openMediaMessages },
+  "media-draft": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      await page.locator("input[type=file]").setInputFiles([
+        { name: "photo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(getSampleSvg("#3E7A47")) },
+        { name: "photo-2.svg", mimeType: "image/svg+xml", buffer: Buffer.from(getSampleSvg("#2F5D8A")) },
+      ]);
+      await page.getByPlaceholder("Attachments are sent without text").fill("Two lines\nof text");
+    },
+  },
+  "search-empty": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      await page.getByLabel("Search chats").fill("no such chat");
+    },
+  },
+  "edit-message": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      const message = page.locator(".chat-message-item-wrapper").filter({ has: page.getByTitle("Edit message") }).last();
+      await message.hover();
+      await message.getByTitle("Edit message").click();
+    },
+  },
   "delete-message": {
     signedIn: true,
     open: async (page) => {
@@ -125,11 +155,13 @@ async function openInvite(page: Page, status: "ACTIVE" | "FULL") {
   await goto(page, "/join/sample-token");
 }
 
-/** Opens the middle one of three images from a stubbed history, so no image has to be uploaded. */
-async function openImagePreview(page: Page) {
-  const attachments = ["#3E7A47", "#2F5D8A", "#8A5A2F"].map((color, i) => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="100%" height="100%" fill="${color}"/></svg>`;
-    const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+function getSampleSvg(color: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="100%" height="100%" fill="${color}"/></svg>`;
+}
+
+function getSampleImages(colors: string[]) {
+  return colors.map((color, i) => {
+    const url = `data:image/svg+xml,${encodeURIComponent(getSampleSvg(color))}`;
     return {
       id: i + 1,
       attachmentOrder: i,
@@ -142,22 +174,52 @@ async function openImagePreview(page: Page) {
       status: "MEDIA_READY",
     };
   });
-  await page.route("**/api/messages/public?*", (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: 1,
-          messageType: "IMAGE",
-          timestamp: "2026-01-01T12:00:00Z",
-          user: { username: "u2", fullname: "u2" },
-          attachments,
-        },
-      ],
-    }),
-  );
+}
+
+/** Opens the public chat with a stubbed history, so no media has to be uploaded. */
+async function openPublicChat(page: Page, messages: object[]) {
+  await page.route("**/api/messages/public?*", (route) => route.fulfill({ json: messages }));
   await goto(page, "/group/public");
+}
+
+/** Opens the middle one of three images. */
+async function openImagePreview(page: Page) {
+  await openPublicChat(page, [
+    {
+      id: 1,
+      messageType: "IMAGE",
+      timestamp: "2026-01-01T12:00:00Z",
+      user: { username: "u2", fullname: "u2" },
+      attachments: getSampleImages(["#3E7A47", "#2F5D8A", "#8A5A2F"]),
+    },
+  ]);
   await page.getByTitle("View image").nth(1).click();
   await page.locator(".image-preview-wrapper").waitFor();
+}
+
+/** A file, an audio and a video message, received and sent. The video and the audio have no file, so they show their fallback. */
+async function openMediaMessages(page: Page) {
+  const file = { id: 9, attachmentOrder: 0, sizeBytes: 48_200, status: "MEDIA_READY" };
+  const media = [
+    {
+      messageType: "FILE",
+      attachments: [{ ...file, originalFilename: "report.pdf", mimeType: "application/pdf", contentUrl: "/report.pdf" }],
+    },
+    { messageType: "AUDIO", attachments: [{ ...file, originalFilename: "note.mp3", mimeType: "audio/mpeg" }] },
+    {
+      messageType: "VIDEO",
+      attachments: [{ ...file, originalFilename: "clip.mp4", mimeType: "video/mp4", status: "PROCESSING_IN_PROGRESS" }],
+    },
+  ];
+  // Newest first, like the API.
+  const messages = [USER.username, "u2"].flatMap((username) =>
+    media.map((message) => ({ ...message, user: { username, fullname: username } })),
+  );
+  await openPublicChat(
+    page,
+    messages.map((message, i) => ({ ...message, id: 100 - i, timestamp: "2026-01-01T12:00:00Z" })),
+  );
+  await page.getByText("Processing media").first().waitFor();
 }
 
 function parseArgs(argv: string[]) {
@@ -189,7 +251,7 @@ async function goto(page: Page, route: string) {
 
 async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(300); // let MUI transitions finish
+  await page.waitForTimeout(300); // let transitions finish
 }
 
 async function signIn(browser: Browser) {
