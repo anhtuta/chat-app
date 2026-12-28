@@ -24,7 +24,7 @@ export function Select<Value extends string>({ label, value, onChange, options, 
       disabled={disabled}
     >
       <BaseSelect.Label className="mb-1.5 text-sm/[17px] font-semibold">{label}</BaseSelect.Label>
-      <BaseSelect.Trigger className="flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-control border border-border bg-surface-soft px-3.5 font-sans text-base text-text-primary outline-none not-disabled:hover:border-border-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-focus-ring disabled:cursor-default disabled:text-text-muted">
+      <BaseSelect.Trigger className="flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-control border border-border bg-surface-soft px-3.5 text-base text-text-primary outline-none not-disabled:hover:border-border-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-focus-ring disabled:cursor-default disabled:text-text-muted">
         <BaseSelect.Value />
         <BaseSelect.Icon className="flex text-text-secondary">
           <ChevronDownIcon size={18} />

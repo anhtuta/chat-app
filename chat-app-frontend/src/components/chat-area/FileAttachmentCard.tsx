@@ -24,10 +24,10 @@ function FileAttachmentCard({ attachment }: FileAttachmentCardProps) {
           </div>
           {downloadUrl ? (
             <div className="flex flex-wrap gap-3 text-[13px]">
-              <a href={downloadUrl} target="_blank" rel="noreferrer" className="text-inherit underline">
+              <a href={downloadUrl} target="_blank" rel="noreferrer" className="underline">
                 Open
               </a>
-              <a href={downloadUrl} download className="text-inherit underline">
+              <a href={downloadUrl} download className="underline">
                 Download
               </a>
             </div>

@@ -17,7 +17,7 @@ function RoleSummary({ currentUserRole, permissions }: RoleSummaryProps) {
       {/* role-summary-role has no styles: the e2e tests look for it. */}
       <p className="role-summary-role text-base/[19px] font-bold">{formatGroupRoleLabel(currentUserRole)}</p>
       {abilities.length ? (
-        <ul className="my-2.5 pl-4.5 text-sm/[1.7] text-text-secondary">
+        <ul className="my-2.5 list-disc pl-4.5 text-sm/[1.7] text-text-secondary">
           {abilities.map((ability) => (
             <li key={ability}>{ability}</li>
           ))}

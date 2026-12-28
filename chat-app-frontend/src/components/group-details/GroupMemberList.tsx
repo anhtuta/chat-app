@@ -239,7 +239,7 @@ function GroupMemberList({
         <Spinner isCentered />
       ) : (
         <div onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
-          <ul className="list-none">
+          <ul>
             {members.map((member) => (
               <li key={member.userId}>
                 <GroupMemberListItem

@@ -43,7 +43,7 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
     open: async (page) => {
       await goto(page, "/group/public");
       await page.getByTitle("Create group").click();
-      await page.getByRole("dialog").waitFor();
+      await page.getByRole("dialog").getByRole("checkbox", { name: "u2" }).first().waitFor();
     },
   },
   "group-details": {

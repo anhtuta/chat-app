@@ -118,7 +118,7 @@ function ChatMessageComposer({
           </IconButton>
           {/* Grows with field-sizing. Browsers without it follow `rows`, so they grow with line breaks only. */}
           <textarea
-            className="field-sizing-content max-h-[calc(6lh+14px)] min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-[7px] font-sans text-[15px]/[22px] text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100"
+            className="field-sizing-content max-h-[calc(6lh+14px)] min-w-0 flex-1 resize-none px-1 py-[7px] text-[15px]/[22px] text-text-primary outline-none placeholder:text-text-muted"
             placeholder={hasSelectedMedia ? "Attachments are sent without text" : `Message ${chatName}`}
             aria-label={`Message ${chatName}`}
             value={messageInput}

@@ -16,7 +16,7 @@ export function Chip({ label, onRemove }: ChipProps) {
         onClick={onRemove}
         title={removeLabel}
         aria-label={removeLabel}
-        className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0.5 text-inherit outline-link hover:bg-current/15 focus-visible:outline-2"
+        className="flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0.5 outline-link hover:bg-current/15 focus-visible:outline-2"
       >
         <XIcon size={14} />
       </button>

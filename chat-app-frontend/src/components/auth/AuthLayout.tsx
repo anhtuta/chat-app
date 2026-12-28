@@ -31,10 +31,10 @@ function AuthLayout({ brandTitle, brandContent, title, subtitle, footer, childre
       </section>
       <main className="flex min-h-full flex-[1_1_480px] items-center justify-center px-6 py-12">
         <div className="w-full max-w-95">
-          <h1 className="mb-1.5 text-[28px] font-bold tracking-[-0.01em]">{title}</h1>
+          <h1 className="mb-1.5 text-[28px]/[1.2] font-bold tracking-[-0.01em]">{title}</h1>
           <p className="mb-8 text-[15px] text-text-muted">{subtitle}</p>
           {children}
-          <div className="mt-6 flex flex-col gap-3 text-center text-sm/[17px] text-text-muted [&_a]:font-semibold [&_a]:text-link">
+          <div className="mt-6 flex flex-col gap-3 text-center text-sm/[17px] text-text-muted [&_a]:font-semibold [&_a]:text-link [&_a]:underline">
             {footer}
           </div>
         </div>

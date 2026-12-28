@@ -28,7 +28,7 @@ export function TabList({ label, tabs }: TabListProps) {
         <BaseTabs.Tab
           key={tab.value}
           value={tab.value}
-          className="cursor-pointer border-0 bg-transparent px-0.5 py-3.5 font-sans text-sm font-semibold text-text-secondary -outline-offset-2 outline-link hover:text-text-primary focus-visible:outline-2 data-active:text-text-primary"
+          className="cursor-pointer px-0.5 py-3.5 text-sm font-semibold text-text-secondary -outline-offset-2 outline-link hover:text-text-primary focus-visible:outline-2 data-active:text-text-primary"
         >
           {tab.label}
         </BaseTabs.Tab>

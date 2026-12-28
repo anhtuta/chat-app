@@ -120,7 +120,7 @@ function SidebarGroupList({
               <button
                 type="button"
                 onClick={onJoinGroupClick}
-                className="cursor-pointer border-0 bg-transparent font-sans text-[length:inherit] text-link underline outline-link focus-visible:outline-2"
+                className="cursor-pointer text-link underline outline-link focus-visible:outline-2"
               >
                 join a group with a link
               </button>

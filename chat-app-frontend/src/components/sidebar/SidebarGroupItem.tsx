@@ -36,7 +36,7 @@ function SidebarGroupItem({
         type="button"
         aria-current={selected ? "page" : undefined}
         onClick={() => onSelect(id)}
-        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border-0 px-3 py-2.5 text-left font-sans -outline-offset-2 outline-link focus-visible:outline-2 ${selected ? "bg-selection-bg text-on-selection" : "bg-transparent text-text-primary hover:bg-surface-hover"}`}
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left -outline-offset-2 outline-link focus-visible:outline-2 ${selected ? "bg-selection-bg text-on-selection" : "text-text-primary hover:bg-surface-hover"}`}
       >
         <InitialsAvatar name={name} tint={id === "public" ? PUBLIC_CHAT_TINT : getAvatarTint(id)} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

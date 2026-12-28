@@ -1,4 +1,4 @@
-> Status: draft
+> Status: superseded by [61](./61_BASE_UI_AND_TAILWIND.md), which removed MUI
 
 ## Current Problem
 

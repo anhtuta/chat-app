@@ -1,28 +1,23 @@
-/*
- * Tailwind without its reset (preflight), which would restyle the MUI screens. Import "tailwindcss" instead once MUI is
- * gone (record 61). Unlayered CSS beats every utility, so don't mix utilities with MUI or the old CSS files on one element.
- */
-@layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss";
 
 /* App.tsx sets the attribute from the selected theme; the default variant would follow the operating system. */
 @custom-variant dark (&:where([data-theme-mode="dark"], [data-theme-mode="dark"] *));
 
 html,
 body {
-  margin: 0;
-  padding: 0;
   height: 100%;
   width: 100%;
-  font-family: "Inter", "Helvetica", "Arial", sans-serif;
   background: var(--color-surface);
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* "static" keeps every variable, because the component CSS files read them too. */
+body {
+  overflow: hidden;
+}
+
+/* "static" keeps every variable, so that App.tsx can set each one and arbitrary values can read them. */
 @theme static {
   /* Only the project's colors: no bg-red-500. */
   --color-*: initial;

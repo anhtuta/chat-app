@@ -56,7 +56,7 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
             <button
               key={attachment.id || `${attachment.originalFilename}-${index}`}
               type="button"
-              className="block w-full cursor-pointer border-0 bg-transparent text-inherit outline-offset-2 outline-link focus-visible:outline-2 disabled:cursor-default"
+              className="block w-full cursor-pointer outline-offset-2 outline-link focus-visible:outline-2 disabled:cursor-default"
               onClick={() => openPreview(index)}
               disabled={!canPreview}
               title={canPreview ? "View image" : "Image unavailable"}
@@ -71,7 +71,7 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
                   loading="lazy"
                 />
               ) : (
-                <span className="flex max-h-65 min-h-30 w-full items-center justify-center rounded-control bg-surface-raised p-4 font-sans text-xs/5 text-text-secondary">
+                <span className="flex max-h-65 min-h-30 w-full items-center justify-center rounded-control bg-surface-raised p-4 text-xs/5 text-text-secondary">
                   {attachment.originalFilename || "Image unavailable"}
                 </span>
               )}

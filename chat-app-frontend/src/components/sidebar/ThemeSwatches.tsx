@@ -18,7 +18,7 @@ function ThemeSwatches({ options, selectedThemeId, onSelect }: ThemeSwatchesProp
             type="button"
             aria-pressed={option.id === selectedThemeId}
             onClick={() => onSelect(option.id)}
-            className="flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-border bg-transparent p-1.5 font-sans text-[11px] font-medium text-text-primary outline-offset-2 outline-link hover:bg-surface-hover focus-visible:outline-2 aria-pressed:border-primary"
+            className="flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-border p-1.5 text-[11px] font-medium text-text-primary outline-offset-2 outline-link hover:bg-surface-hover focus-visible:outline-2 aria-pressed:border-primary"
           >
             <span
               className="h-4.5 w-full rounded-[5px] border border-border"

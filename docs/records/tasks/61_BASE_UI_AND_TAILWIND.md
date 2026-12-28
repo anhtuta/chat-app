@@ -1,6 +1,6 @@
 # Replace MUI with Base UI and Tailwind CSS
 
-> Status: in progress (phases 1 to 4 are done, removing MUI is next)
+> Status: done
 
 ## Current Problem
 
@@ -218,9 +218,33 @@ JavaScript is now 730 kB (237 kB gzipped), down from 848 kB.
 | Image preview | ![](../photo/61_4_image-preview_before.png) | ![](../photo/61_4_image-preview_after.png) |
 | Image preview, Dark Purple | ![](../photo/61_4_darkPurple_image-preview_before.png) | ![](../photo/61_4_darkPurple_image-preview_after.png) |
 
-### Phase 5 - Remove MUI
+### Phase 5 - Remove MUI - **Done**
 
-Remove MUI, Emotion and `muiTheme`, turn on Tailwind's preflight, and update `docs/architecture.md`, `.claude/rules/react.md` and the status of record 17.
+What changed:
+
+- Removed `@mui/material`, `@emotion/react` and `@emotion/styled`. `buildTheme` is now `buildCssVars`, because the CSS variables are the only theme left.
+- `index.css` imports all of Tailwind, including its reset (preflight). It is the only CSS file; `App.css` is gone.
+- The reset made some utilities redundant (`border-0`, `bg-transparent`, `font-sans`, `no-underline`), so they are removed. It also removes list markers and link underlines, so the two lists and the links on the auth pages now ask for them.
+- `.claude/rules/react.md` has a styling rule, `docs/architecture.md` names the new stack, and record 17 is superseded.
+
+Visible differences: the reset's line height of 1.5 moves some text by a few pixels. The spinner shown while the session is checked is smaller (24 px instead of 40 px).
+
+Checks: frontend tests, lint, typecheck, build, and the e2e login and chat tests that don't write data pass. All 22 screens of the screenshot script were compared before and after in Forest and Dark Purple, and the browser checks of phase 4 were repeated. The table shows a sample. The `@mutate` specs still have to run on an ephemeral stack.
+
+| Bundle (minified) | Before phase 1 | Peak (phase 3) | Now |
+|-------------------|----------------|----------------|-----|
+| JavaScript | 686 kB | 848 kB | 635 kB (204 kB gzipped) |
+| CSS | 48 kB | not recorded | 53 kB |
+
+| Screen | Before | After |
+|--------|--------|-------|
+| Login | ![](../photo/61_5_login_before.png) | ![](../photo/61_5_login_after.png) |
+| Register | ![](../photo/61_5_register_before.png) | ![](../photo/61_5_register_after.png) |
+| Full group | ![](../photo/61_5_join-full_before.png) | ![](../photo/61_5_join-full_after.png) |
+| Chat | ![](../photo/61_5_chat_before.png) | ![](../photo/61_5_chat_after.png) |
+| Create group | ![](../photo/61_5_create-group_before.png) | ![](../photo/61_5_create-group_after.png) |
+| Group details, Dark Purple | ![](../photo/61_5_darkPurple_group-details_before.png) | ![](../photo/61_5_darkPurple_group-details_after.png) |
+| Edit message, Dark Purple | ![](../photo/61_5_darkPurple_edit-message_before.png) | ![](../photo/61_5_darkPurple_edit-message_after.png) |
 
 ## Examples (after)
 

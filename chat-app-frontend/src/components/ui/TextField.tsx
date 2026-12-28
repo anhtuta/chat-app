@@ -74,7 +74,7 @@ export function TextField({
           value={value}
           onValueChange={onChange}
           render={rows ? <textarea rows={rows.min} style={getTextAreaHeight(rows)} /> : undefined}
-          className={`min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent font-sans text-[length:inherit] leading-[inherit] text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100 disabled:text-text-muted ${startAdornment ? "px-2" : "px-3.5"} ${rows ? "field-sizing-content resize-none py-2.5" : ""}`}
+          className={`min-w-0 flex-1 self-stretch rounded-[inherit] text-text-primary outline-none placeholder:text-text-muted disabled:text-text-muted ${startAdornment ? "px-2" : "px-3.5"} ${rows ? "field-sizing-content resize-none py-2.5" : ""}`}
         />
         {endAdornment ? <div className="pr-3.5">{endAdornment}</div> : null}
       </div>

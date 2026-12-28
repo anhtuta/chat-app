@@ -4,7 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 
 /** Not IconButton: white on a dark backdrop in every theme. z-1 keeps it above the image on small screens. */
 const BUTTON_CLASSES =
-  "fixed z-1 flex cursor-pointer rounded-full border-0 bg-[rgb(255_255_255/0.12)] p-3 text-[white] outline-[white] hover:bg-[rgb(255_255_255/0.22)] focus-visible:outline-2";
+  "fixed z-1 flex cursor-pointer rounded-full bg-[rgb(255_255_255/0.12)] p-3 text-[white] outline-[white] hover:bg-[rgb(255_255_255/0.22)] focus-visible:outline-2";
 
 const FOCUSABLE_ELEMENTS_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
