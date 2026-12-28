@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Button, CircularProgress } from "@mui/material";
 import AuthField from "../components/auth/AuthField";
 import AuthLayout from "../components/auth/AuthLayout";
+import { Button } from "../components/ui/Button";
+import { Spinner } from "../components/ui/Spinner";
 import { login } from "../services/api";
 import { toUserErrorMessage } from "../utils/apiError";
 
@@ -56,17 +57,31 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                             Messages, photos and video reach everyone in the group as they're sent, with roles that
                             decide who can moderate.
                         </p>
-                        <div className="auth-layout-bubbles" aria-hidden="true">
-                            <span>Release branch is cut. QA starts tomorrow.</span>
-                            <span className="own">On it. I'll watch the media worker backlog.</span>
+                        <div className="mt-10 flex flex-col gap-2.5 text-sm/normal" aria-hidden="true">
+                            <span className="max-w-75 self-start rounded-[14px] rounded-bl-sm bg-current/12 px-3.5 py-2.5">
+                                Release branch is cut. QA starts tomorrow.
+                            </span>
+                            <span className="max-w-75 self-end rounded-[14px] rounded-br-sm bg-selection-bg px-3.5 py-2.5 text-on-selection dark:bg-primary dark:text-on-primary">
+                                On it. I'll watch the media worker backlog.
+                            </span>
                         </div>
                     </>
                 }
                 title="Welcome back"
                 subtitle="Sign in to continue to your chats."
+                footer={
+                    <>
+                        <p>
+                            New here? <Link to="/register">Create an account</Link>
+                        </p>
+                        <p>
+                            Have an invite? <Link to="/join">Open join link</Link>
+                        </p>
+                    </>
+                }
             >
                 <form onSubmit={handleSubmit}>
-                    <div className="auth-layout-fields">
+                    <div className="mb-6 flex flex-col gap-4.5">
                         <AuthField
                             label="Username"
                             value={username}
@@ -86,18 +101,10 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                         type="submit"
                         disabled={loading || !username.trim() || !password}
                         fullWidth
-                        variant="contained"
-                        size="large"
                     >
-                        {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Sign in"}
+                        {loading ? <Spinner /> : "Sign in"}
                     </Button>
                 </form>
-                <p className="auth-layout-footer">
-                    New here? <Link to="/register">Create an account</Link>
-                </p>
-                <p className="auth-layout-footer">
-                    Have an invite? <Link to="/join">Open join link</Link>
-                </p>
             </AuthLayout>
         </div>
     );

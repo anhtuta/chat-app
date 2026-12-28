@@ -180,7 +180,8 @@ function App() {
     Object.entries(cssVars).forEach(([name, value]) => {
       root.style.setProperty(name, value);
     });
-  }, [cssVars]);
+    root.dataset.themeMode = preset.mode;
+  }, [cssVars, preset]);
 
   return (
     <ThemeProvider theme={muiTheme}>

@@ -5,7 +5,7 @@ paths:
 
 # React conventions
 
-**Wrapper:** every component returns a single root `<div>` with `className="{kebab-case-name}-wrapper"` (`ChatArea` → `chat-area-wrapper`), even if nearby files omit it.
+**Wrapper:** every component returns a single root `<div>` with `className="{kebab-case-name}-wrapper"` (`ChatArea` → `chat-area-wrapper`), even if nearby files omit it. Components in `src/components/ui/` are the exception: they return the styled element itself, with no wrapper `<div>` or class, so that Base UI can attach menus and dialogs to it.
 
 **Colocate state** in the lowest component that owns it, especially fast-changing state (inputs, hover, toggles), so siblings don't re-render.
 

@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Button, CircularProgress } from "@mui/material";
-import AuthField, { type AuthFieldHint } from "../components/auth/AuthField";
+import AuthField from "../components/auth/AuthField";
 import AuthLayout from "../components/auth/AuthLayout";
+import { Button } from "../components/ui/Button";
+import { Spinner } from "../components/ui/Spinner";
+import type { TextFieldHint } from "../components/ui/TextField";
 import { register } from "../services/api";
 import { toUserErrorMessage } from "../utils/apiError";
 
@@ -22,7 +24,7 @@ function RegisterPage() {
 
     const isPasswordLongEnough = password.length >= MIN_PASSWORD_LENGTH;
     const doPasswordsMatch = password === confirmPassword;
-    let confirmHint: AuthFieldHint | null = null;
+    let confirmHint: TextFieldHint | null = null;
     if (confirmPassword) {
         confirmHint = doPasswordsMatch
             ? { tone: "success", text: "Passwords match." }
@@ -58,7 +60,7 @@ function RegisterPage() {
             <AuthLayout
                 brandTitle="Make an account in a minute."
                 brandContent={
-                    <ol>
+                    <ol className="flex flex-col gap-4.5 pl-[1.4em] marker:font-bold *:pl-2">
                         <li>Pick a username people will find you by.</li>
                         <li>You land in Public Chat, with everyone.</li>
                         <li>Create a group, or join one from an invite link.</li>
@@ -66,9 +68,14 @@ function RegisterPage() {
                 }
                 title="Create your account"
                 subtitle="It's free, and it takes three fields."
+                footer={
+                    <p>
+                        Already have an account? <Link to="/login">Sign in</Link>
+                    </p>
+                }
             >
                 <form onSubmit={handleSubmit}>
-                    <div className="auth-layout-fields">
+                    <div className="mb-6 flex flex-col gap-4.5">
                         <AuthField
                             label="Username"
                             value={username}
@@ -101,15 +108,10 @@ function RegisterPage() {
                         type="submit"
                         disabled={loading || !username.trim() || !isPasswordLongEnough || !doPasswordsMatch}
                         fullWidth
-                        variant="contained"
-                        size="large"
                     >
-                        {loading ? <CircularProgress size={24} sx={{ color: "text.secondary" }} /> : "Create account"}
+                        {loading ? <Spinner /> : "Create account"}
                     </Button>
                 </form>
-                <p className="auth-layout-footer">
-                    Already have an account? <Link to="/login">Sign in</Link>
-                </p>
             </AuthLayout>
         </div>
     );
