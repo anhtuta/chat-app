@@ -1,6 +1,6 @@
 import React from "react";
 import { IconButton } from "@mui/material";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { InfoIcon } from "lucide-react";
 import { useGroupMemberCount } from "../../hooks/useGroupMemberCount";
 import { getAvatarTint, PUBLIC_CHAT_TINT } from "../../theme/avatarTints";
 import InitialsAvatar from "../InitialsAvatar";
@@ -54,7 +54,7 @@ function ChatAreaHeader({
         </div>
         {isPublic ? null : (
           <IconButton onClick={onOpenGroupDetails} title="Group details" aria-label="Group details">
-            <InfoOutlinedIcon fontSize="small" />
+            <InfoIcon size={20} />
           </IconButton>
         )}
       </header>

@@ -1,6 +1,6 @@
 # Replace MUI with Base UI and Tailwind CSS
 
-> Status: in progress (phase 1, the trial, is done; the join page and icons are next)
+> Status: in progress (phases 1 and 2 are done, dialogs and group details are next)
 
 ## Current Problem
 
@@ -76,12 +76,12 @@ What changed:
 - Added `@base-ui/react`, `tailwindcss` and `@tailwindcss/vite`.
 - `index.css`: the Forest colors moved from `:root` to `@theme static`. Tailwind's reset (preflight) is left out while MUI is in use, because it would restyle the MUI screens.
 - `App.css`: the `*` margin and padding reset moved into `@layer base`. Outside a layer it would beat every `m-*` and `p-*` utility.
-- New `Button`, `TextField`, `Spinner` and `Alert` in `components/ui/`. No screen uses `Alert` yet; both auth pages show errors under the field. The Join page (phase 2) is the first to need it.
+- New `Button`, `TextField`, `Spinner` and `Alert` in `components/ui/`. The auth pages show errors under the field, so `Alert` is first used on the Join page (phase 2).
 - Login, Register, `AuthLayout` and `AuthField` use them. `AuthField.css` and `AuthLayout.css` are gone.
 
 The look was kept on purpose, so that a difference in the screenshots means a regression. Remaining differences: text moves by one or two pixels, the "Show" button sits slightly further right, and the submit button has no shadow or ripple.
 
-`AuthLayout` still uses one MUI icon until an icon library is chosen.
+`AuthLayout` kept one MUI icon until phase 2.
 
 Checks: frontend tests, lint, typecheck and `login.spec.ts` pass. The chat, account menu, create group, group details and join screens were compared pixel by pixel with the old build in Forest and Dark Purple. They are identical, except for 8 pixels on the Forest chat screen.
 
@@ -94,9 +94,40 @@ JavaScript grew from 686 kB to 710 kB (minified) and CSS from 48 kB to 58 kB, be
 | Login, Dark Purple | ![](../photo/61_1_darkPurple_login_before.png) | ![](../photo/61_1_darkPurple_login_after.png) |
 | Register, Dark Purple | ![](../photo/61_1_darkPurple_register_before.png) | ![](../photo/61_1_darkPurple_register_after.png) |
 
-### Phase 2 - Join page and icons
+### Phase 2 - Join page and icons - **Done**
 
-Choose an icon library (16 MUI icons are in use), then convert the Join page.
+What changed:
+
+- `lucide-react` replaces `@mui/icons-material` on every screen. Icons keep the size they had; their lines are a little different.
+- The Join page, `InvitePreviewCard` and `JoinTokenForm` use the ui components. `JoinGroupPage.css` is gone.
+- `Button` has an `outlined` variant and a `size`. `TextField` can hide its label (`isLabelHidden`) and takes a `placeholder`. `Spinner` takes a `label`.
+- New `Card`, and `ButtonLink` for links that look like buttons. Base UI's `Button` would announce a link as a button, so `ButtonLink` is a router `Link` with the same classes.
+- `e2e/scripts/screenshot.ts` has a new `image-preview` screen with stubbed images.
+
+`InitialsAvatar` keeps its CSS file until phase 4, because the sidebar and the chat use it too. Its CSS is outside Tailwind's layers, so the invite card needs one `!` utility to enlarge its text.
+
+Visible differences on the Join page: the token field is 4 px taller, the loading spinner is smaller (24 px instead of 40 px), and error messages have no icon.
+
+Checks: frontend tests, lint, typecheck, build and `login.spec.ts` pass. The expired, failed, loading, full and narrow-screen states were checked in a browser with stubbed invites. `group-join.spec.ts` was not run: it is `@mutate` and needs an ephemeral stack.
+
+JavaScript is now 715 kB (710 kB after phase 1).
+
+| Screen | Before | After |
+|--------|--------|-------|
+| Login | ![](../photo/61_2_login_before.png) | ![](../photo/61_2_login_after.png) |
+| Join | ![](../photo/61_2_join_before.png) | ![](../photo/61_2_join_after.png) |
+| Invite | ![](../photo/61_2_join-invite_before.png) | ![](../photo/61_2_join-invite_after.png) |
+| Full group | ![](../photo/61_2_join-full_before.png) | ![](../photo/61_2_join-full_after.png) |
+| Join, Dark Purple | ![](../photo/61_2_darkPurple_join_before.png) | ![](../photo/61_2_darkPurple_join_after.png) |
+| Invite, Dark Purple | ![](../photo/61_2_darkPurple_join-invite_before.png) | ![](../photo/61_2_darkPurple_join-invite_after.png) |
+| Full group, Dark Purple | ![](../photo/61_2_darkPurple_join-full_before.png) | ![](../photo/61_2_darkPurple_join-full_after.png) |
+| Chat | ![](../photo/61_2_chat_before.png) | ![](../photo/61_2_chat_after.png) |
+| Account menu | ![](../photo/61_2_account-menu_before.png) | ![](../photo/61_2_account-menu_after.png) |
+| Create group | ![](../photo/61_2_create-group_before.png) | ![](../photo/61_2_create-group_after.png) |
+| Group details | ![](../photo/61_2_group-details_before.png) | ![](../photo/61_2_group-details_after.png) |
+| Members | ![](../photo/61_2_group-details-members_before.png) | ![](../photo/61_2_group-details-members_after.png) |
+| Invite links | ![](../photo/61_2_group-details-links_before.png) | ![](../photo/61_2_group-details-links_after.png) |
+| Image preview | ![](../photo/61_2_image-preview_before.png) | ![](../photo/61_2_image-preview_after.png) |
 
 ### Phase 3 - Dialogs and group details
 

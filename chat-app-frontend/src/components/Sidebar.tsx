@@ -1,8 +1,6 @@
 import React from "react";
 import { Drawer, IconButton } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
-import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
+import { Link2Icon, MessageSquareIcon, PlusIcon } from "lucide-react";
 import type { ChatGroup } from "../types/groups";
 import type { ThemeId, ThemeOption } from "../types/theme";
 import type { ChatRouteId } from "./sidebar/SidebarGroupItem";
@@ -43,7 +41,7 @@ function Sidebar({
     <div className="sidebar-wrapper">
       <Drawer variant="permanent">
         <div className="sidebar-header">
-          <ChatBubbleOutlineIcon className="sidebar-logo" aria-hidden="true" />
+          <MessageSquareIcon className="sidebar-logo" />
           <h2>
             Chats
             {totalUnreadCount > 0 ? <span className="sidebar-total-unread"> ({totalUnreadCount})</span> : null}
@@ -54,7 +52,7 @@ function Sidebar({
             aria-label="Join group with link"
             className="sidebar-header-button"
           >
-            <LinkOutlinedIcon fontSize="small" />
+            <Link2Icon size={20} />
           </IconButton>
           <IconButton
             onClick={onCreateGroupClick}
@@ -62,7 +60,7 @@ function Sidebar({
             aria-label="Create group"
             className="sidebar-header-button primary"
           >
-            <AddIcon fontSize="small" />
+            <PlusIcon size={20} />
           </IconButton>
         </div>
         <SidebarGroupList

@@ -12,7 +12,7 @@ import {
   MenuItem,
   Select,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import { Trash2Icon } from "lucide-react";
 import {
   createGroupJoinLink,
   getGroupJoinLinks,
@@ -235,7 +235,7 @@ function GroupJoinLinksSection({
                     onClick={() => setPendingRevoke(link)}
                     disabled={isRevoking}
                   >
-                    <DeleteOutlineIcon fontSize="small" />
+                    <Trash2Icon size={20} />
                   </IconButton>
                 ) : null}
               </div>

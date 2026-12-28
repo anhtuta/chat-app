@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Button, IconButton, Popover } from "@mui/material";
-import LogoutIcon from "@mui/icons-material/Logout";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import { EllipsisIcon, LogOutIcon } from "lucide-react";
 import type { ThemeId, ThemeOption } from "../../types/theme";
 import ThemeSwatches from "./ThemeSwatches";
 
@@ -27,7 +26,7 @@ function AccountMenu({ selectedThemeId, onThemeChange, themeOptions, onLogout }:
         aria-expanded={isOpen}
         size="small"
       >
-        <MoreHorizIcon fontSize="small" />
+        <EllipsisIcon size={20} />
       </IconButton>
       <Popover
         open={isOpen}
@@ -38,7 +37,7 @@ function AccountMenu({ selectedThemeId, onThemeChange, themeOptions, onLogout }:
         slotProps={{ paper: { className: "account-menu-paper", role: "dialog", "aria-label": "Account menu" } }}
       >
         <ThemeSwatches options={themeOptions} selectedThemeId={selectedThemeId} onSelect={onThemeChange} />
-        <Button color="error" fullWidth startIcon={<LogoutIcon />} onClick={onLogout} className="account-menu-logout">
+        <Button color="error" fullWidth startIcon={<LogOutIcon size={20} />} onClick={onLogout} className="account-menu-logout">
           Log out
         </Button>
       </Popover>

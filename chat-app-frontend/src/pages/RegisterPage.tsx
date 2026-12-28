@@ -108,6 +108,7 @@ function RegisterPage() {
                         type="submit"
                         disabled={loading || !username.trim() || !isPasswordLongEnough || !doPasswordsMatch}
                         fullWidth
+                        size="large"
                     >
                         {loading ? <Spinner /> : "Create account"}
                     </Button>

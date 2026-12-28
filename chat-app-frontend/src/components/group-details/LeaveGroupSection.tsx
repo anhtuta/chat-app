@@ -10,7 +10,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
-import ExitToAppOutlinedIcon from "@mui/icons-material/ExitToAppOutlined";
+import { LogOutIcon } from "lucide-react";
 import { getGroupMembers, leaveGroup } from "../../services/api";
 import { GROUP_ROLES } from "../../constant/groupRoles";
 import { normalizeGroupRole } from "../../utils/groupRoles";
@@ -102,7 +102,7 @@ function LeaveGroupSection({
         color="error"
         variant="outlined"
         size="small"
-        startIcon={<ExitToAppOutlinedIcon />}
+        startIcon={<LogOutIcon size={18} />}
         onClick={() => {
           void openConfirm();
         }}

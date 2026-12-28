@@ -101,6 +101,7 @@ function LoginPage({ onLoginSuccess, redirectTo = null }: LoginPageProps) {
                         type="submit"
                         disabled={loading || !username.trim() || !password}
                         fullWidth
+                        size="large"
                     >
                         {loading ? <Spinner /> : "Sign in"}
                     </Button>

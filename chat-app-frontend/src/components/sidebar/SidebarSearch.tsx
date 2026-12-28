@@ -1,6 +1,6 @@
 import React from "react";
 import { InputAdornment, OutlinedInput } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
+import { SearchIcon } from "lucide-react";
 
 interface SidebarSearchProps {
   value: string;
@@ -19,7 +19,7 @@ function SidebarSearch({ value, onChange }: SidebarSearchProps) {
         fullWidth
         startAdornment={
           <InputAdornment position="start">
-            <SearchIcon fontSize="small" />
+            <SearchIcon size={20} />
           </InputAdornment>
         }
       />

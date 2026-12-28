@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Alert, Button, CircularProgress } from "@mui/material";
+import { useNavigate } from "react-router-dom";
 import { getJoinLinkPreview, joinGroupByToken } from "../../services/api";
 import { getAvatarTint } from "../../theme/avatarTints";
 import type { JoinLinkPreview } from "../../types/groups";
@@ -8,6 +7,11 @@ import { toUserErrorMessage } from "../../utils/apiError";
 import { formatAbsoluteTimeVi } from "../../utils/dateUtils";
 import { isUnlimitedMaxMembers } from "../../utils/groupMemberLimit";
 import InitialsAvatar from "../InitialsAvatar";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { ButtonLink } from "../ui/ButtonLink";
+import { Card } from "../ui/Card";
+import { Spinner } from "../ui/Spinner";
 
 interface InvitePreviewCardProps {
   token: string;
@@ -80,31 +84,39 @@ function InvitePreviewCard({ token, isAuthenticated }: InvitePreviewCardProps) {
 
   if (loadError) {
     return (
-      <div className="invite-preview-card-wrapper join-card">
-        <Alert severity="error">{loadError}</Alert>
-        <Button onClick={handleRetry} variant="contained" size="large" fullWidth>
-          Try again
-        </Button>
+      <div className="invite-preview-card-wrapper">
+        <Card>
+          <Alert tone="error">{loadError}</Alert>
+          <Button onClick={handleRetry} size="large" fullWidth>
+            Try again
+          </Button>
+        </Card>
       </div>
     );
   }
 
   if (preview === undefined) {
     return (
-      <div className="invite-preview-card-wrapper join-card">
-        <CircularProgress aria-label="Loading the invite" sx={{ mx: "auto" }} />
+      <div className="invite-preview-card-wrapper">
+        <Card>
+          <div className="mx-auto text-primary">
+            <Spinner label="Loading the invite" />
+          </div>
+        </Card>
       </div>
     );
   }
 
   if (preview === null || preview.status === "EXPIRED" || preview.status === "REVOKED") {
     return (
-      <div className="invite-preview-card-wrapper join-card">
-        <h1>{getDeadLinkTitle(preview)}</h1>
-        <p className="invite-preview-description">Ask the person who shared it for a new link.</p>
-        <Button component={RouterLink} to={homePath} variant="outlined" size="large" fullWidth>
-          {homeLabel}
-        </Button>
+      <div className="invite-preview-card-wrapper">
+        <Card>
+          <h1 className="text-2xl/normal font-bold wrap-anywhere">{getDeadLinkTitle(preview)}</h1>
+          <p className="text-[15px]/[1.55] text-text-secondary">Ask the person who shared it for a new link.</p>
+          <ButtonLink to={homePath} variant="outlined" size="large" fullWidth>
+            {homeLabel}
+          </ButtonLink>
+        </Card>
       </div>
     );
   }
@@ -114,58 +126,63 @@ function InvitePreviewCard({ token, isAuthenticated }: InvitePreviewCardProps) {
   const isFull = preview.status === "FULL";
 
   return (
-    <div className="invite-preview-card-wrapper join-card">
-      <p className="invite-preview-eyebrow">You're invited to join</p>
-      <div className="invite-preview-group">
-        <InitialsAvatar name={groupName} tint={getAvatarTint(groupName)} size={56} />
-        <div>
-          <h1>{groupName}</h1>
-          <p>
-            {memberCount} {memberCount === 1 ? "member" : "members"}
-            {isUnlimitedMaxMembers(preview.maxMembers) ? "" : ` · up to ${preview.maxMembers}`}
-          </p>
+    <div className="invite-preview-card-wrapper">
+      <Card>
+        <p className="text-[13px] font-semibold tracking-[0.06em] text-text-muted uppercase">You're invited to join</p>
+        {/* "!" because InitialsAvatar.css is outside Tailwind's layers. */}
+        <div className="flex items-center gap-4 [&>.initials-avatar-wrapper]:text-[22px]!">
+          <InitialsAvatar name={groupName} tint={getAvatarTint(groupName)} size={56} />
+          <div>
+            <h1 className="text-2xl/normal font-bold wrap-anywhere">{groupName}</h1>
+            <p className="text-sm/normal text-text-muted">
+              {memberCount} {memberCount === 1 ? "member" : "members"}
+              {isUnlimitedMaxMembers(preview.maxMembers) ? "" : ` · up to ${preview.maxMembers}`}
+            </p>
+          </div>
         </div>
-      </div>
-      {preview.description ? <p className="invite-preview-description">{preview.description}</p> : null}
-      {preview.createdByFullname ? (
-        <div className="invite-preview-inviter">
-          <InitialsAvatar
-            name={preview.createdByFullname}
-            tint={getAvatarTint(preview.createdByFullname)}
-            shape="round"
-            size={32}
-          />
-          <span>{preview.createdByFullname} invited you</span>
-        </div>
-      ) : null}
-
-      {isFull ? (
-        <p className="invite-preview-full" role="alert">
-          This group has reached its member limit. Ask a group admin to raise it or make room.
-        </p>
-      ) : null}
-      {joinError ? <Alert severity="error">{joinError}</Alert> : null}
-
-      <div className="invite-preview-actions">
-        {isFull ? null : (
-          <Button onClick={handleJoin} disabled={isJoining} variant="contained" size="large" fullWidth>
-            {getJoinLabel(isAuthenticated, isJoining, groupName)}
-          </Button>
-        )}
-        <Button component={RouterLink} to={homePath} variant="outlined" size="large" fullWidth>
-          {isFull ? homeLabel : "Not now"}
-        </Button>
-        {/* A full group still opens for its members, and the preview doesn't know who is one. */}
-        {isFull ? (
-          <Button onClick={handleJoin} disabled={isJoining} fullWidth>
-            {isAuthenticated ? "Already a member? Open the group" : "Already a member? Sign in"}
-          </Button>
+        {preview.description ? (
+          <p className="text-[15px]/[1.55] text-text-secondary wrap-anywhere">{preview.description}</p>
         ) : null}
-      </div>
+        {preview.createdByFullname ? (
+          <div className="flex items-center gap-2.5 text-[13px] text-text-muted">
+            <InitialsAvatar
+              name={preview.createdByFullname}
+              tint={getAvatarTint(preview.createdByFullname)}
+              shape="round"
+              size={32}
+            />
+            <span>{preview.createdByFullname} invited you</span>
+          </div>
+        ) : null}
 
-      <p className="invite-preview-expiry">
-        {preview.expiresAt ? `Link expires ${formatAbsoluteTimeVi(preview.expiresAt)}` : "This link doesn't expire"}
-      </p>
+        {isFull ? (
+          <Alert tone="warning">
+            This group has reached its member limit. Ask a group admin to raise it or make room.
+          </Alert>
+        ) : null}
+        {joinError ? <Alert tone="error">{joinError}</Alert> : null}
+
+        <div className="flex flex-col gap-2.5">
+          {isFull ? null : (
+            <Button onClick={handleJoin} disabled={isJoining} size="large" fullWidth>
+              {getJoinLabel(isAuthenticated, isJoining, groupName)}
+            </Button>
+          )}
+          <ButtonLink to={homePath} variant="outlined" size="large" fullWidth>
+            {isFull ? homeLabel : "Not now"}
+          </ButtonLink>
+          {/* A full group still opens for its members, and the preview doesn't know who is one. */}
+          {isFull ? (
+            <Button onClick={handleJoin} disabled={isJoining} variant="text" fullWidth>
+              {isAuthenticated ? "Already a member? Open the group" : "Already a member? Sign in"}
+            </Button>
+          ) : null}
+        </div>
+
+        <p className="text-center text-[13px] text-text-muted">
+          {preview.expiresAt ? `Link expires ${formatAbsoluteTimeVi(preview.expiresAt)}` : "This link doesn't expire"}
+        </p>
+      </Card>
     </div>
   );
 }

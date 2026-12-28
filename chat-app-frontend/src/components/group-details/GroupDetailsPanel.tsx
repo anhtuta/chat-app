@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Alert, CircularProgress, Drawer, IconButton, Tab, Tabs } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { XIcon } from "lucide-react";
 import { useGroupMemberCount } from "../../hooks/useGroupMemberCount";
 import { getGroupDetails, updateGroupDetails } from "../../services/api";
 import { getAvatarTint } from "../../theme/avatarTints";
@@ -280,7 +280,7 @@ function GroupDetailsPanel({
             title="Close group details"
             aria-label="Close group details"
           >
-            <CloseIcon fontSize="small" />
+            <XIcon size={20} />
           </IconButton>
         </div>
 

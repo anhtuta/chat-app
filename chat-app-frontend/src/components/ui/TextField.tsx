@@ -14,10 +14,13 @@ const HINT_CLASSES: Record<TextFieldHint["tone"], string> = {
 
 interface TextFieldProps {
   label: string;
+  /** Keeps the label for screen readers only. */
+  isLabelHidden?: boolean;
   value: string;
   onChange: (value: string) => void;
   type?: "text" | "password";
   autoComplete?: string;
+  placeholder?: string;
   required?: boolean;
   /** Shown under the input. The error tone also marks the field as invalid. */
   hint?: TextFieldHint | null;
@@ -26,7 +29,15 @@ interface TextFieldProps {
 }
 
 /** Base UI's Field links the label and the hint to the input. */
-export function TextField({ label, value, onChange, hint, endAdornment, ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  isLabelHidden = false,
+  value,
+  onChange,
+  hint,
+  endAdornment,
+  ...inputProps
+}: TextFieldProps) {
   const isInvalid = hint?.tone === "error";
   const boxClasses = isInvalid
     ? "border-error"
@@ -34,13 +45,15 @@ export function TextField({ label, value, onChange, hint, endAdornment, ...input
 
   return (
     <Field.Root invalid={isInvalid}>
-      <Field.Label className="mb-1.5 block text-sm/[17px] font-semibold">{label}</Field.Label>
+      <Field.Label className={isLabelHidden ? "sr-only" : "mb-1.5 block text-sm/[17px] font-semibold"}>
+        {label}
+      </Field.Label>
       <div className={`flex min-h-11 items-center rounded-control border bg-surface-soft ${boxClasses}`}>
         <Field.Control
           {...inputProps}
           value={value}
           onValueChange={onChange}
-          className="min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent px-3.5 font-sans text-base text-text-primary outline-none"
+          className="min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent px-3.5 font-sans text-base text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100"
         />
         {endAdornment ? <div className="pr-3.5">{endAdornment}</div> : null}
       </div>

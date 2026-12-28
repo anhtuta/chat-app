@@ -53,7 +53,9 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
     },
   },
   "group-details-members": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Members") },
+  // Needs a group where the user can manage links: set E2E_GROUP_NAME (u1 is a Co-leader of "Group 2").
   "group-details-links": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Invite links") },
+  "image-preview": { signedIn: true, open: openImagePreview },
 };
 
 async function openGroupDetailsTab(page: Page, tab: string) {
@@ -77,6 +79,41 @@ async function openInvite(page: Page, status: "ACTIVE" | "FULL") {
     }),
   );
   await goto(page, "/join/sample-token");
+}
+
+/** Opens the middle one of three images from a stubbed history, so no image has to be uploaded. */
+async function openImagePreview(page: Page) {
+  const attachments = ["#3E7A47", "#2F5D8A", "#8A5A2F"].map((color, i) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="100%" height="100%" fill="${color}"/></svg>`;
+    const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    return {
+      id: i + 1,
+      attachmentOrder: i,
+      originalFilename: `photo-${i + 1}.svg`,
+      mimeType: "image/svg+xml",
+      width: 800,
+      height: 500,
+      previewUrl: url,
+      contentUrl: url,
+      status: "MEDIA_READY",
+    };
+  });
+  await page.route("**/api/messages/public?*", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          messageType: "IMAGE",
+          timestamp: "2026-01-01T12:00:00Z",
+          user: { username: "u2", fullname: "u2" },
+          attachments,
+        },
+      ],
+    }),
+  );
+  await goto(page, "/group/public");
+  await page.getByTitle("View image").nth(1).click();
+  await page.locator(".image-preview-wrapper").waitFor();
 }
 
 function parseArgs(argv: string[]) {

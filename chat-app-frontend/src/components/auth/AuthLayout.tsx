@@ -1,5 +1,5 @@
 import React from "react";
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
+import { MessageSquareIcon } from "lucide-react";
 
 interface AuthLayoutProps {
   /** Headline of the brand panel. */
@@ -21,8 +21,7 @@ function AuthLayout({ brandTitle, brandContent, title, subtitle, footer, childre
       {/* In light themes the selection text color is the theme's darkest tone, so it fills the panel. */}
       <section className="flex min-h-full flex-[1_1_480px] flex-col gap-12 bg-on-selection px-16 py-14 text-avatar-ink dark:bg-selection-bg dark:text-on-selection">
         <div className="flex items-center gap-2.5 text-lg/normal font-bold">
-          {/* TODO: replace when an icon library is chosen (record 61, phase 2). */}
-          <ChatBubbleOutlineIcon aria-hidden="true" />
+          <MessageSquareIcon />
           Chat App
         </div>
         <div className="my-auto max-w-115 text-base/[1.6]">

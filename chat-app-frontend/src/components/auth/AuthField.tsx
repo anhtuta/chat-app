@@ -26,6 +26,7 @@ function AuthField({ isPassword = false, ...fieldProps }: AuthFieldProps) {
           isPassword ? (
             <Button
               variant="text"
+              size="small"
               onClick={() => setIsShown((shown) => !shown)}
               title={toggleLabel}
               aria-label={toggleLabel}

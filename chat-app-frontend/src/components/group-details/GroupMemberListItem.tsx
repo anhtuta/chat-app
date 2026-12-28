@@ -12,8 +12,7 @@ import {
   MenuItem,
   TextField,
 } from "@mui/material";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import CheckIcon from "@mui/icons-material/Check";
+import { CheckIcon, EllipsisVerticalIcon } from "lucide-react";
 import { getAvatarTint } from "../../theme/avatarTints";
 import InitialsAvatar from "../InitialsAvatar";
 import type { GroupMember, GroupRole } from "../../types/groups";
@@ -198,7 +197,7 @@ function GroupMemberListItem({
             onClick={(event) => setMenuAnchor(event.currentTarget)}
             disabled={isBusy}
           >
-            <MoreVertIcon fontSize="small" />
+            <EllipsisVerticalIcon size={20} />
           </IconButton>
         ) : (
           <span className="group-member-no-actions" />
@@ -224,7 +223,7 @@ function GroupMemberListItem({
                 }}
               >
                 {formatGroupRoleLabel(role)}
-                {role === memberRole ? <CheckIcon fontSize="small" sx={{ ml: "auto" }} /> : null}
+                {role === memberRole ? <CheckIcon size={20} style={{ marginLeft: "auto" }} /> : null}
               </MenuItem>
             )),
             <Divider key="divider" />,
