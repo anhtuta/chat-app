@@ -1,19 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-} from "@mui/material";
 import { getGroupBans, unbanGroupMember } from "../../services/api";
-import { getAvatarTint } from "../../theme/avatarTints";
 import type { GroupBan } from "../../types/groups";
 import { formatAbsoluteTimeVi } from "../../utils/dateUtils";
-import InitialsAvatar from "../InitialsAvatar";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { Spinner } from "../ui/Spinner";
+import EmptyNote from "./EmptyNote";
+import PersonRow from "./PersonRow";
 
 interface GroupBannedMemberListProps {
   groupId: number | string | null | undefined;
@@ -105,32 +99,25 @@ function GroupBannedMemberList({
   return (
     <div className="group-banned-member-list-wrapper">
       {error ? (
-        <Alert severity="error" sx={{ mb: 1.5 }}>
-          {error}
-        </Alert>
+        <div className="mb-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
       ) : null}
 
       {isLoading ? (
-        <div className="group-details-spinner">
-          <CircularProgress size={24} />
-        </div>
+        <Spinner isCentered />
       ) : (
         bans.map((ban) => {
           const displayName = ban.fullname?.trim() || ban.username;
+          const details = [
+            `Banned ${formatAbsoluteTimeVi(ban.bannedAt)}${ban.bannedByUsername ? ` by @${ban.bannedByUsername}` : ""}`,
+          ];
+          if (ban.reason) {
+            details.push(`Reason: ${ban.reason}`);
+          }
           return (
-            <div key={ban.userId} className="group-details-row">
-              <InitialsAvatar name={displayName} tint={getAvatarTint(ban.username)} shape="round" size={36} />
-              <div className="group-details-row-text">
-                <span className="group-details-row-name">{displayName}</span>
-                <span className="group-details-muted">@{ban.username}</span>
-                <span className="group-details-muted">
-                  Banned {formatAbsoluteTimeVi(ban.bannedAt)}
-                  {ban.bannedByUsername ? ` by @${ban.bannedByUsername}` : ""}
-                </span>
-                {ban.reason ? <span className="group-details-muted">Reason: {ban.reason}</span> : null}
-              </div>
+            <PersonRow key={ban.userId} username={ban.username} displayName={displayName} details={details}>
               <Button
-                size="small"
                 variant="outlined"
                 title={`Unban ${displayName}`}
                 aria-label={`Unban ${displayName}`}
@@ -139,32 +126,26 @@ function GroupBannedMemberList({
               >
                 Unban
               </Button>
-            </div>
+            </PersonRow>
           );
         })
       )}
-      {!isLoading && !bans.length ? (
-        <p className="group-details-muted group-details-empty">Nobody is banned from this group.</p>
-      ) : null}
+      {!isLoading && !bans.length ? <EmptyNote>Nobody is banned from this group.</EmptyNote> : null}
 
-      <Dialog open={Boolean(pendingUnban)} onClose={isUnbanning ? undefined : () => setPendingUnban(null)}>
-        <DialogTitle>Unban user?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Unban {pendingDisplayName}
-            {pendingUnban ? ` (@${pendingUnban.username})` : ""}? They will be able to rejoin if invited or
-            given a valid join link.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPendingUnban(null)} disabled={isUnbanning}>
-            Cancel
-          </Button>
-          <Button onClick={handleConfirmUnban} variant="contained" disabled={isUnbanning}>
-            {isUnbanning ? "Unbanning..." : "Unban"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(pendingUnban)}
+        title="Unban user?"
+        confirmLabel={isUnbanning ? "Unbanning..." : "Unban"}
+        onConfirm={handleConfirmUnban}
+        onClose={() => setPendingUnban(null)}
+        isBusy={isUnbanning}
+      >
+        <p>
+          Unban {pendingDisplayName}
+          {pendingUnban ? ` (@${pendingUnban.username})` : ""}? They will be able to rejoin if invited or given a valid
+          join link.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

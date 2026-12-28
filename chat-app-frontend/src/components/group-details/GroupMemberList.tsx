@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  OutlinedInput,
-} from "@mui/material";
 import { getGroupMembers } from "../../services/api";
 import type { GroupMember } from "../../types/groups";
 import { GROUP_ROLES } from "../../constant/groupRoles";
-import GroupMemberListItem from "./GroupMemberListItem";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { HelpText } from "../ui/HelpText";
+import { Spinner } from "../ui/Spinner";
+import { TextField } from "../ui/TextField";
 import AddGroupMemberDialog from "./AddGroupMemberDialog";
+import EmptyNote from "./EmptyNote";
+import GroupMemberListItem from "./GroupMemberListItem";
 import {
   GROUP_MEMBER_LIMIT_REACHED_MESSAGE,
   isGroupAtOrOverMemberLimit,
@@ -209,19 +209,20 @@ function GroupMemberList({
   }
 
   return (
-    <div className="group-member-list-wrapper">
-      <div className="group-member-list-toolbar">
-        <OutlinedInput
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-          placeholder="Search members"
-          inputProps={{ "aria-label": "Search members" }}
-          fullWidth
-          size="small"
-        />
+    <div className="group-member-list-wrapper flex h-full flex-col gap-3">
+      <div className="flex gap-2">
+        {/* The list scrolls and loads more pages; the search stays in place. */}
+        <div className="relative flex-1">
+          <TextField
+            label="Search members"
+            isLabelHidden
+            value={searchInput}
+            onChange={setSearchInput}
+            placeholder="Search members"
+          />
+        </div>
         {canAddMembers && groupId !== null && groupId !== undefined ? (
           <Button
-            variant="contained"
             onClick={() => setAddDialogOpen(true)}
             disabled={atMemberLimit}
             title={addButtonTitle}
@@ -230,17 +231,15 @@ function GroupMemberList({
           </Button>
         ) : null}
       </div>
-      <p className="group-details-muted" role="status">{summary}</p>
+      <HelpText role="status">{summary}</HelpText>
 
-      {error ? <Alert severity="error">{error}</Alert> : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
 
       {isLoading ? (
-        <div className="group-details-spinner">
-          <CircularProgress size={24} />
-        </div>
+        <Spinner isCentered />
       ) : (
-        <div onScroll={handleScroll} className="group-member-list-scroll">
-          <ul>
+        <div onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
+          <ul className="list-none">
             {members.map((member) => (
               <li key={member.userId}>
                 <GroupMemberListItem
@@ -283,16 +282,11 @@ function GroupMemberList({
             ))}
           </ul>
           {!members.length ? (
-            <p className="group-details-muted group-details-empty">
-              <strong>{debouncedSearch ? `No members match “${debouncedSearch}”` : "No members found"}</strong>
+            <EmptyNote title={debouncedSearch ? `No members match “${debouncedSearch}”` : "No members found"}>
               {debouncedSearch ? "Search covers names and usernames." : null}
-            </p>
+            </EmptyNote>
           ) : null}
-          {isLoadingMore ? (
-            <div className="group-details-spinner">
-              <CircularProgress size={20} />
-            </div>
-          ) : null}
+          {isLoadingMore ? <Spinner isCentered /> : null}
         </div>
       )}
 

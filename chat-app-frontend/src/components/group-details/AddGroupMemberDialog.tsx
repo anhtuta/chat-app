@@ -1,20 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-  Typography,
-} from "@mui/material";
 import { addGroupMembers, getAddableGroupUsers } from "../../services/api";
 import type { SelectableUser } from "../../types/groups";
 import { GROUP_MEMBER_LIMIT_REACHED_MESSAGE } from "../../utils/groupMemberLimit";
 import PeopleCheckList from "../PeopleCheckList";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { HelpText } from "../ui/HelpText";
+import { Spinner } from "../ui/Spinner";
+import { TextField } from "../ui/TextField";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const ADDABLE_USERS_CAP = 500;
@@ -142,17 +136,31 @@ function AddGroupMemberDialog({
 
   return (
     <div className="add-group-member-dialog-wrapper">
-      <Dialog open={open} onClose={isSubmitting ? undefined : onClose} maxWidth="sm" fullWidth>
-        <DialogTitle>Add people</DialogTitle>
-        <DialogContent dividers>
-          {error ? (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          ) : null}
+      <Dialog
+        open={open}
+        title="Add people"
+        onClose={isSubmitting ? undefined : onClose}
+        size="medium"
+        isForm
+        actions={
+          <>
+            <Button variant="outlined" onClick={onClose} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={isLoadingUsers || isSubmitting || selectedUserIds.length === 0 || remainingSeats === 0}
+            >
+              {addLabel}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
           {remainingSeats !== null ? (
-            <Alert severity={remainingSeats === 0 ? "warning" : "info"} sx={{ mb: 2 }}>
+            <Alert tone={remainingSeats === 0 ? "warning" : "info"}>
               {remainingSeats === 0
                 ? GROUP_MEMBER_LIMIT_REACHED_MESSAGE
                 : `${remainingSeats} seat${remainingSeats === 1 ? "" : "s"} left. The server still enforces the limit.`}
@@ -160,22 +168,17 @@ function AddGroupMemberDialog({
           ) : null}
 
           <TextField
-            fullWidth
-            size="small"
             label="Search people"
             placeholder="Name or username"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={setSearchInput}
             disabled={isSubmitting}
-            sx={{ mb: 2 }}
           />
 
           {isLoadingUsers ? (
-            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-              <CircularProgress size={24} />
-            </Box>
+            <Spinner isCentered />
           ) : users.length ? (
-            <Box>
+            <div>
               <PeopleCheckList
                 users={users}
                 selectedUserIds={selectedUserIds}
@@ -183,31 +186,15 @@ function AddGroupMemberDialog({
                 onToggle={toggleUser}
               />
               {users.length >= ADDABLE_USERS_CAP ? (
-                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+                <HelpText>
                   Showing first {ADDABLE_USERS_CAP} matches. Refine your search to narrow results.
-                </Typography>
+                </HelpText>
               ) : null}
-            </Box>
+            </div>
           ) : (
-            <Typography variant="body2" color="text.secondary">
-              {debouncedSearch
-                ? "No people match your search."
-                : "Nobody else can be added."}
-            </Typography>
+            <HelpText>{debouncedSearch ? "No people match your search." : "Nobody else can be added."}</HelpText>
           )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            variant="contained"
-            disabled={isLoadingUsers || isSubmitting || selectedUserIds.length === 0 || remainingSeats === 0}
-          >
-            {addLabel}
-          </Button>
-        </DialogActions>
+        </div>
       </Dialog>
     </div>
   );

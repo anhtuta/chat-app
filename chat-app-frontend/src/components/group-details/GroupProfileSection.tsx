@@ -1,6 +1,8 @@
-import React, { useId } from "react";
-import { Button, OutlinedInput } from "@mui/material";
-import { isAllowedMaxMembersInput } from "../../utils/groupMemberLimit";
+import React from "react";
+import MemberLimitField from "../MemberLimitField";
+import { Button } from "../ui/Button";
+import { HelpText } from "../ui/HelpText";
+import { TextField } from "../ui/TextField";
 
 interface GroupProfileSectionProps {
   groupName: string;
@@ -29,7 +31,6 @@ function GroupProfileSection({
   onMaxMembersChange,
   onSave,
 }: GroupProfileSectionProps) {
-  const id = useId();
   const isDisabled = !canManageGroupDetails || isSaving;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -48,66 +49,38 @@ function GroupProfileSection({
 
   return (
     <div className="group-profile-section-wrapper">
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <TextField label="Name" value={groupName} onChange={onGroupNameChange} disabled={isDisabled} />
+        <TextField
+          label="Description"
+          value={description}
+          onChange={onDescriptionChange}
+          disabled={isDisabled}
+          placeholder={canManageGroupDetails ? "What is this group for?" : "No description"}
+          rows={{ min: 3, max: 8 }}
+        />
         <div>
-          <label htmlFor={`${id}-name`}>Name</label>
-          <OutlinedInput
-            id={`${id}-name`}
-            value={groupName}
-            onChange={(event) => onGroupNameChange(event.target.value)}
-            disabled={isDisabled}
-            fullWidth
-            size="small"
-          />
-        </div>
-        <div>
-          <label htmlFor={`${id}-description`}>Description</label>
-          <OutlinedInput
-            id={`${id}-description`}
-            value={description}
-            onChange={(event) => onDescriptionChange(event.target.value)}
-            disabled={isDisabled}
-            placeholder={canManageGroupDetails ? "What is this group for?" : "No description"}
-            multiline
-            minRows={3}
-            maxRows={8}
-            fullWidth
-            size="small"
-          />
-        </div>
-        <div>
-          <label htmlFor={`${id}-limit`}>Member limit</label>
-          <OutlinedInput
-            id={`${id}-limit`}
-            type="number"
-            value={maxMembersInput}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (isAllowedMaxMembersInput(next)) {
-                onMaxMembersChange(next);
-              }
-            }}
-            onKeyDown={(event) => {
-              if (["e", "E", "+", "-", "."].includes(event.key)) {
-                event.preventDefault();
-              }
-            }}
-            inputProps={{ min: 0, step: 1, inputMode: "numeric" }}
-            placeholder="No limit"
-            disabled={isDisabled}
-            size="small"
-            className="group-profile-section-limit"
-          />
+          <div className="mb-1.5 w-35">
+            <MemberLimitField
+              value={maxMembersInput}
+              onChange={onMaxMembersChange}
+              min={0}
+              placeholder="No limit"
+              disabled={isDisabled}
+            />
+          </div>
           {canManageGroupDetails ? (
-            <p className="group-details-muted">
+            <HelpText>
               Leave blank for no limit. A limit below the current member count removes nobody, but blocks new members.
-            </p>
+            </HelpText>
           ) : null}
         </div>
         {canManageGroupDetails ? (
-          <Button type="submit" variant="contained" disabled={!canSave} className="group-profile-section-save">
-            {saveLabel}
-          </Button>
+          <div className="self-end">
+            <Button type="submit" disabled={!canSave}>
+              {saveLabel}
+            </Button>
+          </div>
         ) : null}
       </form>
     </div>

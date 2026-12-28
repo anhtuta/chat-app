@@ -50,6 +50,7 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
       await SCREENS.chat.open(page);
       await page.getByTitle("Group details").click();
       await page.getByRole("dialog").waitFor();
+      await page.getByRole("tab", { name: "Overview" }).waitFor();
     },
   },
   "group-details-members": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Members") },
@@ -91,6 +92,7 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
 async function openGroupDetailsTab(page: Page, tab: string) {
   await SCREENS["group-details"].open(page);
   await page.getByRole("tab", { name: tab }).click();
+  await page.getByRole("progressbar").waitFor({ state: "hidden" });
 }
 
 async function openMemberMenu(page: Page) {

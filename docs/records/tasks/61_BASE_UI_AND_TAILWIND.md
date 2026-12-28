@@ -1,6 +1,6 @@
 # Replace MUI with Base UI and Tailwind CSS
 
-> Status: in progress (phases 1, 2 and 3a are done, the group details panel is next)
+> Status: in progress (phases 1 to 3 are done, the sidebar and chat area are next)
 
 ## Current Problem
 
@@ -149,9 +149,38 @@ The growing text area uses the CSS property `field-sizing`. Browsers without it 
 | Delete message | ![](../photo/61_3_delete-message_before.png) | ![](../photo/61_3_delete-message_after.png) |
 | Delete message, Dark Purple | ![](../photo/61_3_darkPurple_delete-message_before.png) | ![](../photo/61_3_darkPurple_delete-message_after.png) |
 
-### Phase 3b - Group details panel
+### Phase 3b - Group details panel - **Done**
 
-The panel, its tabs, menus and selects, and every dialog opened from it.
+What changed:
+
+- New `SidePanel`, `Tabs`, `Menu`, `Select` and `HelpText` in `components/ui/`. The panel and every dialog opened from it use the ui components, and `GroupDetailsPanel.css` is gone.
+- `PersonRow` and `EmptyNote` hold what the Members, Banned and Invite links tabs share.
+- Tab panels stay mounted while hidden, as before: a new invite link's token is only in the links tab's state.
+- In a group you lead or co-lead, 100 members mean 100 menus and 300 closed dialogs. Opening the Members tab takes about as long as with MUI (320 to 350 ms on the dev server, 300 to 430 ms before).
+
+Visible differences: all confirm dialogs are 444 px wide (some were 600 px), Add people has a close button and an outlined Cancel, labels are above their fields instead of inside them, and fields are 4 px taller.
+
+Checks: the existing component tests pass unchanged. In a browser, with every write request stubbed: Escape and a click outside close only the top layer, focus returns to the button that opened it, and a dialog stays open while its action runs. The `@mutate` specs (`group-roles.spec.ts`, `group-join.spec.ts` and parts of `chat.spec.ts`) were not run: they need an ephemeral stack.
+
+JavaScript is now 848 kB (270 kB gzipped). This is the peak: MUI is still in the bundle until phase 5.
+
+| Screen | Before | After |
+|--------|--------|-------|
+| Overview, Dark Purple | ![](../photo/61_3_darkPurple_group-details_before.png) | ![](../photo/61_3_darkPurple_group-details_after.png) |
+| Members | ![](../photo/61_3_group-details-members_before.png) | ![](../photo/61_3_group-details-members_after.png) |
+| Members, Dark Purple | ![](../photo/61_3_darkPurple_group-details-members_before.png) | ![](../photo/61_3_darkPurple_group-details-members_after.png) |
+| Invite links | ![](../photo/61_3_group-details-links_before.png) | ![](../photo/61_3_group-details-links_after.png) |
+| Invite links, Dark Purple | ![](../photo/61_3_darkPurple_group-details-links_before.png) | ![](../photo/61_3_darkPurple_group-details-links_after.png) |
+| Member menu | ![](../photo/61_3_member-menu_before.png) | ![](../photo/61_3_member-menu_after.png) |
+| Member menu, Dark Purple | ![](../photo/61_3_darkPurple_member-menu_before.png) | ![](../photo/61_3_darkPurple_member-menu_after.png) |
+| Kick out | ![](../photo/61_3_kick-member_before.png) | ![](../photo/61_3_kick-member_after.png) |
+| Kick out, Dark Purple | ![](../photo/61_3_darkPurple_kick-member_before.png) | ![](../photo/61_3_darkPurple_kick-member_after.png) |
+| Ban | ![](../photo/61_3_ban-member_before.png) | ![](../photo/61_3_ban-member_after.png) |
+| Ban, Dark Purple | ![](../photo/61_3_darkPurple_ban-member_before.png) | ![](../photo/61_3_darkPurple_ban-member_after.png) |
+| Add people | ![](../photo/61_3_add-people_before.png) | ![](../photo/61_3_add-people_after.png) |
+| Add people, Dark Purple | ![](../photo/61_3_darkPurple_add-people_before.png) | ![](../photo/61_3_darkPurple_add-people_after.png) |
+| Leave group | ![](../photo/61_3_leave-group_before.png) | ![](../photo/61_3_leave-group_after.png) |
+| Leave group, Dark Purple | ![](../photo/61_3_darkPurple_leave-group_before.png) | ![](../photo/61_3_darkPurple_leave-group_after.png) |
 
 ### Phase 4 - Sidebar and chat area
 
