@@ -1,9 +1,7 @@
 import React, { useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Box, IconButton, Typography } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import "./ImagePreview.css";
 
 const FOCUSABLE_ELEMENTS_SELECTOR =
@@ -179,7 +177,7 @@ function ImagePreview({
         size="large"
         sx={{ position: "fixed", top: 16, right: 16, left: "auto", bottom: "auto" }}
       >
-        <CloseIcon />
+        <XIcon />
       </IconButton>
 
       {hasMultiple ? (
@@ -194,7 +192,7 @@ function ImagePreview({
           size="large"
           sx={{ position: "fixed", top: "50%", left: 16, right: "auto", transform: "translateY(-50%)" }}
         >
-          <ChevronLeftIcon fontSize="large" />
+          <ChevronLeftIcon size={35} />
         </IconButton>
       ) : null}
 
@@ -210,7 +208,7 @@ function ImagePreview({
           size="large"
           sx={{ position: "fixed", top: "50%", right: 16, left: "auto", transform: "translateY(-50%)" }}
         >
-          <ChevronRightIcon fontSize="large" />
+          <ChevronRightIcon size={35} />
         </IconButton>
       ) : null}
 

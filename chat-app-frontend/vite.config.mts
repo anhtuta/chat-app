@@ -1,10 +1,11 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 const BACKEND_URL = "http://localhost:9010";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   // sockjs-client expects Node's `global`, which browsers do not have.
   define: { global: "globalThis" },
   server: {

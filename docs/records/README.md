@@ -68,3 +68,4 @@ Type: `feature`, `optimization`, `race` (concurrency fix), `bug`, `explainer` (h
 | 58 | [The password hash is stored in sessions](./bugs/58_PASSWORD_HASH_IN_SESSION.md) | bug | authentication |
 | 59 | [Changing the theme resets the open chat](./bugs/59_THEME_CHANGE_REMOUNTS_CHAT.md) | bug | messaging |
 | 60 | [Text sent while disconnected is lost](./bugs/60_UNSENT_TEXT_IS_LOST.md) | bug | messaging |
+| 61 | [Replace MUI with Base UI and Tailwind CSS](./tasks/61_BASE_UI_AND_TAILWIND.md) | optimization | |

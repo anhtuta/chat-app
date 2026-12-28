@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, OutlinedInput } from "@mui/material";
+import { Button } from "../ui/Button";
+import { TextField } from "../ui/TextField";
 
 /** Opens the invite of a pasted join token. */
 function JoinTokenForm() {
@@ -14,17 +15,18 @@ function JoinTokenForm() {
 
   return (
     <div className="join-token-form-wrapper">
-      <form onSubmit={handleSubmit}>
-        <OutlinedInput
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          placeholder="Paste join token"
-          inputProps={{ "aria-label": "Join token" }}
-          autoComplete="off"
-          fullWidth
-          size="small"
-        />
-        <Button type="submit" variant="contained" disabled={!token.trim()}>
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <TextField
+            label="Join token"
+            isLabelHidden
+            value={token}
+            onChange={setToken}
+            placeholder="Paste join token"
+            autoComplete="off"
+          />
+        </div>
+        <Button type="submit" disabled={!token.trim()}>
           Continue
         </Button>
       </form>

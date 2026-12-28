@@ -6,9 +6,7 @@ import {
   InputBase,
   Typography,
 } from "@mui/material";
-import AttachFileIcon from "@mui/icons-material/AttachFile";
-import CloseIcon from "@mui/icons-material/Close";
-import SendIcon from "@mui/icons-material/Send";
+import { PaperclipIcon, SendHorizontalIcon, XIcon } from "lucide-react";
 import type { PendingChatAttachment } from "../../types/chat";
 import { formatBytes } from "./mediaUtils";
 import "./ChatMessageComposer.css";
@@ -136,7 +134,7 @@ function ChatMessageComposer({
                         title={`Remove ${attachment.originalFilename}`}
                         aria-label={`Remove ${attachment.originalFilename}`}
                       >
-                        <CloseIcon fontSize="small" />
+                        <XIcon size={20} />
                       </IconButton>
                     </Box>
                   ))}
@@ -162,7 +160,7 @@ function ChatMessageComposer({
             title="Attach files"
             aria-label="Attach files"
           >
-            <AttachFileIcon fontSize="small" />
+            <PaperclipIcon size={20} />
           </IconButton>
           <InputBase
             className="chat-message-input"
@@ -181,7 +179,7 @@ function ChatMessageComposer({
             title={sendButtonLabel}
             aria-label={sendButtonLabel}
           >
-            <SendIcon fontSize="small" />
+            <SendHorizontalIcon size={20} />
           </IconButton>
         </div>
       </Box>

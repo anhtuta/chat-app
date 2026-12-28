@@ -13,7 +13,7 @@ import {
   IconButton,
   OutlinedInput,
 } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { XIcon } from "lucide-react";
 import { getUsers, createGroup } from "../services/api";
 import type { ChatGroup, SelectableUser } from "../types/groups";
 import { toUserErrorMessage } from "../utils/apiError";
@@ -121,7 +121,7 @@ function CreateGroupModal({ onClose, onGroupCreated }: CreateGroupModalProps) {
         <DialogTitle id={`${id}-title`} className="create-group-title">
           New group
           <IconButton onClick={onClose} title="Close" aria-label="Close">
-            <CloseIcon fontSize="small" />
+            <XIcon size={20} />
           </IconButton>
         </DialogTitle>
         <DialogContent>
@@ -217,7 +217,7 @@ function CreateGroupModal({ onClose, onGroupCreated }: CreateGroupModalProps) {
                         onDelete={() => toggleUser(user.id)}
                         deleteIcon={
                           <button type="button" title={`Remove ${name}`} aria-label={`Remove ${name}`}>
-                            <CloseIcon />
+                            <XIcon />
                           </button>
                         }
                       />
