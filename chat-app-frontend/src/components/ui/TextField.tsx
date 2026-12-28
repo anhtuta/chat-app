@@ -12,16 +12,22 @@ const HINT_CLASSES: Record<TextFieldHint["tone"], string> = {
   error: "text-error",
 };
 
-interface TextFieldProps {
+type InputProps = Pick<
+  React.ComponentProps<"input">,
+  "autoComplete" | "disabled" | "inputMode" | "maxLength" | "min" | "onKeyDown" | "placeholder" | "required" | "step"
+>;
+
+interface TextFieldProps extends InputProps {
   label: string;
   /** Keeps the label for screen readers only. */
   isLabelHidden?: boolean;
+  /** Adds "(optional)" to the label. */
+  isOptional?: boolean;
   value: string;
   onChange: (value: string) => void;
-  type?: "text" | "password";
-  autoComplete?: string;
-  placeholder?: string;
-  required?: boolean;
+  type?: "text" | "password" | "number";
+  /** Makes it a text area that grows with its content between these numbers of lines. */
+  rows?: { min: number; max: number };
   /** Shown under the input. The error tone also marks the field as invalid. */
   hint?: TextFieldHint | null;
   /** Shown inside the input's box, after the text. */
@@ -32,28 +38,37 @@ interface TextFieldProps {
 export function TextField({
   label,
   isLabelHidden = false,
+  isOptional = false,
   value,
   onChange,
+  rows,
   hint,
   endAdornment,
+  disabled,
   ...inputProps
 }: TextFieldProps) {
   const isInvalid = hint?.tone === "error";
-  const boxClasses = isInvalid
-    ? "border-error"
-    : "border-border hover:border-border-strong focus-within:border-primary focus-within:ring-3 focus-within:ring-focus-ring";
+  let boxClasses = "border-border";
+  if (isInvalid) {
+    boxClasses = "border-error";
+  } else if (!disabled) {
+    boxClasses +=
+      " hover:border-border-strong focus-within:border-primary focus-within:ring-3 focus-within:ring-focus-ring";
+  }
 
   return (
-    <Field.Root invalid={isInvalid}>
+    <Field.Root invalid={isInvalid} disabled={disabled}>
       <Field.Label className={isLabelHidden ? "sr-only" : "mb-1.5 block text-sm/[17px] font-semibold"}>
         {label}
+        {isOptional ? <span className="font-normal text-text-muted"> (optional)</span> : null}
       </Field.Label>
       <div className={`flex min-h-11 items-center rounded-control border bg-surface-soft ${boxClasses}`}>
         <Field.Control
           {...inputProps}
           value={value}
           onValueChange={onChange}
-          className="min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent px-3.5 font-sans text-base text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100"
+          render={rows ? <textarea rows={rows.min} style={getTextAreaHeight(rows)} /> : undefined}
+          className={`min-w-0 flex-1 self-stretch rounded-[inherit] border-0 bg-transparent px-3.5 font-sans text-base text-text-primary outline-none placeholder:text-text-muted placeholder:opacity-100 disabled:text-text-muted ${rows ? "field-sizing-content resize-none py-2.5" : ""}`}
         />
         {endAdornment ? <div className="pr-3.5">{endAdornment}</div> : null}
       </div>
@@ -67,4 +82,9 @@ export function TextField({
       ) : null}
     </Field.Root>
   );
+}
+
+/** The lines plus the vertical padding (py-2.5). Browsers without field-sizing stay at the smaller height and scroll. */
+function getTextAreaHeight({ min, max }: { min: number; max: number }): React.CSSProperties {
+  return { minHeight: `calc(${min}lh + 1.25rem)`, maxHeight: `calc(${max}lh + 1.25rem)` };
 }

@@ -1,6 +1,6 @@
 # Replace MUI with Base UI and Tailwind CSS
 
-> Status: in progress (phases 1 and 2 are done, dialogs and group details are next)
+> Status: in progress (phases 1, 2 and 3a are done, the group details panel is next)
 
 ## Current Problem
 
@@ -129,9 +129,29 @@ JavaScript is now 715 kB (710 kB after phase 1).
 | Invite links | ![](../photo/61_2_group-details-links_before.png) | ![](../photo/61_2_group-details-links_after.png) |
 | Image preview | ![](../photo/61_2_image-preview_before.png) | ![](../photo/61_2_image-preview_after.png) |
 
-### Phase 3 - Dialogs and group details
+### Phase 3a - Create group and delete message - **Done**
 
-Add `Dialog`, `Menu`, `Select`, `Tabs` and `Checkbox`. Base UI's popups render in a portal, so check their stacking next to MUI's.
+What changed:
+
+- New `Dialog`, `ConfirmDialog`, `IconButton`, `Checkbox` and `Chip` in `components/ui/`. `Button` has a `tone` (`primary` or `danger`), and its default variant is now called `filled`. `TextField` can be a text area that grows (`rows`), be optional or be disabled.
+- Create group, the people list and the delete message dialog use them. `CreateGroupModal.css` and `PeopleCheckList.css` are gone. `MemberLimitField` holds the member limit rules for both places that ask for one.
+- `Checkbox` is a native input in the theme's color. Create group shows a checkbox for every user, so it should stay light.
+- `#root` has `isolation: isolate`, so Base UI's popups are above everything in the app without z-index values.
+
+Dialogs opened from the group details panel wait for phase 3b. MUI's drawer pulls focus back to itself, so a Base UI dialog on top of it would not work.
+
+The growing text area uses the CSS property `field-sizing`. Browsers without it keep the smallest height and scroll.
+
+| Screen | Before | After |
+|--------|--------|-------|
+| Create group | ![](../photo/61_3_create-group_before.png) | ![](../photo/61_3_create-group_after.png) |
+| Create group, Dark Purple | ![](../photo/61_3_darkPurple_create-group_before.png) | ![](../photo/61_3_darkPurple_create-group_after.png) |
+| Delete message | ![](../photo/61_3_delete-message_before.png) | ![](../photo/61_3_delete-message_after.png) |
+| Delete message, Dark Purple | ![](../photo/61_3_darkPurple_delete-message_before.png) | ![](../photo/61_3_darkPurple_delete-message_after.png) |
+
+### Phase 3b - Group details panel
+
+The panel, its tabs, menus and selects, and every dialog opened from it.
 
 ### Phase 4 - Sidebar and chat area
 

@@ -1,30 +1,20 @@
 import React, { useEffect, useId, useState } from "react";
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  IconButton,
-  OutlinedInput,
-} from "@mui/material";
-import { XIcon } from "lucide-react";
 import { getUsers, createGroup } from "../services/api";
 import type { ChatGroup, SelectableUser } from "../types/groups";
 import { toUserErrorMessage } from "../utils/apiError";
 import {
   GROUP_MEMBER_LIMIT_REACHED_MESSAGE,
-  isAllowedMaxMembersInput,
   isUnlimitedMaxMembers,
   parseMaxMembersInput,
 } from "../utils/groupMemberLimit";
+import MemberLimitField from "./MemberLimitField";
 import PeopleCheckList from "./PeopleCheckList";
-import "./CreateGroupModal.css";
+import { Alert } from "./ui/Alert";
+import { Button } from "./ui/Button";
+import { Checkbox } from "./ui/Checkbox";
+import { Chip } from "./ui/Chip";
+import { Dialog } from "./ui/Dialog";
+import { TextField } from "./ui/TextField";
 
 // The backend's limits (CreateGroupRequest).
 const MAX_NAME_LENGTH = 200;
@@ -36,7 +26,7 @@ interface CreateGroupModalProps {
 }
 
 function CreateGroupModal({ onClose, onGroupCreated }: CreateGroupModalProps) {
-  const id = useId();
+  const formId = useId();
   const [groupName, setGroupName] = useState("");
   const [description, setDescription] = useState("");
   const [isUnlimited, setIsUnlimited] = useState(true);
@@ -117,162 +107,108 @@ function CreateGroupModal({ onClose, onGroupCreated }: CreateGroupModalProps) {
 
   return (
     <div className="create-group-modal-wrapper">
-      <Dialog open={true} onClose={onClose} maxWidth="sm" fullWidth aria-labelledby={`${id}-title`}>
-        <DialogTitle id={`${id}-title`} className="create-group-title">
-          New group
-          <IconButton onClick={onClose} title="Close" aria-label="Close">
-            <XIcon size={20} />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent>
-          <form id={`${id}-form`} className="create-group-form" onSubmit={handleSubmit}>
-            {error && <Alert severity="error">{error}</Alert>}
+      <Dialog
+        open
+        title="New group"
+        onClose={onClose}
+        size="medium"
+        isForm
+        actions={
+          <>
+            <Button onClick={onClose} disabled={isLoading} variant="outlined">
+              Cancel
+            </Button>
+            {/* The title sits on a span because a disabled button shows no tooltip. */}
+            <span title={blockedReason || undefined}>
+              <Button type="submit" form={formId} disabled={isLoading || Boolean(blockedReason)}>
+                {isLoading ? "Creating..." : "Create group"}
+              </Button>
+            </span>
+          </>
+        }
+      >
+        <form id={formId} className="flex flex-col gap-4.5" onSubmit={handleSubmit}>
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
-            <div>
-              <label htmlFor={`${id}-name`}>Group name</label>
-              <OutlinedInput
-                id={`${id}-name`}
-                placeholder="e.g. Release 2.5"
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                inputProps={{ maxLength: MAX_NAME_LENGTH }}
-                fullWidth
-                size="small"
+          <TextField
+            label="Group name"
+            placeholder="e.g. Release 2.5"
+            value={groupName}
+            onChange={setGroupName}
+            maxLength={MAX_NAME_LENGTH}
+          />
+          <TextField
+            label="Description"
+            isOptional
+            placeholder="What is this group for?"
+            value={description}
+            onChange={setDescription}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            rows={{ min: 2, max: 5 }}
+          />
+
+          <div className="flex items-start gap-4">
+            <div className="flex-1">
+              <MemberLimitField
+                placeholder={isUnlimited ? "No limit" : "e.g. 50"}
+                value={isUnlimited ? "" : maxMembersInput}
+                onChange={setMaxMembersInput}
+                min={1}
+                disabled={isUnlimited}
+                hint={
+                  isOverLimit
+                    ? {
+                        tone: "error",
+                        text: `${selectedUserIds.length} selected and you make ${selectedUserIds.length + 1}, over the limit of ${maxMembers}.`,
+                      }
+                    : null
+                }
               />
             </div>
+            {/* The top margin is the height of the field's label, so the checkbox lines up with the input. */}
+            <label className="mt-[23px] flex h-11 cursor-pointer items-center gap-2.5">
+              <Checkbox checked={isUnlimited} onChange={(event) => setIsUnlimited(event.target.checked)} />
+              No limit
+            </label>
+          </div>
 
-            <div>
-              <label htmlFor={`${id}-description`}>
-                Description <span className="create-group-optional">(optional)</span>
-              </label>
-              <OutlinedInput
-                id={`${id}-description`}
-                placeholder="What is this group for?"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                inputProps={{ maxLength: MAX_DESCRIPTION_LENGTH }}
-                multiline
-                minRows={2}
-                maxRows={5}
-                fullWidth
-                size="small"
-              />
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between text-sm/[17px] font-semibold">
+              {/* The search field below has the same label for screen readers. */}
+              <span aria-hidden="true">Add people</span>
+              <span className="text-[13px] font-normal text-text-muted">{selectedUserIds.length} selected</span>
             </div>
-
-            <div>
-              <label htmlFor={`${id}-limit`}>Member limit</label>
-              <div className="create-group-limit">
-                <OutlinedInput
-                  id={`${id}-limit`}
-                  type="number"
-                  placeholder={isUnlimited ? "No limit" : "e.g. 50"}
-                  value={isUnlimited ? "" : maxMembersInput}
-                  onChange={(e) => {
-                    if (isAllowedMaxMembersInput(e.target.value)) {
-                      setMaxMembersInput(e.target.value);
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (["e", "E", "+", "-", "."].includes(event.key)) {
-                      event.preventDefault();
-                    }
-                  }}
-                  inputProps={{ min: 1, step: 1, inputMode: "numeric" }}
-                  disabled={isUnlimited}
-                  fullWidth
-                  size="small"
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={isUnlimited}
-                      onChange={(e) => setIsUnlimited(e.target.checked)}
-                      size="small"
-                    />
-                  }
-                  label="No limit"
-                />
+            {selectedUsers.length ? (
+              <div className="mb-2.5 flex max-h-26 flex-wrap gap-1.5 overflow-y-auto">
+                {selectedUsers.map((user) => (
+                  <Chip key={user.id} label={user.fullname || user.username} onRemove={() => toggleUser(user.id)} />
+                ))}
               </div>
-              {isOverLimit ? (
-                <p className="create-group-hint" role="alert">
-                  {selectedUserIds.length} selected and you make {selectedUserIds.length + 1}, over the limit of{" "}
-                  {maxMembers}.
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <div className="create-group-people-header">
-                <label htmlFor={`${id}-search`}>Add people</label>
-                <span>{selectedUserIds.length} selected</span>
-              </div>
-              {selectedUsers.length ? (
-                <div className="create-group-chips">
-                  {selectedUsers.map((user) => {
-                    const name = user.fullname || user.username;
-                    return (
-                      <Chip
-                        key={user.id}
-                        label={name}
-                        onDelete={() => toggleUser(user.id)}
-                        deleteIcon={
-                          <button type="button" title={`Remove ${name}`} aria-label={`Remove ${name}`}>
-                            <XIcon />
-                          </button>
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              ) : null}
-              <OutlinedInput
-                id={`${id}-search`}
+            ) : null}
+            <div className="relative mb-1.5">
+              <TextField
+                label="Add people"
+                isLabelHidden
                 placeholder="Search by name or username"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={setSearch}
                 onKeyDown={(event) => {
                   // Enter in the search box must not create the group.
                   if (event.key === "Enter") {
                     event.preventDefault();
                   }
                 }}
-                fullWidth
-                size="small"
-                className="create-group-search"
               />
-              {users.length > 0 && matchingUsers.length === 0 ? (
-                <p className="create-group-no-match" role="status">
-                  No people match “{search.trim()}”
-                </p>
-              ) : (
-                <PeopleCheckList users={matchingUsers} selectedUserIds={selectedUserIds} onToggle={toggleUser} />
-              )}
             </div>
-          </form>
-        </DialogContent>
-        <DialogActions className="create-group-actions">
-          <Button onClick={onClose} disabled={isLoading} variant="outlined">
-            Cancel
-          </Button>
-          {/* The title sits on a span because a disabled button shows no tooltip. */}
-          <span title={blockedReason || undefined}>
-            <Button
-              type="submit"
-              form={`${id}-form`}
-              disabled={isLoading || Boolean(blockedReason)}
-              variant="contained"
-            >
-              {isLoading ? (
-                <>
-                  <CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />
-                  Creating...
-                </>
-              ) : (
-                "Create group"
-              )}
-            </Button>
-          </span>
-        </DialogActions>
+            {users.length > 0 && matchingUsers.length === 0 ? (
+              <p className="mx-1 my-2 text-[13px] text-text-muted" role="status">
+                No people match “{search.trim()}”
+              </p>
+            ) : (
+              <PeopleCheckList users={matchingUsers} selectedUserIds={selectedUserIds} onToggle={toggleUser} />
+            )}
+          </div>
+        </form>
       </Dialog>
     </div>
   );

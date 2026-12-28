@@ -56,11 +56,53 @@ const SCREENS: Record<string, { signedIn: boolean; open: (page: Page) => Promise
   // Needs a group where the user can manage links: set E2E_GROUP_NAME (u1 is a Co-leader of "Group 2").
   "group-details-links": { signedIn: true, open: (page) => openGroupDetailsTab(page, "Invite links") },
   "image-preview": { signedIn: true, open: openImagePreview },
+  "delete-message": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS.chat.open(page);
+      const message = page.locator(".chat-message-item-wrapper").filter({ has: page.getByTitle("Delete message") }).last();
+      await message.hover();
+      await message.getByTitle("Delete message").click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  // These also need a group where the user can manage members.
+  "member-menu": { signedIn: true, open: openMemberMenu },
+  "kick-member": { signedIn: true, open: (page) => openMemberDialog(page, "Kick out") },
+  "ban-member": { signedIn: true, open: (page) => openMemberDialog(page, "Ban") },
+  "add-people": {
+    signedIn: true,
+    open: async (page) => {
+      await openGroupDetailsTab(page, "Members");
+      await page.getByRole("button", { name: "Add people" }).click();
+      await page.getByRole("checkbox").first().waitFor();
+    },
+  },
+  "leave-group": {
+    signedIn: true,
+    open: async (page) => {
+      await SCREENS["group-details"].open(page);
+      await page.getByRole("button", { name: "Leave group" }).click();
+      await page.getByRole("dialog", { name: "Leave group?" }).waitFor();
+    },
+  },
 };
 
 async function openGroupDetailsTab(page: Page, tab: string) {
   await SCREENS["group-details"].open(page);
   await page.getByRole("tab", { name: tab }).click();
+}
+
+async function openMemberMenu(page: Page) {
+  await openGroupDetailsTab(page, "Members");
+  await page.getByRole("button", { name: /^Actions for/ }).first().click();
+  await page.getByRole("menu").waitFor();
+}
+
+async function openMemberDialog(page: Page, action: string) {
+  await openMemberMenu(page);
+  await page.getByRole("menuitem", { name: action }).click();
+  await page.getByRole("dialog", { name: `${action} member?` }).waitFor();
 }
 
 /** Opens an invite with a stubbed preview, so no join link has to be created. */

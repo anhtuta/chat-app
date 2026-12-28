@@ -4,11 +4,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   TextField,
   Typography,
 } from "@mui/material";
@@ -22,6 +17,7 @@ import { isMediaMessageType, MESSAGE_TYPES } from "./mediaUtils";
 import { type DisplayChatMessage } from "./displayChatMessage";
 import MessageMediaContent from "./MessageMediaContent";
 import InitialsAvatar from "../InitialsAvatar";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 interface ChatMessageItemProps {
   message: DisplayChatMessage;
@@ -346,42 +342,21 @@ function ChatMessageItem({
         </div>
       </div>
 
-      <Dialog open={deleteConfirmOpen} onClose={closeDeleteConfirm} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete this message?</DialogTitle>
-        <DialogContent>
-          {deleteError ? (
-            <Alert severity="error" sx={{ mb: 1.5 }}>
-              {deleteError}
-            </Alert>
-          ) : null}
-          <DialogContentText>
-            Everyone will see "Message deleted" in its place.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            onClick={closeDeleteConfirm}
-            disabled={isDeleting}
-            title="Cancel delete"
-            aria-label="Cancel delete"
-          >
-            Cancel
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              void confirmDelete();
-            }}
-            disabled={isDeleting}
-            title="Confirm delete"
-            aria-label="Confirm delete"
-            startIcon={isDeleting ? <CircularProgress size={14} color="inherit" /> : null}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        title="Delete this message?"
+        confirmLabel={isDeleting ? "Deleting..." : "Delete"}
+        confirmTitle="Confirm delete"
+        onConfirm={() => {
+          void confirmDelete();
+        }}
+        onClose={closeDeleteConfirm}
+        isBusy={isDeleting}
+        isDangerous
+        error={deleteError}
+      >
+        <p>Everyone will see "Message deleted" in its place.</p>
+      </ConfirmDialog>
     </div>
   );
 }

@@ -67,4 +67,6 @@ code {
 #root {
   height: 100%;
   width: 100%;
+  /* Base UI renders popups at the end of the body. This keeps every z-index in the app below them. */
+  isolation: isolate;
 }
