@@ -62,6 +62,7 @@ pages and features       use the ui components, plus a few layout utilities
 Rules that follow from it:
 
 - **Style each kind of element once.** The components in `components/ui/` take no `className`. A new look is a new variant there.
+- **Only `components/ui/` imports Base UI.** Pages and features use the ui components instead. ESLint reports an error for a direct `@base-ui/react` import anywhere else in `src/`.
 - **No wrapper div in `components/ui/`.** They return the element itself, unlike other components (`.claude/rules/react.md`), so that Base UI can attach menus and dialogs to it.
 - **Only project colors.** `--color-*: initial` removes Tailwind's palette, so `bg-red-500` does not exist.
 - **Convert a component fully.** Tailwind's utilities are in a CSS layer, so MUI's styles and the old CSS files always beat them.
