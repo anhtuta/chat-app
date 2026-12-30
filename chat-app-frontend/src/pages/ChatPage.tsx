@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { Box } from "@mui/material";
 import Sidebar from "../components/Sidebar";
 import ChatArea from "../components/ChatArea";
 import CreateGroupModal from "../components/CreateGroupModal";
@@ -646,58 +645,56 @@ function ChatPage({
   };
 
   return (
-    <div className="chat-page-wrapper">
-      <Box sx={{ display: "flex", height: "100vh" }}>
-        <Sidebar
-          groups={groups}
-          totalUnreadCount={totalUnreadCount}
-          currentChatId={currentChatId}
-          onChatSelect={handleChatNavigate}
-          onCreateGroupClick={() => setShowCreateGroupModal(true)}
-          onJoinGroupClick={() => navigate("/join")}
-          selectedThemeId={selectedThemeId}
-          onThemeChange={onThemeChange}
-          themeOptions={themeOptions}
-          username={username}
-          fullname={fullname}
-          onLogout={onLogout}
+    <div className="chat-page-wrapper flex h-screen overflow-hidden">
+      <Sidebar
+        groups={groups}
+        totalUnreadCount={totalUnreadCount}
+        currentChatId={currentChatId}
+        onChatSelect={handleChatNavigate}
+        onCreateGroupClick={() => setShowCreateGroupModal(true)}
+        onJoinGroupClick={() => navigate("/join")}
+        selectedThemeId={selectedThemeId}
+        onThemeChange={onThemeChange}
+        themeOptions={themeOptions}
+        username={username}
+        fullname={fullname}
+        onLogout={onLogout}
+      />
+      <ChatArea
+        chatId={currentChatId}
+        chatName={currentChatName}
+        currentGroup={currentGroup}
+        messages={messages}
+        isLoading={isLoading}
+        isLoadingOlder={isLoadingOlder}
+        hasMoreMessages={hasMoreMessages}
+        isConnected={wsConnected}
+        username={username}
+        onSendMessage={sendMessage}
+        onMediaMessageDelivered={handleMediaMessageDelivered}
+        onMessageModerated={handleMessageModerated}
+        onLoadOlderMessages={loadOlderMessages}
+        onOpenGroupDetails={() => setShowGroupDetailsPanel(true)}
+      />
+      {showGroupDetailsPanel && currentGroup ? (
+        <GroupDetailsPanel
+          open={showGroupDetailsPanel}
+          groupId={currentGroup.id}
+          initialGroup={currentGroup}
+          currentUsername={username}
+          onClose={() => setShowGroupDetailsPanel(false)}
+          onGroupUpdated={handleGroupUpdated}
+          onGroupLeft={handleGroupLeft}
+          roleChangeSignal={roleChangeSignal}
+          profileChangeSignal={profileChangeSignal}
         />
-        <ChatArea
-          chatId={currentChatId}
-          chatName={currentChatName}
-          currentGroup={currentGroup}
-          messages={messages}
-          isLoading={isLoading}
-          isLoadingOlder={isLoadingOlder}
-          hasMoreMessages={hasMoreMessages}
-          isConnected={wsConnected}
-          username={username}
-          onSendMessage={sendMessage}
-          onMediaMessageDelivered={handleMediaMessageDelivered}
-          onMessageModerated={handleMessageModerated}
-          onLoadOlderMessages={loadOlderMessages}
-          onOpenGroupDetails={() => setShowGroupDetailsPanel(true)}
+      ) : null}
+      {showCreateGroupModal && (
+        <CreateGroupModal
+          onClose={() => setShowCreateGroupModal(false)}
+          onGroupCreated={handleGroupCreated}
         />
-        {showGroupDetailsPanel && currentGroup ? (
-          <GroupDetailsPanel
-            open={showGroupDetailsPanel}
-            groupId={currentGroup.id}
-            initialGroup={currentGroup}
-            currentUsername={username}
-            onClose={() => setShowGroupDetailsPanel(false)}
-            onGroupUpdated={handleGroupUpdated}
-            onGroupLeft={handleGroupLeft}
-            roleChangeSignal={roleChangeSignal}
-            profileChangeSignal={profileChangeSignal}
-          />
-        ) : null}
-        {showCreateGroupModal && (
-          <CreateGroupModal
-            onClose={() => setShowCreateGroupModal(false)}
-            onGroupCreated={handleGroupCreated}
-          />
-        )}
-      </Box>
+      )}
     </div>
   );
 }

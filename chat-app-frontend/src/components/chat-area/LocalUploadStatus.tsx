@@ -1,6 +1,7 @@
 import React from "react";
-import { Box, Button, LinearProgress, Typography } from "@mui/material";
 import type { LocalUploadState } from "../../types/chat";
+import { Button } from "../ui/Button";
+import { ProgressBar } from "../ui/ProgressBar";
 import { getLocalUploadStatusCopy, LOCAL_UPLOAD_STATUSES } from "./mediaUtils";
 import { getPendingLocalId, type DisplayChatMessage } from "./displayChatMessage";
 
@@ -26,32 +27,24 @@ function LocalUploadStatus({
   const showRetry =
     localUploadState.status === LOCAL_UPLOAD_STATUSES.UPLOAD_FAILED
     || localUploadState.status === LOCAL_UPLOAD_STATUSES.CANCELED;
+  const progressPercent = Math.max(0, Math.min(100, Number(localUploadState.progressPercent || 0)));
   const localId = getPendingLocalId(message);
 
   return (
     <div className="local-upload-status-wrapper">
-      <Box className="chat-message-local-status">
-        <Typography variant="caption" className="chat-message-local-status-title">
-          {statusCopy.title}
-        </Typography>
-        <Typography variant="caption" className="chat-message-local-status-copy">
-          {localUploadState.errorMessage || statusCopy.description}
-        </Typography>
-        {isUploading && (
+      <div className="flex flex-col gap-1.5 rounded-lg border border-[rgb(255_255_255/0.15)] p-2.5 text-xs/5 group-data-[side=other]/bubble:border-border group-data-[side=other]/bubble:bg-surface">
+        <p className="font-semibold">{statusCopy.title}</p>
+        <p className="opacity-85">{localUploadState.errorMessage || statusCopy.description}</p>
+        {isUploading ? (
           <>
-            <LinearProgress
-              variant="determinate"
-              value={Math.max(0, Math.min(100, Number(localUploadState.progressPercent || 0)))}
-              className="chat-message-local-progress"
-            />
-            <Typography variant="caption" className="chat-message-local-progress-copy">
-              {Math.round(Number(localUploadState.progressPercent || 0))}%
-            </Typography>
+            <ProgressBar label="Upload progress" value={progressPercent} />
+            <p className="opacity-85">{Math.round(progressPercent)}%</p>
           </>
-        )}
-        <Box className="chat-message-local-actions">
+        ) : null}
+        <div className="flex flex-wrap gap-2">
           {showRetry && localId ? (
             <Button
+              variant="plain"
               size="small"
               onClick={() => onRetryPendingMessage?.(localId)}
               title="Retry upload"
@@ -62,6 +55,7 @@ function LocalUploadStatus({
           ) : null}
           {isUploading && localId ? (
             <Button
+              variant="plain"
               size="small"
               onClick={() => onCancelPendingMessage?.(localId)}
               title="Cancel upload"
@@ -72,6 +66,7 @@ function LocalUploadStatus({
           ) : null}
           {!isUploading && localId ? (
             <Button
+              variant="plain"
               size="small"
               onClick={() => onDismissPendingMessage?.(localId)}
               title="Dismiss upload"
@@ -80,8 +75,8 @@ function LocalUploadStatus({
               Dismiss
             </Button>
           ) : null}
-        </Box>
-      </Box>
+        </div>
+      </div>
     </div>
   );
 }

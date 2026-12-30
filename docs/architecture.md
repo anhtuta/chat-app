@@ -33,7 +33,7 @@ flowchart LR
 
 | Component | Role | Stack |
 |-----------|------|-------|
-| Frontend (`chat-app-frontend/`) | Single-page app. `pnpm run build:spring` copies the build into the backend's `static/` folder, and the backend serves it | React 19, TypeScript, MUI |
+| Frontend (`chat-app-frontend/`) | Single-page app. `pnpm run build:spring` copies the build into the backend's `static/` folder, and the backend serves it | React 19, TypeScript, Base UI, Tailwind CSS |
 | Backend (`chat-app-backend/`) | REST API, STOMP over WebSocket, business rules | Spring Boot 3.5, Java 25 |
 | PostgreSQL | Source of truth: users, groups, members, messages, media metadata | Flyway migrations, JPA |
 | Redis | HTTP sessions (Spring Session) and per-user counts of open sidebar subscriptions | |

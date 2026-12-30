@@ -1,10 +1,9 @@
-import { createTheme, type Theme } from "@mui/material";
 import type { ThemeCssVars, ThemeId, ThemeOption, ThemePreset, TokenName } from "../types/theme";
 
 export const THEME_STORAGE_KEY = "chat-app-theme";
 export const DEFAULT_THEME_ID: ThemeId = "forest";
 
-/** Each token's CSS variable. Component CSS reads only these names. */
+/** Each token's CSS variable. index.css turns them into utilities: --color-surface is bg-surface. */
 export const TOKEN_CSS_VARS: Record<TokenName, string> = {
     bg: "--color-surface",
     side: "--color-surface-sidebar",
@@ -224,95 +223,8 @@ export function getThemePreset(themeId: string): ThemePreset {
     );
 }
 
-export interface BuiltTheme {
-    cssVars: ThemeCssVars;
-    muiTheme: Theme;
-}
-
-/** Builds both the `--color-*` CSS variables and the MUI theme from one preset. */
-export function buildTheme(preset: ThemePreset): BuiltTheme {
-    const t = preset.tokens;
-
-    const cssVars = Object.fromEntries(
-        (Object.keys(TOKEN_CSS_VARS) as TokenName[]).map((name) => [TOKEN_CSS_VARS[name], t[name]]),
+export function buildCssVars(preset: ThemePreset): ThemeCssVars {
+    return Object.fromEntries(
+        (Object.keys(TOKEN_CSS_VARS) as TokenName[]).map((name) => [TOKEN_CSS_VARS[name], preset.tokens[name]]),
     );
-
-    const muiTheme = createTheme({
-        palette: {
-            mode: preset.mode,
-            primary: { main: t.acc, contrastText: t.accInk },
-            error: { main: t.danger, contrastText: t.dangerInk },
-            success: { main: t.ok },
-            background: { default: t.bg, paper: t.panel },
-            text: { primary: t.ink, secondary: t.ink2, disabled: t.muted },
-            divider: t.line,
-            action: { hover: t.hover, selected: t.soft },
-        },
-        shape: { borderRadius: 10 },
-        typography: {
-            fontFamily: '"Inter", "Helvetica", "Arial", sans-serif',
-        },
-        components: {
-            MuiButton: {
-                styleOverrides: {
-                    root: {
-                        textTransform: "none",
-                        // The accent is a fill color; as text it is too dark on Dark Purple panels.
-                        variants: [
-                            { props: { variant: "text", color: "primary" }, style: { color: t.link } },
-                            { props: { variant: "outlined", color: "primary" }, style: { color: t.link } },
-                        ],
-                    },
-                },
-            },
-            MuiFormLabel: {
-                styleOverrides: {
-                    root: { "&.Mui-focused:not(.Mui-error)": { color: t.link } },
-                },
-            },
-            // MUI lightens Paper with a gradient in dark mode; the design uses flat panels.
-            MuiPaper: {
-                styleOverrides: { root: { backgroundImage: "none" } },
-            },
-            MuiOutlinedInput: {
-                styleOverrides: {
-                    root: {
-                        backgroundColor: t.field,
-                        "& .MuiOutlinedInput-notchedOutline": { borderColor: t.line },
-                        "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: t.line2 },
-                        "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: t.acc },
-                    },
-                    input: {
-                        "&::placeholder": { color: t.muted, opacity: 1 },
-                    },
-                },
-            },
-            MuiDialog: {
-                styleOverrides: {
-                    paper: { backgroundColor: t.panel, boxShadow: `0 24px 60px ${t.shadow}` },
-                },
-            },
-            MuiMenu: {
-                styleOverrides: {
-                    paper: {
-                        backgroundColor: t.panel,
-                        border: `1px solid ${t.line}`,
-                        boxShadow: `0 16px 40px ${t.shadow}`,
-                    },
-                },
-            },
-            MuiDrawer: {
-                styleOverrides: {
-                    paper: { backgroundColor: t.panel, borderColor: t.line },
-                },
-            },
-            MuiBackdrop: {
-                styleOverrides: {
-                    root: { "&:not(.MuiBackdrop-invisible)": { backgroundColor: t.overlay } },
-                },
-            },
-        },
-    });
-
-    return { cssVars, muiTheme };
 }

@@ -1,6 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Alert, CircularProgress, Drawer, IconButton, Tab, Tabs } from "@mui/material";
-import { XIcon } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useGroupMemberCount } from "../../hooks/useGroupMemberCount";
 import { getGroupDetails, updateGroupDetails } from "../../services/api";
 import { getAvatarTint } from "../../theme/avatarTints";
@@ -12,13 +10,16 @@ import {
   parseMaxMembersInput,
 } from "../../utils/groupMemberLimit";
 import InitialsAvatar from "../InitialsAvatar";
+import { Alert } from "../ui/Alert";
+import { SidePanel } from "../ui/SidePanel";
+import { Spinner } from "../ui/Spinner";
+import { TabList, TabPanel, Tabs } from "../ui/Tabs";
 import GroupBannedMemberList from "./GroupBannedMemberList";
 import GroupJoinLinksSection from "./GroupJoinLinksSection";
 import GroupMemberList from "./GroupMemberList";
 import GroupProfileSection from "./GroupProfileSection";
 import LeaveGroupSection from "./LeaveGroupSection";
 import RoleSummary from "./RoleSummary";
-import "./GroupDetailsPanel.css";
 
 type PanelTab = "overview" | "members" | "links" | "banned";
 
@@ -56,7 +57,6 @@ function GroupDetailsPanel({
   const [bannedReloadToken, setBannedReloadToken] = useState(0);
   const [membersRevision, setMembersRevision] = useState(0);
   const [selectedTab, setSelectedTab] = useState<PanelTab>("overview");
-  const id = useId();
   const initialGroupRef = useRef(initialGroup);
   initialGroupRef.current = initialGroup;
 
@@ -243,145 +243,100 @@ function GroupDetailsPanel({
   // The open tab can go away when the user's role changes.
   const activeTab = tabs.some((tab) => tab.value === selectedTab) ? selectedTab : "overview";
 
-  // Hidden tabs stay mounted: a new invite link's token is only kept in the links tab's state.
-  const tabPanelProps = (tab: PanelTab) => ({
-    role: "tabpanel",
-    id: `${id}-panel-${tab}`,
-    "aria-labelledby": `${id}-tab-${tab}`,
-    className: "group-details-tab-panel",
-    hidden: activeTab !== tab,
-  });
-
   return (
     <div className="group-details-panel-wrapper">
-      <Drawer
-        anchor="right"
+      <SidePanel
         open={open}
+        title={displayName}
+        subtitle={subtitle}
+        avatar={<InitialsAvatar name={displayName} tint={getAvatarTint(numericGroupId ?? displayName)} size={48} />}
+        closeLabel="Close group details"
         onClose={isSaving ? undefined : onClose}
-        slotProps={{
-          paper: {
-            role: "dialog",
-            "aria-modal": true,
-            "aria-labelledby": `${id}-title`,
-            className: "group-details-panel",
-          },
-          backdrop: { className: "group-details-panel-backdrop" },
-        }}
       >
-        <div className="group-details-panel-header">
-          <InitialsAvatar name={displayName} tint={getAvatarTint(numericGroupId ?? displayName)} size={48} />
-          <div className="group-details-panel-heading">
-            <h2 id={`${id}-title`} title={displayName}>{displayName}</h2>
-            <p className="group-details-muted">{subtitle}</p>
-          </div>
-          <IconButton
-            onClick={onClose}
-            disabled={isSaving}
-            title="Close group details"
-            aria-label="Close group details"
-          >
-            <XIcon size={20} />
-          </IconButton>
-        </div>
-
         {isLoading ? (
-          <div className="group-details-panel-loading">
-            <CircularProgress size={28} />
-          </div>
+          <Spinner isCentered />
         ) : (
-          <>
-            <Tabs
-              value={activeTab}
-              onChange={(_event, tab: PanelTab) => setSelectedTab(tab)}
-              aria-label="Group details"
-              className="group-details-panel-tabs"
-            >
-              {tabs.map((tab) => (
-                <Tab
-                  key={tab.value}
-                  value={tab.value}
-                  label={tab.label}
-                  id={`${id}-tab-${tab.value}`}
-                  aria-controls={`${id}-panel-${tab.value}`}
-                />
-              ))}
-            </Tabs>
+          <Tabs value={activeTab} onChange={setSelectedTab}>
+            <TabList label="Group details" tabs={tabs} />
 
-            <div className="group-details-panel-body">
-              {error ? <Alert severity="error">{error}</Alert> : null}
-
-              <div {...tabPanelProps("overview")}>
-                <div className="group-details-overview">
-                  <GroupProfileSection
-                    groupName={groupName}
-                    description={description}
-                    maxMembersInput={maxMembersInput}
-                    canManageGroupDetails={canManageGroupDetails}
-                    canSave={!isSaving && Boolean(normalizedName) && hasChanges}
-                    isSaving={isSaving}
-                    isSaved={isSaved && !hasChanges}
-                    onGroupNameChange={setGroupName}
-                    onDescriptionChange={setDescription}
-                    onMaxMembersChange={setMaxMembersInput}
-                    onSave={() => {
-                      void handleSave();
-                    }}
-                  />
-                  <RoleSummary currentUserRole={groupDetails?.currentUserRole} permissions={permissions} />
-                  {groupId !== null && groupId !== undefined ? (
-                    <LeaveGroupSection
-                      groupId={groupId}
-                      groupName={groupDetails?.name || groupName}
-                      currentUserRole={groupDetails?.currentUserRole}
-                      disabled={isSaving}
-                      onLeft={() => onGroupLeft?.(groupId)}
-                    />
-                  ) : null}
-                </div>
+            {error ? (
+              <div className="mx-5 mt-4">
+                <Alert tone="error">{error}</Alert>
               </div>
+            ) : null}
 
-              <div {...tabPanelProps("members")}>
-                <GroupMemberList
-                  open={open}
-                  groupId={groupId}
-                  maxMembers={groupDetails?.maxMembers}
-                  currentUsername={currentUsername}
-                  currentUserRole={groupDetails?.currentUserRole}
-                  currentUserPermissions={permissions}
-                  roleChangeSignal={roleChangeSignal}
-                  onMembersChanged={() => setMembersRevision((previous) => previous + 1)}
-                  onMemberBanned={() => setBannedReloadToken((previous) => previous + 1)}
-                  onLeadershipTransferred={() => {
-                    void refreshAccessAfterLeadershipTransfer();
+            <TabPanel value="overview">
+              <div className="flex flex-col gap-4">
+                <GroupProfileSection
+                  groupName={groupName}
+                  description={description}
+                  maxMembersInput={maxMembersInput}
+                  canManageGroupDetails={canManageGroupDetails}
+                  canSave={!isSaving && Boolean(normalizedName) && hasChanges}
+                  isSaving={isSaving}
+                  isSaved={isSaved && !hasChanges}
+                  onGroupNameChange={setGroupName}
+                  onDescriptionChange={setDescription}
+                  onMaxMembersChange={setMaxMembersInput}
+                  onSave={() => {
+                    void handleSave();
                   }}
                 />
+                <RoleSummary currentUserRole={groupDetails?.currentUserRole} permissions={permissions} />
+                {groupId !== null && groupId !== undefined ? (
+                  <LeaveGroupSection
+                    groupId={groupId}
+                    groupName={groupDetails?.name || groupName}
+                    currentUserRole={groupDetails?.currentUserRole}
+                    disabled={isSaving}
+                    onLeft={() => onGroupLeft?.(groupId)}
+                  />
+                ) : null}
               </div>
+            </TabPanel>
 
-              {canManageJoinLinks ? (
-                <div {...tabPanelProps("links")}>
-                  <GroupJoinLinksSection
-                    open={open}
-                    groupId={groupId}
-                    canManageJoinLinks={canManageJoinLinks}
-                    currentUsername={currentUsername}
-                  />
-                </div>
-              ) : null}
+            <TabPanel value="members">
+              <GroupMemberList
+                open={open}
+                groupId={groupId}
+                maxMembers={groupDetails?.maxMembers}
+                currentUsername={currentUsername}
+                currentUserRole={groupDetails?.currentUserRole}
+                currentUserPermissions={permissions}
+                roleChangeSignal={roleChangeSignal}
+                onMembersChanged={() => setMembersRevision((previous) => previous + 1)}
+                onMemberBanned={() => setBannedReloadToken((previous) => previous + 1)}
+                onLeadershipTransferred={() => {
+                  void refreshAccessAfterLeadershipTransfer();
+                }}
+              />
+            </TabPanel>
 
-              {canUnbanMembers ? (
-                <div {...tabPanelProps("banned")}>
-                  <GroupBannedMemberList
-                    open={open}
-                    groupId={groupId}
-                    canUnban={canUnbanMembers}
-                    reloadToken={bannedReloadToken}
-                  />
-                </div>
-              ) : null}
-            </div>
-          </>
+            {/* TabPanel keeps hidden tabs mounted: a new link's token is only in the links tab's state. */}
+            {canManageJoinLinks ? (
+              <TabPanel value="links">
+                <GroupJoinLinksSection
+                  open={open}
+                  groupId={groupId}
+                  canManageJoinLinks={canManageJoinLinks}
+                  currentUsername={currentUsername}
+                />
+              </TabPanel>
+            ) : null}
+
+            {canUnbanMembers ? (
+              <TabPanel value="banned">
+                <GroupBannedMemberList
+                  open={open}
+                  groupId={groupId}
+                  canUnban={canUnbanMembers}
+                  reloadToken={bannedReloadToken}
+                />
+              </TabPanel>
+            ) : null}
+          </Tabs>
         )}
-      </Drawer>
+      </SidePanel>
     </div>
   );
 }

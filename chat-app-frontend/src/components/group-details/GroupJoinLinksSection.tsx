@@ -1,17 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  IconButton,
-  MenuItem,
-  Select,
-} from "@mui/material";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Trash2Icon } from "lucide-react";
 import {
   createGroupJoinLink,
@@ -21,9 +8,24 @@ import {
 import type { GroupJoinLink } from "../../types/groups";
 import { formatAbsoluteTimeVi } from "../../utils/dateUtils";
 import { buildJoinLinkUrl } from "../../utils/joinLinks";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { HelpText } from "../ui/HelpText";
+import { IconButton } from "../ui/IconButton";
+import { Select } from "../ui/Select";
+import { Spinner } from "../ui/Spinner";
+import EmptyNote from "./EmptyNote";
 
 type ExpiryOption = "none" | "1d" | "7d" | "30d";
 type JoinLinkStatus = "ACTIVE" | "EXPIRED" | "REVOKED";
+
+const EXPIRY_OPTIONS: { value: ExpiryOption; label: string }[] = [
+  { value: "none", label: "Never" },
+  { value: "1d", label: "In 1 day" },
+  { value: "7d", label: "In 7 days" },
+  { value: "30d", label: "In 30 days" },
+];
 
 interface GroupJoinLinksSectionProps {
   groupId: number | string | null | undefined;
@@ -47,7 +49,6 @@ function GroupJoinLinksSection({
   const [error, setError] = useState("");
   const [copiedLinkId, setCopiedLinkId] = useState<number | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<GroupJoinLink | null>(null);
-  const id = useId();
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -161,45 +162,37 @@ function GroupJoinLinksSection({
 
   return (
     <div className="group-join-links-section-wrapper">
-      <div className="group-join-links-section-create">
-        <div>
-          <label id={`${id}-expiry-label`} htmlFor={`${id}-expiry`}>New link expires</label>
+      <div className="mb-4 flex items-end gap-2">
+        <div className="flex-1">
           <Select
-            id={`${id}-expiry`}
-            labelId={`${id}-expiry-label`}
+            label="New link expires"
             value={expiryOption}
-            onChange={(event) => setExpiryOption(event.target.value as ExpiryOption)}
+            onChange={setExpiryOption}
+            options={EXPIRY_OPTIONS}
             disabled={isCreating}
-            fullWidth
-            size="small"
-          >
-            <MenuItem value="none">Never</MenuItem>
-            <MenuItem value="1d">In 1 day</MenuItem>
-            <MenuItem value="7d">In 7 days</MenuItem>
-            <MenuItem value="30d">In 30 days</MenuItem>
-          </Select>
+          />
         </div>
-        <Button
-          variant="contained"
-          onClick={() => {
-            void handleCreate();
-          }}
-          disabled={isCreating || isLoading}
-        >
-          {isCreating ? "Creating..." : "Create link"}
-        </Button>
+        {/* As high as the select. */}
+        <div className="flex h-11">
+          <Button
+            onClick={() => {
+              void handleCreate();
+            }}
+            disabled={isCreating || isLoading}
+          >
+            {isCreating ? "Creating..." : "Create link"}
+          </Button>
+        </div>
       </div>
 
       {error ? (
-        <Alert severity="error" sx={{ mb: 1.5 }}>
-          {error}
-        </Alert>
+        <div className="mb-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
       ) : null}
 
       {isLoading ? (
-        <div className="group-details-spinner">
-          <CircularProgress size={24} />
-        </div>
+        <Spinner isCentered />
       ) : (
         displayLinks.map((link) => {
           const status = resolveJoinLinkStatus(link);
@@ -208,15 +201,21 @@ function GroupJoinLinksSection({
           const url = token ? buildJoinLinkUrl(token) : "";
           const isOwn = Boolean(currentUsername) && link.createdByUsername === currentUsername;
           return (
-            <div key={link.id} className={`group-join-link ${isActive ? "" : "inactive"}`}>
-              <div className="group-join-link-main">
-                {token ? <code title={url}>{url}</code> : <span>Link #{link.id}</span>}
+            <div key={link.id} className="mb-2.5 rounded-xl border border-border p-3">
+              <div className="flex min-h-8.5 items-center gap-2 text-[13px]">
+                <span
+                  className={`flex-1 truncate ${token ? "font-mono" : ""} ${isActive ? "" : "text-text-muted line-through"}`}
+                  title={url || undefined}
+                >
+                  {url || `Link #${link.id}`}
+                </span>
                 {isActive ? null : (
-                  <span className="group-join-link-status">{status === "REVOKED" ? "Revoked" : "Expired"}</span>
+                  <span className="text-xs font-semibold text-text-muted">
+                    {status === "REVOKED" ? "Revoked" : "Expired"}
+                  </span>
                 )}
                 {isActive && token ? (
                   <Button
-                    size="small"
                     variant="outlined"
                     title="Copy join link"
                     onClick={() => {
@@ -229,9 +228,9 @@ function GroupJoinLinksSection({
                 {isActive ? (
                   <IconButton
                     size="small"
-                    color="error"
+                    tone="danger"
+                    label={`Revoke join link #${link.id}`}
                     title="Revoke join link"
-                    aria-label={`Revoke join link #${link.id}`}
                     onClick={() => setPendingRevoke(link)}
                     disabled={isRevoking}
                   >
@@ -239,52 +238,39 @@ function GroupJoinLinksSection({
                   </IconButton>
                 ) : null}
               </div>
-              <p className="group-details-muted">
+              <HelpText>
                 Created by {isOwn ? "you" : `@${link.createdByUsername ?? "unknown"}`}
                 {" · "}
                 {formatAbsoluteTimeVi(link.createdAt)}
                 {" · "}
                 {link.expiresAt ? `Expires ${formatAbsoluteTimeVi(link.expiresAt)}` : "Never expires"}
-              </p>
+              </HelpText>
               {isActive ? (
-                <p className="group-details-muted">
+                <HelpText>
                   {token
                     ? "Copy it now. It can't be shown again after you close this panel."
                     : "The address was only shown when the link was created."}
-                </p>
+                </HelpText>
               ) : null}
             </div>
           );
         })
       )}
       {!isLoading && !displayLinks.length ? (
-        <p className="group-details-muted group-details-empty">
-          <strong>No invite links yet</strong>
-          Pick an expiry and create one to invite people.
-        </p>
+        <EmptyNote title="No invite links yet">Pick an expiry and create one to invite people.</EmptyNote>
       ) : null}
 
-      <Dialog open={Boolean(pendingRevoke)} onClose={isRevoking ? undefined : () => setPendingRevoke(null)}>
-        <DialogTitle>Revoke join link?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Revoke link #{pendingRevoke?.id}? People with this token will no longer be able to join.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPendingRevoke(null)} disabled={isRevoking}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleConfirmRevoke}
-            color="error"
-            variant="contained"
-            disabled={isRevoking}
-          >
-            {isRevoking ? "Revoking..." : "Revoke"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(pendingRevoke)}
+        title="Revoke join link?"
+        confirmLabel={isRevoking ? "Revoking..." : "Revoke"}
+        onConfirm={handleConfirmRevoke}
+        onClose={() => setPendingRevoke(null)}
+        isBusy={isRevoking}
+        isDangerous
+      >
+        <p>Revoke link #{pendingRevoke?.id}? People with this token will no longer be able to join.</p>
+      </ConfirmDialog>
     </div>
   );
 }

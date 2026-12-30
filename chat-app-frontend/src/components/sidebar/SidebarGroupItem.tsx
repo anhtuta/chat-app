@@ -1,5 +1,4 @@
 import React, { memo } from "react";
-import { ListItemButton } from "@mui/material";
 import InitialsAvatar from "../InitialsAvatar";
 import { getAvatarTint, PUBLIC_CHAT_TINT } from "../../theme/avatarTints";
 import { formatAbsoluteTimeVi, formatChatListTime } from "../../utils/dateUtils";
@@ -29,21 +28,25 @@ function SidebarGroupItem({
   onSelect,
   registerRow,
 }: SidebarGroupItemProps) {
+  const mutedClasses = selected ? "text-on-selection" : "text-text-muted";
+
   return (
-    <div className="sidebar-group-item-wrapper" ref={(element) => registerRow(id, element)}>
-      <ListItemButton
-        selected={selected}
+    <div className="sidebar-group-item-wrapper shrink-0" ref={(element) => registerRow(id, element)}>
+      <button
+        type="button"
         aria-current={selected ? "page" : undefined}
         onClick={() => onSelect(id)}
-        className="sidebar-group-item"
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left -outline-offset-2 outline-link focus-visible:outline-2 ${selected ? "bg-selection-bg text-on-selection" : "text-text-primary hover:bg-surface-hover"}`}
       >
         <InitialsAvatar name={name} tint={id === "public" ? PUBLIC_CHAT_TINT : getAvatarTint(id)} />
-        <span className="sidebar-group-item-text">
-          <span className="sidebar-group-item-line">
-            <span className="sidebar-group-item-name" title={name}>{name}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-h-5 items-center justify-between gap-2">
+            <span className="truncate text-sm font-semibold" title={name}>
+              {name}
+            </span>
             {latestMessageAt ? (
               <time
-                className="sidebar-group-item-time"
+                className={`shrink-0 text-xs ${mutedClasses}`}
                 dateTime={latestMessageAt}
                 title={formatAbsoluteTimeVi(latestMessageAt)}
               >
@@ -51,12 +54,17 @@ function SidebarGroupItem({
               </time>
             ) : null}
           </span>
-          <span className="sidebar-group-item-line">
-            <span className="sidebar-group-item-preview">{preview}</span>
-            {unreadCount > 0 ? <span className="sidebar-badge">{unreadCount}</span> : null}
+          <span className="flex min-h-5 items-center justify-between gap-2">
+            <span className={`truncate text-[13px] ${mutedClasses}`}>{preview}</span>
+            {/* sidebar-badge has no styles; the e2e tests look for it. */}
+            {unreadCount > 0 ? (
+              <span className="sidebar-badge min-w-5 shrink-0 rounded-[10px] bg-primary px-1.5 text-center text-xs/5 font-semibold text-on-primary">
+                {unreadCount}
+              </span>
+            ) : null}
           </span>
         </span>
-      </ListItemButton>
+      </button>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_THEME_ID, THEME_PRESETS, TOKEN_CSS_VARS, buildTheme, getThemePreset } from "./tokens";
+import { DEFAULT_THEME_ID, THEME_PRESETS, TOKEN_CSS_VARS, buildCssVars, getThemePreset } from "./tokens";
 import type { TokenName } from "../types/theme";
 
 function luminance(hex: string): number {
@@ -55,14 +55,14 @@ describe("theme presets", () => {
     expect(getThemePreset("darkNeon").id).toBe(DEFAULT_THEME_ID);
   });
 
-  it("builds a dark MUI palette for dark presets", () => {
-    expect(buildTheme(getThemePreset("darkPurple")).muiTheme.palette.mode).toBe("dark");
-    expect(buildTheme(getThemePreset("forest")).muiTheme.palette.mode).toBe("light");
+  it("marks the dark presets as dark", () => {
+    expect(getThemePreset("darkPurple").mode).toBe("dark");
+    expect(getThemePreset("forest").mode).toBe("light");
   });
 
   it("paints the Forest preset in index.css before React loads", () => {
     const css = fs.readFileSync(path.resolve(__dirname, "../index.css"), "utf8");
-    const { cssVars } = buildTheme(getThemePreset("forest"));
+    const cssVars = buildCssVars(getThemePreset("forest"));
     for (const name of Object.values(TOKEN_CSS_VARS)) {
       const match = css.match(new RegExp(`${name}:\\s*([^;]+);`));
       expect(match?.[1].replace(/\s/g, "").toLowerCase(), name).toBe(cssVars[name].replace(/\s/g, "").toLowerCase());

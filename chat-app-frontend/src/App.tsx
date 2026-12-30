@@ -1,18 +1,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { ThemeProvider, Box, CircularProgress } from "@mui/material";
 import { checkAuth, logout as apiLogout } from "./services/api";
+import { Spinner } from "./components/ui/Spinner";
 import ChatPage from "./pages/ChatPage";
 import JoinGroupPage from "./pages/JoinGroupPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, buildTheme, getThemePreset, themeOptions } from "./theme/tokens";
+import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, buildCssVars, getThemePreset, themeOptions } from "./theme/tokens";
 import { WebSocketProvider } from "./context/WebSocketProvider";
 import { clearGroupMemberCounts } from "./hooks/useGroupMemberCount";
 import { getSafeInternalPath } from "./utils/joinLinks";
 import type { AuthState } from "./types/auth";
 import type { ThemeId } from "./types/theme";
-import "./App.css";
 
 interface AppRoutesProps {
   selectedThemeId: ThemeId;
@@ -109,17 +108,9 @@ function AppRoutes({ selectedThemeId, onThemeChange }: AppRoutesProps) {
 
   if (authState.checking) {
     return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          height: "100vh",
-          background: "var(--color-surface)",
-        }}
-      >
-        <CircularProgress />
-      </Box>
+      <div className="flex h-screen items-center justify-center text-primary">
+        <Spinner />
+      </div>
     );
   }
 
@@ -169,7 +160,7 @@ function App() {
   );
 
   const preset = useMemo(() => getThemePreset(selectedThemeId), [selectedThemeId]);
-  const { cssVars, muiTheme } = useMemo(() => buildTheme(preset), [preset]);
+  const cssVars = useMemo(() => buildCssVars(preset), [preset]);
 
   useEffect(() => {
     localStorage.setItem(THEME_STORAGE_KEY, preset.id);
@@ -184,11 +175,9 @@ function App() {
   }, [cssVars, preset]);
 
   return (
-    <ThemeProvider theme={muiTheme}>
-      <BrowserRouter>
-        <AppRoutes selectedThemeId={preset.id} onThemeChange={setSelectedThemeId} />
-      </BrowserRouter>
-    </ThemeProvider>
+    <BrowserRouter>
+      <AppRoutes selectedThemeId={preset.id} onThemeChange={setSelectedThemeId} />
+    </BrowserRouter>
   );
 }
 

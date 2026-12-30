@@ -1,17 +1,4 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  TextField,
-  Typography,
-} from "@mui/material";
 import { deleteMessage, updateMessage } from "../../services/api";
 import { canDeleteMessage, canEditMessage } from "../../utils/messageModeration";
 import { formatStructuredSystemMessage } from "../../utils/systemEventCopy";
@@ -22,6 +9,10 @@ import { isMediaMessageType, MESSAGE_TYPES } from "./mediaUtils";
 import { type DisplayChatMessage } from "./displayChatMessage";
 import MessageMediaContent from "./MessageMediaContent";
 import InitialsAvatar from "../InitialsAvatar";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { TextField } from "../ui/TextField";
 
 interface ChatMessageItemProps {
   message: DisplayChatMessage;
@@ -142,17 +133,24 @@ function ChatMessageItem({
         : "default";
     return (
       <div className="chat-message-item-wrapper">
-        <Box className={`chat-message-system-message ${systemClass}`}>
-          <Typography variant="caption" className={`chat-message-system-text ${systemClass}`}>
-            {formatted.content}
-          </Typography>
-        </Box>
+        {/* The chat-message-system-message classes have no styles; the unit tests look for them. */}
+        <p className={`chat-message-system-message ${systemClass} my-3 text-center text-[13px]/5 text-text-muted`}>
+          {formatted.content}
+        </p>
       </div>
     );
   }
 
   const isOwnMessage = formatted.type === "sent";
-  const side = isOwnMessage ? "own" : "other";
+  /** Lines up with the messages that have an avatar: 32px plus the 10px gap. */
+  const isIndented = !isOwnMessage && !isFirstInGroup;
+
+  let bubbleClasses = "border-border bg-message-received text-text-primary";
+  if (message.deletedAt) {
+    bubbleClasses = "border-dashed border-border-strong text-text-muted italic";
+  } else if (isOwnMessage) {
+    bubbleClasses = "border-transparent bg-primary text-on-primary";
+  }
 
   const startEditing = () => {
     setEditDraft(message.content || "");
@@ -235,7 +233,9 @@ function ChatMessageItem({
 
   return (
     <div className="chat-message-item-wrapper">
-      <div className={`chat-message-row ${side} ${isFirstInGroup ? "first" : ""}`}>
+      <div
+        className={`group/row flex items-end gap-2.5 ${isFirstInGroup ? "mt-3.5" : "mt-[3px]"} ${isOwnMessage ? "justify-end" : ""} ${isIndented ? "pl-10.5" : ""}`}
+      >
         {!isOwnMessage && isFirstInGroup ? (
           <InitialsAvatar
             name={formatted.displayName}
@@ -244,37 +244,31 @@ function ChatMessageItem({
             size={32}
           />
         ) : null}
-        <div className="chat-message-column">
+        <div className={`flex max-w-[70%] min-w-0 flex-col ${isOwnMessage ? "items-end" : "items-start"}`}>
           {isFirstInGroup ? (
-            <div className="chat-message-sender-info">
-              {isOwnMessage ? null : <span className="chat-message-sender-name">{formatted.displayName}</span>}
-              <span className="chat-message-timestamp" title={formatted.absoluteTimestamp}>
+            <div className="mx-1 mb-1 flex gap-1.5 text-xs/normal text-text-muted">
+              {isOwnMessage ? null : <span className="font-semibold text-text-primary">{formatted.displayName}</span>}
+              <span className="cursor-help" title={formatted.absoluteTimestamp}>
                 {formatted.timeOfDay}
               </span>
             </div>
           ) : null}
 
           {isEditing ? (
-            <Box className="chat-message-edit-form">
+            <div className="flex w-105 max-w-full flex-col gap-2 rounded-[14px] border border-primary bg-surface-raised p-2.5 ring-3 ring-focus-ring">
               <TextField
+                label="Edit message"
+                isLabelHidden
                 value={editDraft}
-                onChange={(event) => setEditDraft(event.target.value)}
-                multiline
-                minRows={2}
-                maxRows={6}
-                fullWidth
-                size="small"
+                onChange={setEditDraft}
+                rows={{ min: 2, max: 6 }}
                 disabled={isSavingEdit}
                 autoFocus
-                slotProps={{ htmlInput: { "aria-label": "Edit message" } }}
               />
-              {editError ? (
-                <Alert severity="error" className="chat-message-moderation-alert">
-                  {editError}
-                </Alert>
-              ) : null}
-              <Box className="chat-message-edit-actions">
+              {editError ? <Alert tone="error">{editError}</Alert> : null}
+              <div className="flex justify-end gap-2">
                 <Button
+                  variant="text"
                   size="small"
                   onClick={cancelEditing}
                   disabled={isSavingEdit}
@@ -285,29 +279,26 @@ function ChatMessageItem({
                 </Button>
                 <Button
                   size="small"
-                  variant="contained"
                   onClick={() => {
                     void saveEdit();
                   }}
                   disabled={isSavingEdit}
                   title="Save edit"
                   aria-label="Save edit"
-                  startIcon={isSavingEdit ? <CircularProgress size={14} color="inherit" /> : null}
                 >
-                  Save
+                  {isSavingEdit ? "Saving..." : "Save"}
                 </Button>
-              </Box>
-            </Box>
+              </div>
+            </div>
           ) : (
-            <div className="chat-message-bubble-row">
+            <div className={`flex max-w-full items-center gap-1.5 ${isOwnMessage ? "flex-row-reverse" : ""}`}>
               <div
-                className={`chat-message-bubble ${side} ${message.deletedAt ? "deleted" : ""}`}
+                className={`group/bubble min-w-0 rounded-2xl border px-3.5 py-2.5 ${isOwnMessage ? "rounded-br-sm" : "rounded-bl-sm"} ${bubbleClasses}`}
+                data-side={isOwnMessage ? "own" : "other"}
                 title={formatted.absoluteTimestamp}
               >
                 {formatted.content ? (
-                  <Typography variant="body2" className="chat-message-text">
-                    {formatted.content}
-                  </Typography>
+                  <p className="text-sm wrap-anywhere whitespace-pre-wrap">{formatted.content}</p>
                 ) : null}
                 {isMediaMessageType(formatted.messageType) && !message.deletedAt ? (
                   <MessageMediaContent
@@ -319,16 +310,24 @@ function ChatMessageItem({
                 ) : null}
               </div>
               {showEdit || showDelete ? (
-                <div className="chat-message-actions">
+                // Hidden with opacity, so the buttons stay in the tab order and appear on keyboard focus.
+                <div className="flex shrink-0 gap-0.5 rounded-lg border border-border bg-surface-raised p-0.5 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100">
                   {showEdit ? (
-                    <Button size="small" onClick={startEditing} title="Edit message" aria-label="Edit message">
+                    <Button
+                      variant="text"
+                      size="small"
+                      onClick={startEditing}
+                      title="Edit message"
+                      aria-label="Edit message"
+                    >
                       Edit
                     </Button>
                   ) : null}
                   {showDelete ? (
                     <Button
+                      variant="text"
+                      tone="danger"
                       size="small"
-                      color="error"
                       onClick={openDeleteConfirm}
                       title="Delete message"
                       aria-label="Delete message"
@@ -341,47 +340,26 @@ function ChatMessageItem({
             </div>
           )}
           {formatted.editedLabel ? (
-            <span className="chat-message-edited">{formatted.editedLabel}</span>
+            <span className="mx-1.5 mt-[3px] text-[11px]/normal text-text-muted">{formatted.editedLabel}</span>
           ) : null}
         </div>
       </div>
 
-      <Dialog open={deleteConfirmOpen} onClose={closeDeleteConfirm} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete this message?</DialogTitle>
-        <DialogContent>
-          {deleteError ? (
-            <Alert severity="error" sx={{ mb: 1.5 }}>
-              {deleteError}
-            </Alert>
-          ) : null}
-          <DialogContentText>
-            Everyone will see "Message deleted" in its place.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            onClick={closeDeleteConfirm}
-            disabled={isDeleting}
-            title="Cancel delete"
-            aria-label="Cancel delete"
-          >
-            Cancel
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              void confirmDelete();
-            }}
-            disabled={isDeleting}
-            title="Confirm delete"
-            aria-label="Confirm delete"
-            startIcon={isDeleting ? <CircularProgress size={14} color="inherit" /> : null}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        title="Delete this message?"
+        confirmLabel={isDeleting ? "Deleting..." : "Delete"}
+        confirmTitle="Confirm delete"
+        onConfirm={() => {
+          void confirmDelete();
+        }}
+        onClose={closeDeleteConfirm}
+        isBusy={isDeleting}
+        isDangerous
+        error={deleteError}
+      >
+        <p>Everyone will see "Message deleted" in its place.</p>
+      </ConfirmDialog>
     </div>
   );
 }

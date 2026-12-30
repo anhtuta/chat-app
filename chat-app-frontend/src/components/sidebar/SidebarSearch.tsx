@@ -1,6 +1,6 @@
 import React from "react";
-import { InputAdornment, OutlinedInput } from "@mui/material";
 import { SearchIcon } from "lucide-react";
+import { TextField } from "../ui/TextField";
 
 interface SidebarSearchProps {
   value: string;
@@ -9,19 +9,15 @@ interface SidebarSearchProps {
 
 function SidebarSearch({ value, onChange }: SidebarSearchProps) {
   return (
-    <div className="sidebar-search-wrapper">
-      <OutlinedInput
+    <div className="sidebar-search-wrapper shrink-0 px-4 pb-3">
+      <TextField
+        label="Search chats"
+        isLabelHidden
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
         placeholder="Search chats"
-        inputProps={{ "aria-label": "Search chats" }}
         size="small"
-        fullWidth
-        startAdornment={
-          <InputAdornment position="start">
-            <SearchIcon size={20} />
-          </InputAdornment>
-        }
+        startAdornment={<SearchIcon size={20} />}
       />
     </div>
   );

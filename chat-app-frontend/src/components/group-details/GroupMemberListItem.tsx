@@ -1,20 +1,5 @@
 import React, { useMemo, useState } from "react";
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Divider,
-  IconButton,
-  Menu,
-  MenuItem,
-  TextField,
-} from "@mui/material";
-import { CheckIcon, EllipsisVerticalIcon } from "lucide-react";
-import { getAvatarTint } from "../../theme/avatarTints";
-import InitialsAvatar from "../InitialsAvatar";
+import { EllipsisVerticalIcon } from "lucide-react";
 import type { GroupMember, GroupRole } from "../../types/groups";
 import {
   canPreviewManageTarget,
@@ -29,6 +14,17 @@ import {
   transferGroupLeadership,
   updateGroupMemberRole,
 } from "../../services/api";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { Menu, MenuItem, MenuRadioGroup, MenuSeparator } from "../ui/Menu";
+import { TextField } from "../ui/TextField";
+import PersonRow from "./PersonRow";
+
+const ROLE_CLASSES: Record<GroupRole, string> = {
+  LEADER: "bg-primary text-on-primary",
+  CO_LEADER: "bg-selection-bg text-on-selection",
+  ELDER: "bg-selection-bg text-on-selection",
+  MEMBER: "bg-surface-soft text-text-secondary",
+};
 
 interface GroupMemberListItemProps {
   groupId: number | string;
@@ -59,7 +55,6 @@ function GroupMemberListItem({
   const [banConfirmOpen, setBanConfirmOpen] = useState(false);
   const [transferConfirmOpen, setTransferConfirmOpen] = useState(false);
   const [banReason, setBanReason] = useState("");
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [isKickingOut, setIsKickingOut] = useState(false);
   const [isBanning, setIsBanning] = useState(false);
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
@@ -101,12 +96,6 @@ function GroupMemberListItem({
   const hasActions = canKick || canBan || canManageRoles || canTransferLeadership;
   const isBusy = isKickingOut || isBanning || isUpdatingRole || isTransferring;
 
-  /** Closes the menu, then opens the confirm dialog. */
-  const openFromMenu = (openDialog: (open: boolean) => void) => {
-    setMenuAnchor(null);
-    openDialog(true);
-  };
-
   const handleConfirmKickOut = async () => {
     setIsKickingOut(true);
     try {
@@ -137,7 +126,6 @@ function GroupMemberListItem({
   };
 
   const handleRoleSelect = async (role: GroupRole) => {
-    setMenuAnchor(null);
     if (role === memberRole) {
       return;
     }
@@ -172,148 +160,96 @@ function GroupMemberListItem({
 
   return (
     <div className="group-member-list-item-wrapper">
-      <div className="group-details-row">
-        <InitialsAvatar name={displayName} tint={getAvatarTint(member.username)} shape="round" size={36} />
-        <div className="group-details-row-text">
-          <span className="group-details-row-name">
-            {displayName}
-            {isSelf ? " (you)" : ""}
-          </span>
-          <span
-            className="group-details-muted"
-            title={member.joinedAt ? `Joined ${formatAbsoluteTimeVi(member.joinedAt)}` : undefined}
-          >
-            @{member.username}
-          </span>
-        </div>
-        <span className={`group-member-role ${memberRole.toLowerCase()}`}>{formatGroupRoleLabel(memberRole)}</span>
+      <PersonRow
+        username={member.username}
+        displayName={displayName}
+        nameSuffix={isSelf ? " (you)" : ""}
+        usernameTitle={member.joinedAt ? `Joined ${formatAbsoluteTimeVi(member.joinedAt)}` : undefined}
+      >
+        <span className={`shrink-0 rounded-xl px-2.5 py-1 text-xs/[15px] font-semibold ${ROLE_CLASSES[memberRole]}`}>
+          {formatGroupRoleLabel(memberRole)}
+        </span>
         {hasActions ? (
-          <IconButton
-            size="small"
-            title={`Actions for ${displayName}`}
-            aria-label={`Actions for ${displayName}`}
-            aria-haspopup="menu"
-            aria-expanded={Boolean(menuAnchor)}
-            onClick={(event) => setMenuAnchor(event.currentTarget)}
-            disabled={isBusy}
-          >
-            <EllipsisVerticalIcon size={20} />
-          </IconButton>
-        ) : (
-          <span className="group-member-no-actions" />
-        )}
-      </div>
-
-      <Menu
-        anchorEl={menuAnchor}
-        open={Boolean(menuAnchor)}
-        onClose={() => setMenuAnchor(null)}
-        slotProps={{ list: { dense: true, "aria-label": `Actions for ${displayName}` } }}
-      >
-        {canManageRoles
-          ? [
-            <li key="label" className="group-member-menu-label" role="presentation">Set role</li>,
-            ...assignableRoles.map((role) => (
-              <MenuItem
-                key={role}
-                role="menuitemradio"
-                aria-checked={role === memberRole}
-                onClick={() => {
-                  void handleRoleSelect(role);
-                }}
-              >
-                {formatGroupRoleLabel(role)}
-                {role === memberRole ? <CheckIcon size={20} style={{ marginLeft: "auto" }} /> : null}
+          <Menu label={`Actions for ${displayName}`} icon={<EllipsisVerticalIcon size={20} />} disabled={isBusy}>
+            {canManageRoles ? (
+              <>
+                <MenuRadioGroup
+                  label="Set role"
+                  value={memberRole}
+                  onChange={(role) => {
+                    void handleRoleSelect(role);
+                  }}
+                  options={assignableRoles.map((role) => ({ value: role, label: formatGroupRoleLabel(role) }))}
+                />
+                <MenuSeparator />
+              </>
+            ) : null}
+            {canTransferLeadership ? (
+              <MenuItem onClick={() => setTransferConfirmOpen(true)}>Transfer leadership</MenuItem>
+            ) : null}
+            {canKick ? <MenuItem onClick={() => setKickConfirmOpen(true)}>Kick out</MenuItem> : null}
+            {canBan ? (
+              <MenuItem isDangerous onClick={() => setBanConfirmOpen(true)}>
+                Ban
               </MenuItem>
-            )),
-            <Divider key="divider" />,
-          ]
-          : null}
-        {canTransferLeadership ? (
-          <MenuItem onClick={() => openFromMenu(setTransferConfirmOpen)}>Transfer leadership</MenuItem>
-        ) : null}
-        {canKick ? <MenuItem onClick={() => openFromMenu(setKickConfirmOpen)}>Kick out</MenuItem> : null}
-        {canBan ? (
-          <MenuItem className="group-member-menu-danger" onClick={() => openFromMenu(setBanConfirmOpen)}>
-            Ban
-          </MenuItem>
-        ) : null}
-      </Menu>
+            ) : null}
+          </Menu>
+        ) : (
+          // As wide as the menu button, so the roles line up.
+          <span className="w-7.5 shrink-0" />
+        )}
+      </PersonRow>
 
-      <Dialog open={kickConfirmOpen} onClose={isKickingOut ? undefined : () => setKickConfirmOpen(false)}>
-        <DialogTitle>Kick out member?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Kick out {displayName} (@{member.username}) from this group? They can rejoin later if invited
-            or given a valid join link.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setKickConfirmOpen(false)} disabled={isKickingOut}>
-            Cancel
-          </Button>
-          <Button onClick={handleConfirmKickOut} color="error" variant="contained" disabled={isKickingOut}>
-            {isKickingOut ? "Kicking out..." : "Kick out"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={kickConfirmOpen}
+        title="Kick out member?"
+        confirmLabel={isKickingOut ? "Kicking out..." : "Kick out"}
+        onConfirm={handleConfirmKickOut}
+        onClose={() => setKickConfirmOpen(false)}
+        isBusy={isKickingOut}
+        isDangerous
+      >
+        <p>
+          Kick out {displayName} (@{member.username}) from this group? They can rejoin later if invited or given a valid
+          join link.
+        </p>
+      </ConfirmDialog>
 
-      <Dialog
+      <ConfirmDialog
         open={banConfirmOpen}
-        onClose={isBanning ? undefined : () => setBanConfirmOpen(false)}
-        maxWidth="sm"
-        fullWidth
+        title="Ban member?"
+        confirmLabel={isBanning ? "Banning..." : "Ban"}
+        onConfirm={handleConfirmBan}
+        onClose={() => setBanConfirmOpen(false)}
+        isBusy={isBanning}
+        isDangerous
       >
-        <DialogTitle>Ban member?</DialogTitle>
-        <DialogContent>
-          <DialogContentText sx={{ mb: 2 }}>
-            Ban {displayName} (@{member.username}) from this group? They will be removed and cannot rejoin
-            until unbanned.
-          </DialogContentText>
-          <TextField
-            fullWidth
-            size="small"
-            label="Reason (optional)"
-            value={banReason}
-            onChange={(event) => setBanReason(event.target.value)}
-            disabled={isBanning}
-            slotProps={{ htmlInput: { maxLength: 500 } }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setBanConfirmOpen(false)} disabled={isBanning}>
-            Cancel
-          </Button>
-          <Button onClick={handleConfirmBan} color="error" variant="contained" disabled={isBanning}>
-            {isBanning ? "Banning..." : "Ban"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <p>
+          Ban {displayName} (@{member.username}) from this group? They will be removed and cannot rejoin until unbanned.
+        </p>
+        <TextField
+          label="Reason"
+          isOptional
+          value={banReason}
+          onChange={setBanReason}
+          disabled={isBanning}
+          maxLength={500}
+        />
+      </ConfirmDialog>
 
-      <Dialog
+      <ConfirmDialog
         open={transferConfirmOpen}
-        onClose={isTransferring ? undefined : () => setTransferConfirmOpen(false)}
+        title="Transfer leadership?"
+        confirmLabel={isTransferring ? "Transferring..." : "Transfer"}
+        onConfirm={handleConfirmTransfer}
+        onClose={() => setTransferConfirmOpen(false)}
+        isBusy={isTransferring}
       >
-        <DialogTitle>Transfer leadership?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Make {displayName} (@{member.username}) the new group leader? You will become a member and
-            lose leadership permissions.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setTransferConfirmOpen(false)} disabled={isTransferring}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleConfirmTransfer}
-            variant="contained"
-            disabled={isTransferring}
-          >
-            {isTransferring ? "Transferring..." : "Transfer"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <p>
+          Make {displayName} (@{member.username}) the new group leader? You will become a member and lose leadership
+          permissions.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

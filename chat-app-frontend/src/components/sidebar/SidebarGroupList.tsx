@@ -1,5 +1,4 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Link } from "@mui/material";
 import type { ChatGroup } from "../../types/groups";
 import SidebarGroupItem, { type ChatRouteId } from "./SidebarGroupItem";
 import SidebarSearch from "./SidebarSearch";
@@ -82,9 +81,13 @@ function SidebarGroupList({
   const visibleGroups = groups.filter((group) => matches(group.name));
 
   return (
-    <div className="sidebar-group-list-wrapper">
+    <div className="sidebar-group-list-wrapper flex min-h-0 flex-1 flex-col">
       <SidebarSearch value={query} onChange={setQuery} />
-      <nav className="sidebar-group-list" aria-label="Chats">
+      {/* sidebar-group-list has no styles; the e2e tests look for it. */}
+      <nav
+        className="sidebar-group-list flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-2"
+        aria-label="Chats"
+      >
         {isPublicVisible ? (
           <SidebarGroupItem
             id="public"
@@ -110,13 +113,17 @@ function SidebarGroupList({
           />
         ))}
         {!isPublicVisible && visibleGroups.length === 0 ? (
-          <div className="sidebar-no-matches" role="status">
-            <strong>No chats match “{query.trim()}”</strong>
+          <div className="flex flex-col gap-1 px-3 py-2 text-[13px] wrap-anywhere text-text-muted" role="status">
+            <strong className="text-sm/normal text-text-primary">No chats match “{query.trim()}”</strong>
             <span>
               Check the spelling, or{" "}
-              <Link component="button" type="button" onClick={onJoinGroupClick}>
+              <button
+                type="button"
+                onClick={onJoinGroupClick}
+                className="cursor-pointer text-link underline outline-link focus-visible:outline-2"
+              >
                 join a group with a link
-              </Link>
+              </button>
               .
             </span>
           </div>

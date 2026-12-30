@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
-import { Box } from "@mui/material";
 import ChatAreaHeader from "./chat-area/ChatAreaHeader";
 import ChatMessageList from "./chat-area/ChatMessageList";
 import ChatMessageComposer from "./chat-area/ChatMessageComposer";
@@ -30,7 +29,6 @@ import type {
 import type { ChatGroup } from "../types/groups";
 import { SYSTEM_EVENT_TYPES, type SystemEventType } from "../constant/systemEventTypes";
 import type { DisplayChatMessage } from "./chat-area/displayChatMessage";
-import "./ChatArea.css";
 
 const MULTIPART_PART_URL_BATCH_SIZE = 4;
 const AUTO_FILL_MAX_BATCHES = 3;
@@ -784,45 +782,43 @@ function ChatArea({
   };
 
   return (
-    <div className="chat-area-wrapper">
-      <Box className="chat-area-flex-container">
-        <ChatAreaHeader
-          chatId={chatId}
-          chatName={chatName}
-          isConnected={isConnected}
-          isLoading={isLoading}
-          membershipRevision={membershipRevision}
-          onOpenGroupDetails={onOpenGroupDetails}
-        />
-        <ChatMessageList
-          chatMessagesRef={chatMessagesRef}
-          messagesContentRef={messagesContentRef}
-          messagesEndRef={messagesEndRef}
-          messages={displayMessages}
-          username={username}
-          currentUserPermissions={currentGroup?.currentUserPermissions}
-          isLoading={isLoading}
-          isLoadingOlder={isLoadingOlder}
-          onScroll={handleMessagesScroll}
-          showLoadOlderFallback={showLoadOlderFallback}
-          onLoadOlderFallback={handleLoadOlderFallbackClick}
-          onRetryPendingMessage={handleRetryPendingMedia}
-          onCancelPendingMessage={handleCancelPendingMedia}
-          onDismissPendingMessage={removePendingMessage}
-          onMessageModerated={onMessageModerated}
-        />
-        <ChatMessageComposer
-          chatName={chatName}
-          isConnected={isConnected}
-          onSendMessage={handleSendText}
-          onSendMedia={handleSendMedia}
-          selectedMedia={selectedMedia}
-          onSelectFiles={handleFilesSelected}
-          onRemoveSelectedMedia={handleRemoveSelectedMedia}
-          onClearSelectedMedia={() => clearSelectedMedia()}
-          mediaError={mediaComposerError}
-        />
-      </Box>
+    <div className="chat-area-wrapper flex min-w-0 flex-1 flex-col overflow-hidden">
+      <ChatAreaHeader
+        chatId={chatId}
+        chatName={chatName}
+        isConnected={isConnected}
+        isLoading={isLoading}
+        membershipRevision={membershipRevision}
+        onOpenGroupDetails={onOpenGroupDetails}
+      />
+      <ChatMessageList
+        chatMessagesRef={chatMessagesRef}
+        messagesContentRef={messagesContentRef}
+        messagesEndRef={messagesEndRef}
+        messages={displayMessages}
+        username={username}
+        currentUserPermissions={currentGroup?.currentUserPermissions}
+        isLoading={isLoading}
+        isLoadingOlder={isLoadingOlder}
+        onScroll={handleMessagesScroll}
+        showLoadOlderFallback={showLoadOlderFallback}
+        onLoadOlderFallback={handleLoadOlderFallbackClick}
+        onRetryPendingMessage={handleRetryPendingMedia}
+        onCancelPendingMessage={handleCancelPendingMedia}
+        onDismissPendingMessage={removePendingMessage}
+        onMessageModerated={onMessageModerated}
+      />
+      <ChatMessageComposer
+        chatName={chatName}
+        isConnected={isConnected}
+        onSendMessage={handleSendText}
+        onSendMedia={handleSendMedia}
+        selectedMedia={selectedMedia}
+        onSelectFiles={handleFilesSelected}
+        onRemoveSelectedMedia={handleRemoveSelectedMedia}
+        onClearSelectedMedia={() => clearSelectedMedia()}
+        mediaError={mediaComposerError}
+      />
     </div>
   );
 }

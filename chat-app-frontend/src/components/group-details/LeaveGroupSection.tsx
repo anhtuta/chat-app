@@ -1,19 +1,12 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-} from "@mui/material";
 import { LogOutIcon } from "lucide-react";
 import { getGroupMembers, leaveGroup } from "../../services/api";
 import { GROUP_ROLES } from "../../constant/groupRoles";
 import { normalizeGroupRole } from "../../utils/groupRoles";
+import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { HelpText } from "../ui/HelpText";
+import { Spinner } from "../ui/Spinner";
 
 interface LeaveGroupSectionProps {
   groupId: number | string;
@@ -91,69 +84,52 @@ function LeaveGroupSection({
     }
   };
 
+  let confirmLabel = isLastMember ? "Leave and archive" : "Leave";
+  if (isLeaving) {
+    confirmLabel = "Leaving...";
+  }
+
+  let message = `Leave ${displayGroupName}? You can rejoin later only if invited or given a valid join link.`;
+  if (mustTransferFirst) {
+    message = `You are the leader of ${displayGroupName} and other members are still here. Transfer leadership to someone else before leaving.`;
+  } else if (isLastMember) {
+    message = `You are the last member of ${displayGroupName}. Leaving will archive the group.`;
+  }
+
   return (
-    <div className="leave-group-section-wrapper group-details-card">
-      <p className="leave-group-section-title">Leave group</p>
-      <p className="group-details-muted">
+    <div className="leave-group-section-wrapper rounded-[14px] border border-error/35 p-4">
+      <p className="mb-1 text-sm/[17px] font-semibold">Leave group</p>
+      <HelpText>
         You'll lose access until someone adds you again
         {isLeader ? ". Leaders must transfer leadership first unless they are the last member." : "."}
-      </p>
-      <Button
-        color="error"
-        variant="outlined"
-        size="small"
-        startIcon={<LogOutIcon size={18} />}
-        onClick={() => {
-          void openConfirm();
-        }}
-        disabled={disabled || isLeaving}
-        title="Leave group"
+      </HelpText>
+      <div className="mt-3">
+        <Button
+          tone="danger"
+          variant="outlined"
+          onClick={() => {
+            void openConfirm();
+          }}
+          disabled={disabled || isLeaving}
+          title="Leave group"
+        >
+          <LogOutIcon size={18} />
+          Leave group
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Leave group?"
+        confirmLabel={confirmLabel}
+        onConfirm={canConfirmLeave ? handleConfirmLeave : undefined}
+        onClose={closeConfirm}
+        isBusy={isLeaving || isCheckingConstraints}
+        isDangerous
+        error={error}
       >
-        Leave group
-      </Button>
-
-      <Dialog open={confirmOpen} onClose={closeConfirm} maxWidth="sm" fullWidth>
-        <DialogTitle>Leave group?</DialogTitle>
-        <DialogContent>
-          {error ? (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          ) : null}
-
-          {isCheckingConstraints ? (
-            <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
-              <CircularProgress size={24} />
-            </Box>
-          ) : mustTransferFirst ? (
-            <DialogContentText>
-              You are the leader of {displayGroupName} and other members are still here. Transfer
-              leadership to someone else before leaving.
-            </DialogContentText>
-          ) : (
-            <DialogContentText>
-              {isLastMember
-                ? `You are the last member of ${displayGroupName}. Leaving will archive the group.`
-                : `Leave ${displayGroupName}? You can rejoin later only if invited or given a valid join link.`}
-            </DialogContentText>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeConfirm} disabled={isLeaving || isCheckingConstraints}>
-            Cancel
-          </Button>
-          {!mustTransferFirst && canConfirmLeave ? (
-            <Button
-              onClick={handleConfirmLeave}
-              color="error"
-              variant="contained"
-              disabled={isLeaving}
-            >
-              {isLeaving ? "Leaving..." : isLastMember ? "Leave and archive" : "Leave"}
-            </Button>
-          ) : null}
-        </DialogActions>
-      </Dialog>
+        {isCheckingConstraints ? <Spinner isCentered /> : <p>{message}</p>}
+      </ConfirmDialog>
     </div>
   );
 }

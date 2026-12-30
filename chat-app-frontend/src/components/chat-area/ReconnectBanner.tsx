@@ -14,7 +14,9 @@ function ReconnectBanner() {
   return (
     <div className="reconnect-banner-wrapper" role="status">
       {isVisible ? (
-        <p>Connection lost. Reconnecting…</p>
+        <p className="border-b border-warning-border bg-warning-bg px-5 py-2 text-[13px]/normal text-warning-text">
+          Connection lost. Reconnecting…
+        </p>
       ) : null}
     </div>
   );

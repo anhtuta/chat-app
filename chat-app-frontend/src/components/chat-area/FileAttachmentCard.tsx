@@ -1,6 +1,6 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
 import type { ChatAttachment } from "../../types/chat";
+import MediaCard from "./MediaCard";
 import { formatBytes } from "./mediaUtils";
 
 interface FileAttachmentCardProps {
@@ -16,28 +16,24 @@ function FileAttachmentCard({ attachment }: FileAttachmentCardProps) {
 
   return (
     <div className="file-attachment-card-wrapper">
-      <Box className="chat-message-file-card">
-        <Box className="chat-message-file-meta">
-          <Typography variant="body2" className="chat-message-file-name">
-            {attachment.originalFilename || "Attachment"}
-          </Typography>
-          <Typography variant="caption" className="chat-message-attachment-meta">
-            {formatBytes(attachment.sizeBytes)}
-          </Typography>
-        </Box>
-        <Box className="chat-message-file-actions">
-          {downloadUrl && (
-            <>
-              <a href={downloadUrl} target="_blank" rel="noreferrer" className="chat-message-file-link">
+      <MediaCard>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold wrap-break-word">{attachment.originalFilename || "Attachment"}</p>
+            <p className="text-xs/5 opacity-80">{formatBytes(attachment.sizeBytes)}</p>
+          </div>
+          {downloadUrl ? (
+            <div className="flex flex-wrap gap-3 text-[13px]">
+              <a href={downloadUrl} target="_blank" rel="noreferrer" className="underline">
                 Open
               </a>
-              <a href={downloadUrl} download className="chat-message-file-link">
+              <a href={downloadUrl} download className="underline">
                 Download
               </a>
-            </>
-          )}
-        </Box>
-      </Box>
+            </div>
+          ) : null}
+        </div>
+      </MediaCard>
     </div>
   );
 }

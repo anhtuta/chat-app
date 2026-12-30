@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { Box, Typography } from "@mui/material";
 import type { ChatAttachment } from "../../types/chat";
 import { getAttachmentDisplayUrl, getImageAspectRatio, getImageTileUrl, MESSAGE_TYPES } from "./mediaUtils";
 import ImagePreview, { type ImagePreviewItem } from "./ImagePreview";
@@ -48,7 +47,7 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
 
   return (
     <div className="image-gallery-wrapper">
-      <Box className={`chat-message-image-gallery ${inGrid ? "multi" : "single"}`}>
+      <div className={`grid gap-2 ${inGrid ? "grid-cols-2" : "grid-cols-1"}`}>
         {attachments.map((attachment, index) => {
           const imageUrl = getImageTileUrl(attachment, inGrid);
           const canPreview = Boolean(resolvePreviewUrl(attachment));
@@ -57,7 +56,7 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
             <button
               key={attachment.id || `${attachment.originalFilename}-${index}`}
               type="button"
-              className="chat-message-image-link"
+              className="block w-full cursor-pointer outline-offset-2 outline-link focus-visible:outline-2 disabled:cursor-default"
               onClick={() => openPreview(index)}
               disabled={!canPreview}
               title={canPreview ? "View image" : "Image unavailable"}
@@ -67,19 +66,19 @@ function ImageGallery({ attachments }: ImageGalleryProps) {
                 <img
                   src={imageUrl}
                   alt={attachment.originalFilename || `Image ${index + 1}`}
-                  className="chat-message-image"
+                  className="max-h-65 min-h-30 w-full rounded-control bg-surface-raised object-cover"
                   style={{ aspectRatio: getImageAspectRatio(attachment) }}
                   loading="lazy"
                 />
               ) : (
-                <Box className="chat-message-image-fallback">
-                  <Typography variant="caption">{attachment.originalFilename || "Image unavailable"}</Typography>
-                </Box>
+                <span className="flex max-h-65 min-h-30 w-full items-center justify-center rounded-control bg-surface-raised p-4 text-xs/5 text-text-secondary">
+                  {attachment.originalFilename || "Image unavailable"}
+                </span>
               )}
             </button>
           );
         })}
-      </Box>
+      </div>
 
       <ImagePreview
         open={previewIndex !== null}

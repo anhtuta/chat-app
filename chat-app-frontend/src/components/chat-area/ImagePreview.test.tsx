@@ -1,18 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
 import ImagePreview, { type ImagePreviewItem } from "./ImagePreview";
-
-const testTheme = createTheme({
-  components: {
-    MuiButtonBase: {
-      defaultProps: {
-        disableRipple: true,
-      },
-    },
-  },
-});
 
 const images: ImagePreviewItem[] = [
   { url: "https://example.com/a.jpg", alt: "Image A", originalFilename: "a.jpg" },
@@ -26,23 +15,17 @@ function renderImagePreview(
   const onCurrentIndexChange = vi.fn();
 
   const view = render(
-    <ThemeProvider theme={testTheme}>
-      <ImagePreview
-        open={false}
-        images={images}
-        currentIndex={0}
-        onClose={onClose}
-        onCurrentIndexChange={onCurrentIndexChange}
-        {...props}
-      />
-    </ThemeProvider>,
+    <ImagePreview
+      open={false}
+      images={images}
+      currentIndex={0}
+      onClose={onClose}
+      onCurrentIndexChange={onCurrentIndexChange}
+      {...props}
+    />
   );
 
   return { onClose, onCurrentIndexChange, ...view };
-}
-
-function renderImagePreviewTree(element: React.ReactElement) {
-  return render(<ThemeProvider theme={testTheme}>{element}</ThemeProvider>);
 }
 
 describe("ImagePreview", () => {
@@ -95,15 +78,13 @@ describe("ImagePreview", () => {
     expect(document.body.style.overflow).toBe("hidden");
 
     rerender(
-      <ThemeProvider theme={testTheme}>
-        <ImagePreview
-          open={false}
-          images={images}
-          currentIndex={0}
-          onClose={vi.fn()}
-          onCurrentIndexChange={vi.fn()}
-        />
-      </ThemeProvider>,
+      <ImagePreview
+        open={false}
+        images={images}
+        currentIndex={0}
+        onClose={vi.fn()}
+        onCurrentIndexChange={vi.fn()}
+      />
     );
 
     expect(document.body.style.overflow).toBe("scroll");
@@ -133,15 +114,13 @@ describe("ImagePreview", () => {
     });
 
     rerender(
-      <ThemeProvider theme={testTheme}>
-        <ImagePreview
-          open={false}
-          images={images}
-          currentIndex={0}
-          onClose={vi.fn()}
-          onCurrentIndexChange={vi.fn()}
-        />
-      </ThemeProvider>,
+      <ImagePreview
+        open={false}
+        images={images}
+        currentIndex={0}
+        onClose={vi.fn()}
+        onCurrentIndexChange={vi.fn()}
+      />
     );
 
     expect(trigger).toHaveFocus();
@@ -170,15 +149,13 @@ describe("ImagePreview", () => {
     expect(nextButton).toHaveFocus();
 
     rerender(
-      <ThemeProvider theme={testTheme}>
-        <ImagePreview
-          open
-          images={images}
-          currentIndex={1}
-          onClose={vi.fn()}
-          onCurrentIndexChange={vi.fn()}
-        />
-      </ThemeProvider>,
+      <ImagePreview
+        open
+        images={images}
+        currentIndex={1}
+        onClose={vi.fn()}
+        onCurrentIndexChange={vi.fn()}
+      />
     );
 
     expect(nextButton).toHaveFocus();
@@ -257,7 +234,7 @@ describe("ImagePreview", () => {
 
   it("navigates images with arrow keys and wraps at the ends", () => {
     const onCurrentIndexChange = vi.fn();
-    const { rerender } = renderImagePreviewTree(
+    const { rerender } = render(
       <ImagePreview
         open
         images={images}
@@ -272,15 +249,13 @@ describe("ImagePreview", () => {
 
     onCurrentIndexChange.mockClear();
     rerender(
-      <ThemeProvider theme={testTheme}>
-        <ImagePreview
-          open
-          images={images}
-          currentIndex={1}
-          onClose={vi.fn()}
-          onCurrentIndexChange={onCurrentIndexChange}
-        />
-      </ThemeProvider>,
+      <ImagePreview
+        open
+        images={images}
+        currentIndex={1}
+        onClose={vi.fn()}
+        onCurrentIndexChange={onCurrentIndexChange}
+      />
     );
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
@@ -292,7 +267,7 @@ describe("ImagePreview", () => {
 
   it("navigates images from the previous and next buttons", () => {
     const onCurrentIndexChange = vi.fn();
-    const { rerender } = renderImagePreviewTree(
+    const { rerender } = render(
       <ImagePreview
         open
         images={images}
@@ -307,15 +282,13 @@ describe("ImagePreview", () => {
 
     onCurrentIndexChange.mockClear();
     rerender(
-      <ThemeProvider theme={testTheme}>
-        <ImagePreview
-          open
-          images={images}
-          currentIndex={1}
-          onClose={vi.fn()}
-          onCurrentIndexChange={onCurrentIndexChange}
-        />
-      </ThemeProvider>,
+      <ImagePreview
+        open
+        images={images}
+        currentIndex={1}
+        onClose={vi.fn()}
+        onCurrentIndexChange={onCurrentIndexChange}
+      />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Previous image" }));

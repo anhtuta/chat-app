@@ -60,7 +60,7 @@ function RegisterPage() {
             <AuthLayout
                 brandTitle="Make an account in a minute."
                 brandContent={
-                    <ol className="flex flex-col gap-4.5 pl-[1.4em] marker:font-bold *:pl-2">
+                    <ol className="flex list-decimal flex-col gap-4.5 pl-[1.4em] marker:font-bold *:pl-2">
                         <li>Pick a username people will find you by.</li>
                         <li>You land in Public Chat, with everyone.</li>
                         <li>Create a group, or join one from an invite link.</li>
