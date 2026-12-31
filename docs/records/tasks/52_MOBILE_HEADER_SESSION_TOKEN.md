@@ -1,6 +1,6 @@
 # Mobile Auth With A Header Session Token
 
-> Status: in progress (phase 1 done; the WebSocket test and the feature doc are open)
+> Status: done
 
 ## Intro
 
@@ -164,21 +164,16 @@ X-Auth-Token: 4b1f6a52-9f0e-4e8b-a7c6-1f0c2f3d8e91
 - `AuthController` changes the id of an existing session at login, in both modes. Spring Security's session fixation protection does not cover this login, because the controller authenticates in its own code. So the client must always take the token from the login response.
 - Any response may carry an `X-Auth-Token` when the request had no valid session, because Spring creates an anonymous one (e.g. `GET /api/auth/check`). The app must store only the token from the login response.
 
-### Phase 2 - Tests
+### Phase 2 - Tests - **Done**
 
-Done with phase 1, in `AuthSessionIntegrationTest` (AUTH-016, AUTH-022, AUTH-031 to AUTH-036). It runs the real Spring Session filter with an in-memory store, so the resolver has no separate unit test. The WebSocket handshake (AUTH-037) is open.
+The rows are in [the authentication matrix](../../testing/features/authentication/matrix.csv).
 
-- Integration (Failsafe):
-  - token-mode login returns `X-Auth-Token` and no `Set-Cookie`, and a protected call with it returns 200;
-  - a login that sends an existing anonymous session's token gets a different `X-Auth-Token`, the old one does not authenticate, and the new one does; same for a fresh login with no token;
-  - after logout the token returns 401;
-  - a WebSocket handshake with the header can `CONNECT` and subscribe;
-  - cookie login is unchanged and returns no `X-Auth-Token`.
-- The rows are in [the authentication matrix](../../testing/features/authentication/matrix.csv).
+- `AuthSessionIntegrationTest` (AUTH-016, AUTH-022, AUTH-031 to AUTH-036) runs the real Spring Session and security filters with an in-memory store, so the resolver has no separate unit test.
+- `AuthTokenWebSocketIntegrationTest` (AUTH-037) opens `/ws/websocket` with a native STOMP client on a random local port.
 
-### Phase 3 - Docs
+### Phase 3 - Docs - **Done**
 
-- Update [authentication](../../features/authentication.md) with token mode and link this record.
+[Authentication](../../features/authentication.md) describes token mode.
 
 ## Related work
 
