@@ -8,6 +8,7 @@ import com.hello.chatapp.exception.BadRequestException;
 import com.hello.chatapp.model.SessionUser;
 import com.hello.chatapp.service.AuthService;
 import com.hello.chatapp.service.CurrentUserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,14 +59,15 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody UserRequest request, HttpSession session) {
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody UserRequest request, HttpServletRequest httpRequest) {
         // Validate input
         validateUserRequest(request);
 
         User user = authService.login(request.getUsername(), request.getPassword());
 
         // Authenticate user with Spring Security
-        authenticateUser(user, session);
+        authenticateUser(user, httpRequest);
 
         return ResponseEntity.ok(AuthResponse.builder()
                 .success(true)
@@ -120,7 +122,16 @@ public class AuthController {
         }
     }
 
-    private void authenticateUser(User user, HttpSession session) {
+    /**
+     * Logs the user in on the request's session. An existing session gets a new id, so an id that someone else knew or
+     * planted before the login does not become a logged-in one (session fixation).
+     */
+    private void authenticateUser(User user, HttpServletRequest httpRequest) {
+        if (httpRequest.getSession(false) != null) {
+            httpRequest.changeSessionId();
+        }
+        HttpSession session = httpRequest.getSession();
+
         // Create authentication token
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 user.getUsername(),
