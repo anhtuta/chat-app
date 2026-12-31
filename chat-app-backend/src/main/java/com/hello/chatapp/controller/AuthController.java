@@ -58,6 +58,10 @@ public class AuthController {
                 .build());
     }
 
+    /**
+     * Checks the credentials and logs the user in on the request's session, whose id changes if it already existed. The
+     * client gets the new id in the session cookie, or in {@code X-Auth-Token} in token mode.
+     */
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody UserRequest request, HttpServletRequest httpRequest) {
