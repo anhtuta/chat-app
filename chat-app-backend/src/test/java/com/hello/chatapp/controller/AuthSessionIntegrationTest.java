@@ -267,6 +267,9 @@ class AuthSessionIntegrationTest {
         assertThat(response.getContentAsString()).contains("\"authenticated\":false");
     }
 
+    /**
+     * Checks that a login response carries the session in the HttpOnly cookie and not in a header.
+     */
     private void assertOnlyCookie(MockHttpServletResponse response) {
         Cookie cookie = response.getCookie(COOKIE);
         assertThat(cookie).isNotNull();
@@ -286,6 +289,9 @@ class AuthSessionIntegrationTest {
         return tokenMode(request).header(TOKEN, token);
     }
 
+    /**
+     * A login request of user A, in cookie mode unless a test adds the mode header.
+     */
     private MockHttpServletRequestBuilder login() {
         return post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
