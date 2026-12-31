@@ -126,6 +126,9 @@ class AuthTokenWebSocketIntegrationTest {
         client.setMessageConverter(new StringMessageConverter());
     }
 
+    /**
+     * Closes the connections a test left open.
+     */
     @AfterEach
     void stopClient() {
         client.stop();
@@ -162,6 +165,10 @@ class AuthTokenWebSocketIntegrationTest {
         assertThatThrownBy(() -> connect(UUID.randomUUID().toString())).hasStackTraceContaining("[401]");
     }
 
+    /**
+     * Opens the raw WebSocket endpoint with the mode and token headers, and waits up to 10 seconds for the STOMP
+     * connection.
+     */
     private StompSession connect(String sessionToken) throws Exception {
         WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
         headers.set(MODE, "token");
@@ -171,6 +178,9 @@ class AuthTokenWebSocketIntegrationTest {
                 }).get(10, TimeUnit.SECONDS);
     }
 
+    /**
+     * A handler that adds the text of every received message to the queue.
+     */
     private StompFrameHandler collectInto(Queue<String> received) {
         return new StompFrameHandler() {
             @Override
