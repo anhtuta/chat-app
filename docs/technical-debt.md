@@ -18,7 +18,7 @@ Two open findings were overstated in the original audit: `CorsFilter` already re
 | Priority | Open | Partly fixed |
 |---|---|---|
 | **P0** | | |
-| **P1** | 009, 013, 015, 017, 018 | 007, 011 |
+| **P1** | 009, 015, 017, 018 | 007, 011, 013 |
 | **P2** | 020, 022, 024, 025, 026, 027, 030, 031 | 008, 012, 019, 023, 032, 035 |
 | **P3** | 038, 039, 040, 042, 043, 044, 048 | 014, 033, 041, 045 |
 
@@ -113,23 +113,22 @@ None open.
 
 ### DEBT-013: Authentication and abuse controls are incomplete
 
-**Status:** open. A Redis-backed `RateLimitService` now exists, but only the join-link preview uses it.
+**Status:** partly fixed. Login changes the id of an existing session ([record 52](records/tasks/52_MOBILE_HEADER_SESSION_TOKEN.md)). A Redis-backed `RateLimitService` exists, but only the join-link preview uses it.
 
 **Evidence**
 
 - `dto/UserRequest.java` requires only a non-blank username and password. New usernames are limited to letters, digits, and underscores, but there is no password policy.
 - Login and registration have no throttling or lockout.
-- `controller/AuthController.java:125-142` authenticates without rotating the session ID. Rotation is planned in [record 52](records/tasks/52_MOBILE_HEADER_SESSION_TOKEN.md) (draft).
 - Message sends and upload preparation have no per-user limit.
 
-**Impact:** credential stuffing, spam, message floods, and possible session fixation are not controlled.
+**Impact:** credential stuffing, spam, and message floods are not controlled.
 
-**Remediation:** apply `RateLimitService` to login, registration, sending, and upload preparation. Add a password policy and rotate the session ID at login.
+**Remediation:** apply `RateLimitService` to login, registration, sending, and upload preparation. Add a password policy.
 
 **Acceptance criteria**
 
 - Limits return 429 with retry metadata.
-- Login rotates the session identifier.
+- Login rotates the session identifier (done).
 
 ### DEBT-015: Authenticated users can enumerate users and live WebSocket topology
 
@@ -458,7 +457,7 @@ Done.
 
 ### Phase 2: Protect accounts and deployments
 
-1. Add rate limits, a password policy, and session rotation (013).
+1. Add rate limits and a password policy (013).
 2. Remove the global directory and restrict the inspector (015).
 3. Automate migrations (017) and remove default credentials (018).
 4. Make CI required and add scanning (019).

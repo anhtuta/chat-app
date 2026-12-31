@@ -1,6 +1,6 @@
 # Mobile Auth With A Header Session Token
 
-> Status: draft
+> Status: done
 
 ## Intro
 
@@ -23,9 +23,9 @@ Out of scope: JWT, Google/GitHub login, and the other changes the Android app ne
 
 - **Multi-instance:** any backend instance accepts the token, because the session is in Redis (same as the cookie today).
 - **Revocation:** logout and the 12 h sliding idle timeout apply to tokens exactly as to cookies.
-- **No controller changes:** controllers keep reading `session.getAttribute("user")`.
+- **No changes to other controllers:** they keep reading `session.getAttribute("user")`. Only `AuthController` changes, to rotate the session id at login.
 - **Security:** the token is never sent to a browser client in a readable header, so XSS cannot steal the web session.
-- **Future social login:** Google/GitHub endpoints must be able to reuse `AuthController.authenticateUser(user, session)` and get a header token for free.
+- **Future social login:** Google/GitHub endpoints must be able to reuse `AuthController.authenticateUser(user, httpRequest)` and get a header token for free.
 
 ## Use cases
 
@@ -123,9 +123,10 @@ sequenceDiagram
 | Component | Change |
 |-----------|--------|
 | `AuthModeSessionIdResolver` (new, `config`) | Reads/writes `X-Auth-Token` when `X-Auth-Mode: token`, else delegates to `CookieHttpSessionIdResolver` |
-| Session config (new or in `SecurityConfig`) | Registers the resolver bean and the cookie serializer it delegates to |
+| `SessionConfig` (new, `config`) | Registers the resolver bean and the cookie serializer it delegates to |
 | `CorsConfig` | None: native clients send no `Origin`. Expose `X-Auth-Token` only if a browser client ever uses token mode |
-| `AuthController`, other controllers, WebSocket interceptors | None |
+| `AuthController` | Changes the id of an existing session at login |
+| Other controllers, WebSocket interceptors | None |
 
 ### API draft
 
@@ -156,26 +157,23 @@ X-Auth-Token: 4b1f6a52-9f0e-4e8b-a7c6-1f0c2f3d8e91
 
 ## Implementation details
 
-### Phase 1 - Resolver and config
+### Phase 1 - Resolver and config - **Done**
 
-- Add `AuthModeSessionIdResolver`: for token-mode requests, delegate to `HeaderHttpSessionIdResolver.xAuthToken()`, otherwise to a `CookieHttpSessionIdResolver`.
-- Build the cookie serializer from `server.servlet.session.cookie.*` so the cookie keeps the name `CHATAPP_SESSION` and its current attributes. TODO: confirm whether Spring Boot still auto-configures the `DefaultCookieSerializer` once a custom `HttpSessionIdResolver` bean exists. If it backs off, build the serializer from `ServerProperties` ourselves.
-- Login rotation: Spring Security's session fixation protection does not cover this login. `AuthController.login` authenticates in its own code and stores the security context in the session it was given, so the id stays the same. `authenticateUser` must call `request.changeSessionId()` when it is given an existing session (a new session already has a new id). The resolver writes the new id, so the client must always take the token from the login response.
+- `AuthModeSessionIdResolver` delegates token-mode requests to `HeaderHttpSessionIdResolver.xAuthToken()` and all others to a `CookieHttpSessionIdResolver`.
+- `SessionConfig` registers it and builds the cookie serializer from `server.servlet.session.cookie.*`. Spring Boot stops creating its own serializer once a custom `HttpSessionIdResolver` bean exists, and without one the cookie would lose its name `CHATAPP_SESSION`.
+- `AuthController` changes the id of an existing session at login, in both modes. Spring Security's session fixation protection does not cover this login, because the controller authenticates in its own code. So the client must always take the token from the login response.
+- Any response may carry an `X-Auth-Token` when the request had no valid session, because Spring creates an anonymous one (e.g. `GET /api/auth/check`). The app must store only the token from the login response.
 
-### Phase 2 - Tests
+### Phase 2 - Tests - **Done**
 
-- Unit: the resolver picks the header or the cookie by `X-Auth-Mode`, and writes and expires the matching one.
-- Integration (Failsafe):
-  - token-mode login returns `X-Auth-Token` and no `Set-Cookie`, and a protected call with it returns 200;
-  - a login that sends an existing anonymous session's token gets a different `X-Auth-Token`, the old one does not authenticate, and the new one does; same for a fresh login with no token;
-  - after logout the token returns 401;
-  - a WebSocket handshake with the header can `CONNECT` and subscribe;
-  - cookie login is unchanged and returns no `X-Auth-Token`.
-- Add token-mode rows to [the authentication matrix](../../testing/features/authentication/matrix.csv) before writing the tests (see `docs/testing/test-taxonomy.md`).
+The rows are in [the authentication matrix](../../testing/features/authentication/matrix.csv).
 
-### Phase 3 - Docs
+- `AuthSessionIntegrationTest` (AUTH-016, AUTH-022, AUTH-031 to AUTH-036) runs the real Spring Session and security filters with an in-memory store, so the resolver has no separate unit test.
+- `AuthTokenWebSocketIntegrationTest` (AUTH-037) opens `/ws/websocket` with a native STOMP client on a random local port.
 
-- Update [authentication](../../features/authentication.md) with token mode and link this record.
+### Phase 3 - Docs - **Done**
+
+[Authentication](../../features/authentication.md) describes token mode.
 
 ## Related work
 
@@ -188,6 +186,6 @@ Not part of this record, but needed before the Android app works end to end:
 
 ## Future Higher-Scale Path
 
-- **Social login (Google, GitHub):** add `POST /api/auth/google` (verify the ID token) and `POST /api/auth/github` (exchange an OAuth code with PKCE). Each finds or creates the `User` through a new `user_identities` table and calls `authenticateUser(user, session)`, so token and cookie modes both work without more resolver changes. Usernames from providers must be mapped to `[A-Za-z0-9_]`, and an account should be linked by email only when the provider marks the email verified.
+- **Social login (Google, GitHub):** add `POST /api/auth/google` (verify the ID token) and `POST /api/auth/github` (exchange an OAuth code with PKCE). Each finds or creates the `User` through a new `user_identities` table and calls `authenticateUser(user, httpRequest)`, so token and cookie modes both work without more resolver changes. Usernames from providers must be mapped to `[A-Za-z0-9_]`, and an account should be linked by email only when the provider marks the email verified.
 - **Stateless verification:** if another service needs to verify users without Redis, issue a short-lived JWT from a valid session (token exchange) instead of replacing sessions.
 - **Per-device sessions:** with the Redis indexed session repository, a user could list and revoke their sessions per device.
